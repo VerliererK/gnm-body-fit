@@ -1,0 +1,185 @@
+"""Build a self-contained static site using only allowlisted public inputs."""
+
+import hashlib
+import json
+import shutil
+import tarfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PIL import Image, ImageDraw
+from threadpoolctl import threadpool_limits
+
+from gnm_example import SAMPLE, public_file
+from gnm_model import body
+from gnm_paths import ROOT, output_dir
+from gnm_real_example import DIRECTORY, public_bytes
+from gnm_wasm_assets import WASM, build, sha256, write_calibration, write_model
+from gnm_weights import CACHE, MATTE, Weights
+
+SOURCE = Path(__file__).with_name("browser")
+RUNTIME = CACHE / "gnm-body-fit" / "web" / "1.31.1"
+ORT = Weights(
+    "ONNX Runtime Web 1.31.1",
+    "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz",
+    "onnxruntime-web-1.31.1.tgz",
+    "bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c",
+    34_586_352,
+    RUNTIME,
+)
+NOTICES = (
+    ("LICENSE", 1073, "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"),
+    (
+        "ThirdPartyNotices.txt",
+        338088,
+        "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3",
+    ),
+)
+RUNTIME_FILES = (
+    "ort.wasm.min.mjs",
+    "ort-wasm-simd-threaded.mjs",
+    "ort-wasm-simd-threaded.wasm",
+)
+STATIC = (
+    "index.html",
+    "style.css",
+    "app.mjs",
+    "language.mjs",
+    "photo.mjs",
+    "pixels.mjs",
+    "fit.mjs",
+    "worker.mjs",
+    "jobs.mjs",
+    "capture.mjs",
+    "results.mjs",
+    "export.mjs",
+    "editor.mjs",
+    "info.mjs",
+    "guide.mjs",
+    "front.svg",
+    "side.svg",
+    "mark.svg",
+    "manifest.webmanifest",
+)
+
+
+def write_runtime(site):
+    """Extract only the exact browser distribution. Never run npm lifecycle hooks."""
+    with tarfile.open(ORT.resolve(), "r:gz") as archive:
+        for name in RUNTIME_FILES:
+            entry = archive.getmember("package/dist/" + name)
+            if not entry.isfile():
+                raise ValueError("Unexpected ONNX Runtime archive entry")
+            with archive.extractfile(entry) as src, (site / name).open("wb") as dest:
+                shutil.copyfileobj(src, dest)
+    for name, size, digest in NOTICES:
+        url = "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/" + name
+        filename = "onnxruntime-" + name + (".txt" if name == "LICENSE" else "")
+        source = Weights(name, url, filename, digest, size, RUNTIME)
+        shutil.copyfile(source.resolve(), site / filename)
+
+
+def write_examples(site):
+    samples = {}
+    for key, folder, reader in (("bodym", SAMPLE, public_file), ("comfi", DIRECTORY, public_bytes)):
+        info = json.loads(reader(folder, "sample.json"))
+        record = {k: info[k] for k in ("height_cm", "weight_kg")}
+        for view in ("front", "side"):
+            name = f"{key}-{view}.png"
+            (site / name).write_bytes(reader(folder, f"{view}.png"))
+            record[view] = name
+        samples[key] = record
+    return samples
+
+
+def write_icons(site):
+    # Keep the two nested contours within the maskable icon's safe zone.
+    for size in (180, 192, 512):
+        image = Image.new("RGB", (1024, 1024), "#145348")
+        canvas = ImageDraw.Draw(image)
+        for radius, color in ((300, "#ecf8e9"), (155, "#b8e4b0")):
+            canvas.ellipse(
+                (512 - radius, 512 - radius, 512 + radius, 512 + radius), outline=color, width=60
+            )
+        canvas.rectangle((485, 120, 539, 903), fill="#145348")
+        canvas.rounded_rectangle((485, 172, 539, 852), radius=27, fill="#ecf8e9")
+        image.resize((size, size), Image.Resampling.LANCZOS).save(site / f"icon-{size}.png")
+
+
+def describe(path):
+    return {"url": path.name, "sha256": sha256(path), "bytes": path.stat().st_size}
+
+
+def site_assets(site):
+    # No copying arbitrary paths from outputs, no precomputed user fits.
+    write_runtime(site)
+    samples = write_examples(site)
+    write_icons(site)
+    for name in ("NOTICE.md", "GNM-LICENSE.txt", "PP-MattingV2-LICENSE.txt"):
+        shutil.copyfile(ROOT / "models" / "licenses" / name, site / name)
+    shutil.copyfile(SOURCE.parent / "web" / "static" / "viewer.js", site / "viewer.js")
+    shutil.copyfile(WASM / "mesh.mjs", site / "mesh.mjs")
+    for simd in (False, True):
+        build(site, simd=simd)
+        if not simd:
+            (site / "gnm_mesh.wasm").rename(site / "gnm_scalar.wasm")
+    with threadpool_limits(limits=1, user_api="blas"):
+        write_model(site / "model.bin", body())
+    write_calibration(site / "calibration.bin")
+    shutil.copyfile(MATTE.resolve(), site / "matte.onnx")
+    assets = {}
+    for key, name in (
+        ("body", "model.bin"),
+        ("calibration", "calibration.bin"),
+        ("matte", "matte.onnx"),
+        ("simd", "gnm_mesh.wasm"),
+        ("scalar", "gnm_scalar.wasm"),
+        ("ort", "ort-wasm-simd-threaded.wasm"),
+    ):
+        path = site / name
+        item = describe(path)
+        # Versioned binaries survive an app upgrade without confusing old and new layouts.
+        item["url"] = f"{path.stem}-{item['sha256'][:16]}{path.suffix}"
+        path.rename(site / item["url"])
+        assets[key] = item
+    (site / "assets.mjs").write_text(
+        f"export const assets = {json.dumps(assets, indent=2)};\n"
+        f"export const samples = {json.dumps(samples, indent=2)};\n",
+        encoding="utf-8",
+    )
+    return assets
+
+
+def finish(site, assets):
+    for name in STATIC:
+        source = SOURCE / name
+        if source.is_symlink():
+            raise ValueError(f"Refuse to publish symlink {name}")
+        shutil.copyfile(source, site / name)
+    files = {p.name: sha256(p) for p in sorted(site.iterdir()) if p.name != "sw.js"}
+    shell = [name for name in files if name not in {entry["url"] for entry in assets.values()}]
+    worker = (SOURCE / "sw.js").read_text(encoding="utf-8")
+    revision = hashlib.sha256((json.dumps(files) + worker).encode()).hexdigest()[:16]
+    (site / "sw.js").write_text(
+        f"const revision = '{revision}';\n"
+        f"const shell = {json.dumps(shell)};\n"
+        f"const binaries = {json.dumps(assets)};\n" + worker,
+        encoding="utf-8",
+    )
+
+
+def main():
+    parent = output_dir("samples")
+    dest = parent / "pages"
+    with TemporaryDirectory(dir=parent) as work:
+        stage = Path(work) / "site"
+        stage.mkdir()
+        finish(stage, site_assets(stage))
+        if dest.exists():
+            dest.rename(Path(work) / "previous")
+        stage.rename(dest)
+    print(f"Built {dest} ({sum(p.stat().st_size for p in dest.iterdir()):,} bytes)")
+
+
+if __name__ == "__main__":
+    main()

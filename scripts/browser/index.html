@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#145348">
+  <meta name="description" content="兩張全身照與身高，在裝置上建立 3D 身形、估計 19 項尺寸。Build a 3D body model privately on this device.">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <title>GNM Body Fit</title>
+  <script src="./viewer.js" defer></script>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-t="skip">跳到主要內容</a>
+  <header class="site">
+    <div class="wrap topbar">
+      <div class="brand"><img src="./mark.svg" width="36" height="36" alt="">GNM Body Fit</div>
+      <nav>
+        <button class="text" id="privacy"><i data-icon="shield"></i><span data-t="private">裝置內處理</span></button>
+        <button id="language" class="text" lang="en">English</button>
+        <button class="text reset" id="clear" hidden><i data-icon="reset"></i><span data-t="clear">清除</span></button>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap" tabindex="-1">
+    <noscript>請啟用 JavaScript 和 WebAssembly。Please enable JavaScript and WebAssembly.</noscript>
+    <div id="unsupported" class="notice" role="alert" hidden data-t="unsupported"></div>
+    <section id="start">
+      <div class="intro">
+        <div>
+          <h1 data-t="heading">用兩張照片建立 3D 身形</h1>
+          <p data-t="intro">輸入身高，準備正面和側面全身照，即可估算 19 項尺寸。照片不會上傳。</p>
+        </div>
+        <div class="samples">
+          <button id="sample" class="outline"><i data-icon="play"></i><span data-t="sample">試用範例</span></button>
+          <button id="sample-more" class="outline" aria-haspopup="dialog" data-label="moreExamples"><i data-icon="down"></i></button>
+        </div>
+      </div>
+      <aside id="sample-banner" class="sample-banner" hidden>
+        <span data-t="sampleNote"></span>
+        <button class="link" id="own" data-t="own"></button>
+      </aside>
+      <div class="workspace">
+        <section id="measure" class="panel">
+          <h2><span class="step">1</span><span data-t="basics"></span></h2>
+          <div class="fields">
+            <label for="height">
+              <span data-t="stature"></span>
+              <span class="input"><input id="height" type="number" inputmode="decimal" min="120" max="230" step="any" placeholder="170" autocomplete="off" required aria-describedby="inputs-note">cm</span>
+            </label>
+            <label for="weight">
+              <span data-t="mass"></span> <small data-t="optional"></small>
+              <span class="input"><input id="weight" type="number" inputmode="decimal" min="20" max="300" step="any" placeholder="65" autocomplete="off" aria-describedby="inputs-note">kg</span>
+            </label>
+          </div>
+          <p class="hint" id="inputs-note" data-t="inputHint"></p>
+          <p class="error" role="alert" id="inputs-error" hidden></p>
+          <section class="setup">
+            <div class="heading-row"><h3 data-t="before"></h3><button id="guide" class="link"><span data-t="guide"></span><i data-icon="right"></i></button></div>
+            <div class="setup-drawing" aria-hidden="true">
+              <svg viewBox="0 0 290 102" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M42 48L224 8V87Z" fill="#dae9d9" stroke="none"/>
+                <path d="M22 88H268" stroke="#aec5b8" />
+                <path d="M47 48H230" stroke="#549479" stroke-dasharray="3 4"/>
+                <path d="M40 55L27 88M40 55V88M40 55L53 88" stroke-width="2"/>
+                <rect x="34" y="34" width="12" height="22" rx="2.5" fill="#315d54" stroke="none"/>
+                <circle cx="42" cy="38" r="1.5" fill="#f4faf5" stroke="none"/>
+                <path d="M55 76H202M55 76L60 73M55 76L60 79M202 76L197 73M202 76L197 79" stroke-width="1.5"/>
+                <text x="128" y="69" text-anchor="middle" fill="currentColor" stroke="none">3–4 m</text>
+                <path d="M235 85L236 63Q240 57 237 43L235 26Q239 22 232 20L231 16L227 16L225 20Q218 22 219 28L222 41L220 46Q219 48 223 55L223 63L224 84L219 87H227L229 58L231 84L228 87H236Z" fill="#335e54" stroke="none"/>
+                <ellipse cx="228" cy="13" rx="5.2" ry="6.5" fill="#335e54" stroke="none"/>
+                <path d="M226 26L225 41L221 55" stroke="#89b09d" stroke-width="2.4"/>
+                <path d="M210 48H243" stroke="#de925b" stroke-width="2.6"/>
+                <path d="M210 10H201V19M210 86H201V80M247 10H256V19M247 86H256V80" stroke-width="1.6" stroke="#649783"/>
+              </svg>
+            </div>
+            <ul class="checks">
+              <li><i data-icon="camera"></i><span data-t="level"></span></li>
+              <li><i data-icon="frame"></i><span data-t="frame"></span></li>
+              <li><i data-icon="shirt"></i><span data-t="clothing"></span></li>
+            </ul>
+          </section>
+        </section>
+        <section class="panel photos">
+          <div class="heading-row"><h2><span class="step">2</span><span data-t="photoPair"></span></h2>
+            <button class="link" id="swap" hidden><i data-icon="swap"></i><span data-t="swap"></span></button>
+            <button class="link" id="pose-link"><i data-icon="help"></i><span data-t="poseGuide"></span></button>
+          </div>
+          <p class="mobile-setup"><i data-icon="camera"></i><span data-t="mobileSetup"></span></p>
+          <div class="photo-grid" id="cards"></div>
+          <aside id="pair-notice" class="notice" hidden role="status"></aside>
+          <div id="fit-row">
+            <p id="remaining" class="hint" aria-live="polite"></p>
+            <button id="build" class="primary"><i data-icon="cube"></i><span data-t="build"></span><i data-icon="arrow"></i></button>
+          </div>
+        </section>
+      </div>
+      <div id="instructions" class="fineprint"><i data-icon="download"></i><span data-t="sizeHint"></span></div>
+    </section>
+    <section id="results" hidden>
+      <div class="intro">
+        <div><h1 tabindex="-1" id="results-title" data-t="yourResult"></h1><p id="result-about"></p></div>
+        <button id="back" class="outline"><i data-icon="back"></i><span data-t="back"></span></button>
+      </div>
+      <div id="result-layout">
+        <section class="panel model">
+          <div class="heading-row">
+            <h2 data-t="model"></h2>
+            <div class="view-tools">
+              <button class="text" id="zoom-less" data-label="zoomLess"><i data-icon="minus"></i></button>
+              <button class="text" id="zoom-more" data-label="zoomMore"><i data-icon="plus"></i></button>
+              <button class="text" id="reset-view" data-label="resetView"><i data-icon="reset"></i></button>
+            </div>
+          </div>
+          <div class="stage">
+            <canvas id="model" tabindex="0" data-label="viewer"></canvas>
+            <p id="render-error" class="notice" hidden data-t="renderer"></p>
+            <div class="rotate"><i data-icon="orbit"></i><span data-t="rotate"></span></div>
+          </div>
+          <div class="views">
+            <button class="subtle" data-view="front" data-t="front"></button>
+            <button class="subtle" data-view="side" data-t="side"></button>
+            <button class="subtle" data-view="back" data-t="rear"></button>
+            <button class="subtle" data-select="main" data-t="three"></button>
+          </div>
+          <details id="ruler" hidden>
+            <summary><i data-icon="ruler"></i><span data-t="ruler"></span><i data-icon="down"></i></summary>
+            <div class="ruler-grid">
+              <svg viewBox="0 0 120 92" aria-hidden="true"><polygon/></svg>
+              <div>
+                <span data-t="perimeter"></span> <b id="ruler-girth"></b>
+                <span data-t="width"></span> <b id="ruler-width"></b>
+                <span data-t="depth"></span> <b id="ruler-depth"></b>
+              </div>
+            </div>
+            <label for="ruler-height"><span data-t="floor"></span> <b id="ruler-level"></b></label>
+            <input id="ruler-height" type="range">
+            <div class="number-row"><input id="ruler-target" type="number" inputmode="decimal" autocomplete="off" data-label="floor">cm
+              <button class="subtle" id="ruler-set" data-t="go"></button><small id="ruler-hint"></small>
+            </div>
+            <p class="error" id="ruler-message" role="alert"></p>
+          </details>
+        </section>
+        <section class="panel summary">
+          <div class="heading-row"><h2 data-t="estimates"></h2><span class="unit">cm</span></div>
+          <div id="primary"></div>
+          <p id="tape-info" class="hint"></p>
+          <div id="warnings" class="notice" hidden></div>
+          <details id="more">
+            <summary><span data-t="all"></span><i data-icon="down"></i></summary>
+            <div id="other-values"></div>
+          </details>
+          <p class="hint" data-t="measurementHint"></p>
+          <div class="downloads">
+            <button class="primary" data-save="glb"><i data-icon="download"></i>GLB</button>
+            <button class="outline" data-save="csv"><i data-icon="download"></i>CSV</button>
+            <button class="outline" data-save="json"><i data-icon="download"></i>JSON</button>
+            <button class="outline" data-save="obj"><i data-icon="download"></i>OBJ</button>
+          </div>
+          <small class="hint" data-t="sensitive"></small>
+        </section>
+      </div>
+    </section>
+    <div id="feedback" role="alert" class="notice" tabindex="-1" hidden></div>
+  </main>
+  <footer class="wrap">
+    <span data-t="license"></span>
+    <div><button class="link" id="offline"><i data-icon="download"></i><span data-t="offline"></span></button>
+    <button class="link" id="about" data-t="sources"></button>
+    <a href="https://github.com/VerliererK/gnm-body-fit" target="_blank" rel="noopener noreferrer">GitHub <i data-icon="out"></i></a></div>
+  </footer>
+  <template id="card">
+    <article class="photo-card">
+      <button class="pose" data-action="details">
+        <span class="badge"></span>
+        <img class="figure" alt="">
+        <canvas hidden></canvas>
+        <svg class="brackets" viewBox="0 0 256 352" fill="none" aria-hidden="true">
+          <path d="M128 18V334M21 27H235M21 324H235" stroke-dasharray="4 6" opacity=".3"/>
+          <path d="M39 26H20V45M217 26H236V45M20 306V325H39M217 325H236V306" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="expand"><i data-icon="expand"></i></span>
+      </button>
+      <div class="photo-copy"><h3></h3><p></p></div>
+      <div class="choose">
+        <button class="subtle" data-action="camera"><i data-icon="camera"></i><span data-t="camera"></span></button>
+        <button class="outline" data-action="file"><i data-icon="photo"></i><span data-t="album"></span></button>
+      </div>
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden>
+      <div hidden class="review">
+        <button class="link" data-action="edit"><i data-icon="brush"></i><span data-t="edit"></span></button>
+        <button class="text" data-action="remove"><i data-icon="remove"></i></button>
+      </div>
+      <div class="assessment" role="status" hidden></div>
+    </article>
+  </template>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="heading-row modal-head"><h2 id="modal-title"></h2><button class="text close" data-close data-label="close"><i data-icon="close"></i></button></div>
+    <div id="modal-body"></div>
+  </dialog>
+  <dialog id="busy" aria-labelledby="operation">
+    <div class="busy-dial"><i data-icon="scan"></i></div><h2 id="operation"></h2>
+    <p id="status" role="status"></p><progress id="progress" max="100"></progress>
+    <small class="hint" data-t="busyHint"></small><button id="cancel" class="outline" data-t="cancel"></button>
+  </dialog>
+</body>
+</html>
