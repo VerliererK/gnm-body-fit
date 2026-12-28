@@ -8,6 +8,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+
 import gnm_pages as pages
 
 
@@ -31,6 +33,31 @@ class Shell(HTMLParser):
 
 
 class PagesTest(unittest.TestCase):
+    def test_review_bundle_matches_both_verified_detectors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "review.bin"
+            config = pages.write_review(path)
+            values = np.fromfile(path, "<f8")
+            cursor = 0
+            for source in (pages.coverage, pages.lens):
+                model = source.load_detector()
+                for view in source.ORDER:
+                    for part in source.PARTS:
+                        row = model[view][part].ravel()
+                        offset, size = config["layout"][view][part]
+                        self.assertEqual((offset, size), (cursor, len(row)))
+                        cursor += size
+                        np.testing.assert_array_equal(values[offset:cursor], row)
+            self.assertEqual(values.size, cursor)
+            self.assertEqual(config["coverage"], pages.coverage.detector_settings())
+            self.assertEqual(config["tilt"]["singleLow"], pages.lens.SINGLE_LOW)
+            self.assertEqual(set(config["excluded"]), pages.lens.EXCLUDE_FLAGS)
+            with (
+                patch.object(pages.lens, "load_detector", return_value=None),
+                self.assertRaisesRegex(ValueError, "unverified"),
+            ):
+                pages.write_review(path)
+
     def test_shell_loads_only_own_scripts_without_inline_execution(self):
         shell = Shell()
         shell.feed((pages.SOURCE / "index.html").read_text())

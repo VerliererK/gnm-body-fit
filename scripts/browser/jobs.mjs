@@ -94,8 +94,8 @@ function input(view) {
     return { width: view.canvas.width, height: view.canvas.height, mask: view.mask };
 }
 
-export function profile(view, entry, progress) {
-    return fit.run('profile', { view, ...input(entry) }, progress);
+export function profile(view, entry, progress, preview = false) {
+    return fit.run(preview ? 'preview' : 'profile', { view, ...input(entry) }, progress);
 }
 
 export function checkPair(views) {

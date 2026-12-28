@@ -7,9 +7,12 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import numpy as np
 from PIL import Image, ImageDraw
 from threadpoolctl import threadpool_limits
 
+import gnm_coverage as coverage
+import gnm_perspective as lens
 from gnm_example import SAMPLE, public_file
 from gnm_model import body
 from gnm_paths import ROOT, output_dir
@@ -56,6 +59,7 @@ STATIC = (
     "editor.mjs",
     "info.mjs",
     "guide.mjs",
+    "review.mjs",
     "front.svg",
     "side.svg",
     "mark.svg",
@@ -110,6 +114,34 @@ def describe(path):
     return {"url": path.name, "sha256": sha256(path), "bytes": path.stat().st_size}
 
 
+def write_review(path):
+    """Pack the verified, advisory-only endpoint and camera checks without retraining."""
+    layout = {}
+    with path.open("wb") as dest:
+        for source in (coverage, lens):
+            weights = source.load_detector()
+            if weights is None:
+                raise ValueError(f"Missing or unverified {source.WEIGHTS.name}")
+            for key in source.ORDER:
+                sizes = {}
+                for part in source.PARTS:
+                    values = np.ascontiguousarray(weights[key][part], dtype="<f8")
+                    if not np.isfinite(values).all():
+                        raise ValueError(f"Invalid {key} {part}")
+                    sizes[part] = [dest.tell() // 8, values.size]
+                    values.tofile(dest)
+                layout[key] = sizes
+    return {
+        "layout": layout,
+        "coverage": coverage.detector_settings(),
+        "bands": lens.BANDS,
+        "tilt": {k: v for k, v in lens.ui_config().items() if k != "messages"},
+        "min_px": lens.MIN_PX,
+        "excluded": sorted(lens.EXCLUDE_FLAGS),
+        "perspective_sha256": lens.EXPECTED_SHA256,
+    }
+
+
 def site_assets(site):
     # No copying arbitrary paths from outputs, no precomputed user fits.
     write_runtime(site)
@@ -126,12 +158,14 @@ def site_assets(site):
     with threadpool_limits(limits=1, user_api="blas"):
         write_model(site / "model.bin", body())
     write_calibration(site / "calibration.bin")
+    review = write_review(site / "review.bin")
     shutil.copyfile(MATTE.resolve(), site / "matte.onnx")
     assets = {}
     for key, name in (
         ("body", "model.bin"),
         ("calibration", "calibration.bin"),
         ("matte", "matte.onnx"),
+        ("review", "review.bin"),
         ("simd", "gnm_mesh.wasm"),
         ("scalar", "gnm_scalar.wasm"),
         ("ort", "ort-wasm-simd-threaded.wasm"),
@@ -144,7 +178,8 @@ def site_assets(site):
         assets[key] = item
     (site / "assets.mjs").write_text(
         f"export const assets = {json.dumps(assets, indent=2)};\n"
-        f"export const samples = {json.dumps(samples, indent=2)};\n",
+        f"export const samples = {json.dumps(samples, indent=2)};\n"
+        f"export const review = {json.dumps(review, indent=2)};\n",
         encoding="utf-8",
     )
     return assets

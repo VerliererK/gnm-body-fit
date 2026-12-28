@@ -46,7 +46,8 @@ function select(key) {
 
 export function resultText() {
     if (!current) return;
-    const { sample, values, paths, inputs, flags } = current;
+    const { sample, values, paths, inputs } = current;
+    const flags = [...current.flags, ...current.advice];
     $('results-title').textContent = t(sample ? 'sampleResult' : 'yourResult');
     $('result-about').textContent = [sample === 'bodym' ? 'BodyM' : sample === 'comfi' ? 'COMFI' : '',
         inputs.height_cm + ' cm', inputs.weight_kg ? inputs.weight_kg + ' kg' : say('僅身高', 'Height only'),

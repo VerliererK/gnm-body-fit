@@ -1,8 +1,9 @@
 import { asset, serve } from './worker.mjs';
-import { assets } from './assets.mjs';
+import { assets, review } from './assets.mjs';
+import { inspect, unpack } from './review.mjs';
 import { createEngine } from './mesh.mjs';
 
-let engine, body, calibrated = false;
+let engine, body, reviewer, calibrated = false;
 
 async function start(progress) {
     if (engine) return;
@@ -20,9 +21,21 @@ async function load(progress) {
 
 serve(async (command, data, progress) => {
     await start(progress);
-    if (command === 'profile') {
+    if (command === 'profile' || command === 'preview') {
         const { view, width, height, mask } = data;
         const p = engine.setMask(view, width, height, mask);
+        if (command === 'profile') {
+            // Optional checks for the full photo. A failed download must
+            // never prevent the user from fitting the original silhouettes.
+            if (!reviewer) {
+                try {
+                    reviewer = unpack(await asset('review', progress, true, 5000), review);
+                } catch (error) {
+                    if (!['network', 'integrity'].includes(error.code)) throw error;
+                }
+            }
+            if (reviewer) p.review = inspect(p, width, view, reviewer);
+        }
         return [p, [p.mask.buffer]];
     }
     // Use a fresh copy for every pair. A retake, edit or swap must never fit

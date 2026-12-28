@@ -15,6 +15,8 @@ on:
       - "scripts/**"
       - "wasm/**"
       - "tests/test_pages.py"
+      - "tests/pages_parity.mjs"
+      - "tests/pages_support.mjs"
       - "tests/test_wasm.py"
       - "tests/wasm_smoke.mjs"
   workflow_dispatch:
@@ -54,6 +56,7 @@ jobs:
         run: |
           PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.py -v
           .venv/bin/python scripts/gnm_pages.py
+          .venv/bin/python scripts/gnm_browser_check.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: outputs/samples/pages

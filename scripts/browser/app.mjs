@@ -4,7 +4,8 @@ import { checkPair, closeJobs, decode, profile, segment, solve } from './jobs.mj
 import { edit, thumbnail } from './editor.mjs';
 import { camera, stopCamera } from './capture.mjs';
 import { display, clearResult, resultText } from './results.mjs';
-import { samples } from './assets.mjs';
+import { samples, review } from './assets.mjs';
+import { tiltWarning } from './review.mjs';
 import { register } from './info.mjs';
 
 const slots = ['front','side'];
@@ -75,7 +76,7 @@ function cardText(view) {
         const issues = viewIssues(view,item.profile);
         report.classList.toggle('warn',!!issues.length);
         report.innerHTML = issues.length ? issues.map(key=>`<p>${message(key)}</p>`).join('') :
-            `<i data-icon="check"></i>${say('已辨識全身輪廓','Full outline detected')}`;
+            `<i data-icon="check"></i>${say('已擷取剪影，請確認頭腳','Check head and feet in mask')}`;
         localize(report);
     } else report.replaceChildren();
 }
@@ -83,6 +84,7 @@ function renderPair() {
     const notice = $('pair-notice');
     const list = pair.error ? [pair.error] : (pair.flags || []).filter(k =>
         !slots.some(view => views[view]?.profile.flags.includes(k)));
+    if (pair.tilt) list.push('tilt_' + pair.tilt);
     notice.innerHTML = list.map(k=>`<p>${message(k)}</p>`).join('');
     notice.hidden = !list.length;
     notice.classList.toggle('danger',!!pair.error);
@@ -106,7 +108,11 @@ async function update(next, source = null) {
     if (!pair.pending) return;
     try {
         const result = await checkPair(views);
-        if (ticket === version) pair = result;
+        if (ticket === version) {
+            pair = result;
+            pair.tilt = tiltWarning(views.front.profile.review?.tilt,
+                views.side.profile.review?.tilt, review.tilt);
+        }
     } catch (error) {
         if (ticket === version) pair = { error: error.code || 'runtime' };
     }
@@ -138,7 +144,7 @@ async function run(title, action) {
         if (signal.aborted) return;
         const item = {
             ort:'ONNX Runtime', matte:'PP-MattingV2', simd:'GNM WASM', scalar:'GNM WASM',
-            body:'GNM Body V4', calibration:'BodyM',
+            body:'GNM Body V4', calibration:'BodyM', review:say('檢查入鏡範圍','Framing checks'),
         }[step];
         if (total && item) {
             $('progress').value = bytes * 100 / total;
@@ -241,6 +247,9 @@ function build() {
     run(t('build'), async ({progress}) => {
         const result = await solve(views,height,weight,progress);
         result.inputs = {height_cm:height,weight_kg:weight,front:views.front.source,side:views.side.source};
+        result.advice = slots.flatMap(view => (views[view].profile.review?.coverage || [])
+            .map(part => view + '_' + part));
+        if (pair.tilt) result.advice.push('tilt_' + pair.tilt);
         result.sample = example;
         return () => display(result);
     });

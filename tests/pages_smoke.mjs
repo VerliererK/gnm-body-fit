@@ -69,6 +69,8 @@ try {
     assert.equal(Object.keys(report.section_heights_cm).length,11);
     assert.equal(report.inputs.height_cm,174);
     assert.equal(report.inputs.weight_kg,56.7);
+    assert.deepEqual(report.diagnostics.capture_advice,['tilt_low']);
+    assert.equal(report.diagnostics.flags.includes('tilt_low'),false);
     assert.equal((await download('csv')).toString().trim().split('\n').length,20);
     const glb = await download('glb');
     assert.equal(glb.readUInt32LE(0),0x46546c67);
@@ -83,11 +85,12 @@ try {
     assert.equal(obj.match(/^f /gm).length,74000);
     await click('back');
     await click('swap');
-    await visible('pair-notice');
+    await page.locator('#pair-notice.danger').waitFor();
     assert.match(await el('pair-notice').textContent(),/reversed/i);
     assert.equal(await el('build').isDisabled(),true);
     await click('swap');
-    await visible('pair-notice','hidden');
+    await page.waitForFunction(()=>document.getElementById('pair-notice').textContent.includes('pointing up'));
+    assert.equal(await el('build').isDisabled(),false);
     await page.locator('#card-front [data-action="edit"]').click();
     await page.locator('[data-tool="erase"]').click();
     await el('painting').click();

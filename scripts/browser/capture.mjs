@@ -121,7 +121,7 @@ export function camera(view, onPhoto, onFile) {
                 feedback.textContent = say('準備即時提醒','Preparing live tips') + ' · ' + (step === 'ort' ? '1/2' : '2/2') + ' · ' + Math.floor(100*bytes/total) + '%';
             },true);
             if (ticket !== generation) return;
-            const p = await profile(view,{canvas,mask});
+            const p = await profile(view,{canvas,mask},undefined,true);
             if (ticket !== generation) return;
             const issue = advice(view,p,canvas.width,canvas.height);
             feedback.textContent = issue || say('全身已入鏡，保持自然站姿。','Full body in frame. Hold a relaxed pose.');

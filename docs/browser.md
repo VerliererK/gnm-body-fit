@@ -22,13 +22,15 @@ uv sync --locked
 | --- | --- |
 | 相機與選圖 | 取得單張已轉正的影像，長邊最多 1,800 px。只把畫面像素交給本機處理。手機的影像格式與相機權限取決於瀏覽器 |
 | 去背 | 一般照片使用 PP-MattingV2 和單執行緒 ONNX Runtime Web WASM。透明與黑白圖可跳過這一步。即時提醒採用較低解析度，正式擬合重新取得剪影 |
-| 檢查 | 提取最大連通區的 200 層輪廓，檢查截邊、手臂間隙、腳距與視角。檢查結果限於可見輪廓，無法確認實際關節角度 |
+| 檢查 | 提取最大連通區的 200 層輪廓，檢查截邊、手臂間隙、腳距與視角。正式照片另用兩個[研究模型](../models/README.md)檢查頭腳缺漏和俯仰。提醒限於可見輪廓，無法確認實際關節或鏡頭角度 |
 | 擬合 | Rust WASM 由兩張剪影、身高和選填體重求解 115 維 GNM 參數。支援 SIMD 和純量版。PP-MattingV2 的 Web runtime 需要 SIMD |
 | 匯出 | 以完成的網格顯示 3D 皮尺。GLB 和 OBJ 採用公尺，CSV、JSON 顯示公分。JSON 含身高、選填體重與診斷資訊。匯出檔請妥善保存 |
 
 應用程式不會上傳照片、輸入值或模型。網路請求用來取得同站的公開檔案。GitHub Pages 會收到一般網站的請求資訊。語言切換使用 `?lang=en` 或 `?lang=zh-TW`。service worker 只快取建置清單中的公開資產，模型檔名含摘要，讀取大型資產時會再次核對摘要。完整離線使用請先開啟「離線使用」面板並等候下載完成。快取是否保留取決於瀏覽器的儲存政策。
 
 「清除」會關閉運算 worker、移除當次結果、清空縮圖與欄位。切到背景時相機會停止。相簿原檔、主動下載的 CSV、JSON、GLB、OBJ 繼續由使用者保管。
+
+若頭腳剪影不完整，先開啟「檢查剪影」，只補回原圖看得見的部分。原圖本身有裁切時，請重拍。俯拍或仰拍提醒由正側面合併判斷，可能誤報。網站不會自動改動剪影或套用透視校正。JSON 的 `diagnostics.capture_advice` 單獨列出拍攝提示代碼。提醒模型無法下載時，仍可建模。
 
 ## 可重跑的測試
 
@@ -37,10 +39,12 @@ uv sync --locked
 ```bash
 PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.py -v
 .venv/bin/python scripts/gnm_wasm.py --browser --simd --extended
+.venv/bin/python scripts/gnm_browser_check.py --photos
 node tests/pages_smoke.mjs http://127.0.0.1:8766/
 node tests/pages_camera.mjs http://127.0.0.1:8766/
 ```
 
+- `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸。HSRD-100 圖片不會打包到網站。
 - `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、修正剪影、皮尺、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
 - 兩個指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，以新的 Chromium 使用者環境驗收已發布的版本。

@@ -26,6 +26,10 @@ const messages = {
     fit: ['無法完成擬合。請確認身高、體重、兩張照片的方向與入鏡範圍。', 'Fitting failed. Check height, weight, orientation and framing.'],
     small: ['人物偏小，請靠近一點，或選用解析度較高的原圖。', 'Move closer or choose a higher-resolution original.'],
     cropped: ['頭或腳碰到邊緣。請退後半步，上下各留約一成空間。', 'Your head or feet touch the edge. Step back and leave around 10% space above and below.'],
+    head: ['剪影可能少了頭頂。請對照原圖補回看得見的部分，原圖也缺漏時請重拍。', 'The crown of your head may be missing. Restore visible parts from the photo or retake it if cropped.'],
+    feet: ['剪影可能少了腳底。請對照原圖，確認腳跟和腳尖完整，原圖也缺漏時請重拍。', 'Check the heels and toes against the photo. Restore any missing parts or retake it if cropped.'],
+    tilt_high: ['輪廓可能受俯拍影響。若鏡頭從上往下拍，請降低到腰部高度，保持水平重拍。', 'The camera may be pointing down. If so, lower it to waist height and retake with the lens level.'],
+    tilt_low: ['輪廓可能受仰拍影響。若鏡頭從下往上拍，請升高到腰部高度，保持水平重拍。', 'The camera may be pointing up. If so, raise it to waist height and retake with the lens level.'],
     edges: ['左右輪廓碰到邊緣，請移到畫面中央，讓指尖也入鏡。', 'Move to the centre and keep both hands and fingertips in frame.'],
     multiple: ['偵測到另一個大區塊，請確認只有一人，剪影沒連到背景。', 'Another large region was found. Check that only one person is in frame and the background is clear.'],
     arms: ['腰側和手臂可能重疊。請將雙臂向外張開 25–35°，讓腰側露出空隙。', 'Arms may cover your waist. Hold them 25–35° away so there is space on each side.'],
@@ -46,6 +50,8 @@ const messages = {
     sideOnly: ['這張看起來像正面，請原地轉向左或右。', 'This looks like a front view. Turn to either side.'],
 };
 export function message(code, warning = false) {
+    const part = /^(front|side)_(head|feet)$/.exec(code);
+    if (part) return t(part[1]) + ' · ' + message(part[2]);
     if (warning && (code === 'height' || code === 'weight')) code += 'Warning';
     return say(...(messages[code] ?? messages.runtime));
 }
@@ -54,7 +60,7 @@ export function viewIssues(view, p) {
     if (p.direction && p.direction !== view) {
         return [...p.flags.filter(k => ['small','cropped','edges','multiple'].includes(k)), view + 'Only'];
     }
-    return p.flags;
+    return [...(p.review?.coverage || []), ...p.flags];
 }
 
 export function panel(title, html, kind = '') {

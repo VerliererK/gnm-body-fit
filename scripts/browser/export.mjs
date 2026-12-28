@@ -90,7 +90,10 @@ export function report(fit) {
         measurements_cm: Object.fromEntries(order.map(key => [key, +(fit.values[key] * 100).toFixed(4)])),
         section_heights_cm: Object.fromEntries(Object.entries(fit.paths).map(([key, path]) => [key, +level(path).toFixed(3)])),
         ruler_range_cm: limits(fit),
-        diagnostics: { iterations: fit.steps, median_width_residual_mm: fit.residual, flags: fit.flags },
+        diagnostics: {
+            iterations: fit.steps, median_width_residual_mm: fit.residual,
+            flags: fit.flags, capture_advice: fit.advice,
+        },
     };
 }
 

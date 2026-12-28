@@ -5,13 +5,13 @@ export function issue(code) {
     return Object.assign(new Error(code), { code });
 }
 
-export async function asset(name, progress, verify = true) {
+export async function asset(name, progress, verify = true, timeoutMs = 45000) {
     const { url, bytes, sha256 } = assets[name];
     const signal = new AbortController();
     let timeout;
     const reset = () => {
         clearTimeout(timeout);
-        timeout = setTimeout(() => signal.abort(), 45000);
+        timeout = setTimeout(() => signal.abort(), timeoutMs);
     };
     try {
         reset();
