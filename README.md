@@ -1,10 +1,12 @@
 # GNM Body Fit
 
-**English** · [繁體中文](README.zh-TW.md)
+**[Live demo](https://verliererk.github.io/gnm-body-fit/)** · [Quick start](#quick-start) · [繁體中文](README.zh-TW.md)
 
 Build a personal 3D body model from **height, a front photo and a 90° side photo**. Weight is optional. The app runs locally and fits Google GNM Body V4 to the visible outline of close-fitting clothing. It prioritizes chest, waist and hip circumferences and also estimates limb dimensions and body proportions.
 
 The result is a static A-pose mesh with a generic head and a plain surface. The fit follows the clothing outline without inferring details underneath.
+
+The live demo lets you rotate a precomputed BodyM example and move a virtual tape around the torso. To fit your own photos, run the local studio.
 
 > **Non-commercial research only.** The bundled calibration models use [BodyM](https://registry.opendata.aws/bodym/) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Use adult photos with permission. Check important measurements with a tape at the same height.
 

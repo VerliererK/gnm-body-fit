@@ -1,10 +1,12 @@
 # GNM Body Fit
 
-[English](README.md) · **繁體中文**
+**[線上互動 Demo](https://verliererk.github.io/gnm-body-fit/?lang=zh-TW)** · [快速開始](#快速開始) · [English](README.md)
 
 用**身高、正面照和 90° 側面照**建立個人的 3D 身形，唯一選填資料是體重。程式在本機執行，以 Google GNM Body V4 擬合貼身衣物的可見輪廓，優先估計胸圍、腰圍與臀圍，兼顧四肢尺寸和全身比例。
 
 輸出為標準 A 姿勢、通用頭部、素色表面的靜態網格。模型沿著衣物外輪廓擬合，不推測衣物下的細節。
+
+線上 Demo 可旋轉預先建立的 BodyM 範例模型，並移動水平皮尺量測軀幹。使用自己的照片建模時，請啟動本機工作台。
 
 > **僅供非商業研究。** 隨附的校正模型使用 [BodyM](https://registry.opendata.aws/bodym/) 資料，適用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)。請使用本人或已取得授權的成人照片。重要尺寸請在相同高度用皮尺複核。
 
