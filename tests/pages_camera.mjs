@@ -76,6 +76,24 @@ try {
     await shot('side');
     await ready();
     await click('turn');
+    await el('timer').selectOption('auto');
+    // Switching orientation must keep the preview and the shutter on screen.
+    for (const [width,height] of [[320,568],[568,320],[667,375],[844,390],[1366,768],[390,844]]) {
+        await page.setViewportSize({width,height});
+        await page.waitForFunction(()=> {
+            const win = document.querySelector('.camera-window').getBoundingClientRect();
+            const frame = document.querySelector('.camera-frame').getBoundingClientRect();
+            return frame.height > 130 && frame.width <= win.width+1 && frame.height <= win.height+1;
+        });
+        const clipped = await page.evaluate(() => {
+            const controls = ['#shoot','#audio','#timer','#live','#flip','#outline','#turn','#file-instead'];
+            return controls.filter(query => {
+                const r = document.querySelector(query).getBoundingClientRect();
+                return r.left<0 || r.right>innerWidth+1 || r.top<0 || r.bottom>innerHeight+1;
+            });
+        });
+        assert.deepEqual(clipped,[],width+' × '+height);
+    }
     await el('timer').selectOption('3');
     await click('shoot');
     await el('accept').waitFor();
