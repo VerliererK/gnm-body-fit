@@ -139,6 +139,7 @@ pub extern "C" fn fit_body(height_cm: f64, weight_kg: f64, geometry: bool) -> i3
                 {
                     out[0] = (fit.flags | solver::CONFLICT) as f64;
                 }
+                crate::projection::overlay(m, obs, v, height, &fit, out);
                 Ok(())
             })
         })

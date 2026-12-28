@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createEngine, dimensions, loadBody } from '../wasm/mesh.mjs';
+import { createEngine, dimensions, loadBody, projectTape } from '../wasm/mesh.mjs';
 
 const read = name => readFile(join(process.argv[2], name));
 const wasm = await read('gnm_mesh.wasm');
@@ -59,6 +59,14 @@ const body = await engine.loadModel(model, model_sha256);
 assert.equal(body.faces.length, 74000 * 3);
 assert.equal(body.torsoEdges.length, 14884 * 2);
 const result = body.fit(174, 56.7);
+assert.equal(result.projection.views.length,2);
+for (const [index,view] of result.projection.views.entries()) {
+    assert.equal(view.camera.axis,index*2);
+    assert.equal(view.boundary[0].length,145);
+    const path=result.paths.waist;
+    assert.deepEqual(projectTape(path.concat([path[0]]),view.camera),view.lines.waist);
+    assert.ok(view.lines.waist.far.length>3 && view.lines.waist.near.length>3);
+}
 assert.deepEqual(result.targets, prediction.targets);
 assert.deepEqual(Object.keys(result.values), dimensions);
 assert.deepEqual(Object.keys(result.paths), dimensions.slice(0, 11));

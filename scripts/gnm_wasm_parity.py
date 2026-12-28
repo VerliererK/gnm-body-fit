@@ -10,6 +10,7 @@ from gnm_features import descriptors
 from gnm_observations import observe
 from gnm_photos import from_mask, read_view
 from gnm_pipeline import reconstruct
+from gnm_projection import projected_pair
 from gnm_wasm_assets import write_json
 
 PRIMARY = ("chest", "waist", "hip")
@@ -92,6 +93,7 @@ def references(folder, pairs):
                 "score": result.capture_score,
                 "parameters": fit.x.tolist(),
                 "cameras": fit.cameras.tolist(),
+                "projection": projected_pair(result),
                 "time_ms": ms,
             }
         samples[pair["key"]] = ref
@@ -117,6 +119,41 @@ def _delta(actual, expected):
     if a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all():
         raise ValueError("陣列長度或數值不符。")
     return float(np.max(np.abs(a - b), initial=0.0))
+
+
+def _arc_distance(points, line):
+    """Compare open polylines independently of vertex order and sampling."""
+    points, line = np.asarray(points), np.asarray(line)
+    if (
+        min(len(points), len(line)) < 2
+        or not np.isfinite(points).all()
+        or not np.isfinite(line).all()
+    ):
+        raise ValueError("投影弧線資料不完整。")
+    segment = np.diff(line, axis=0)
+    offset = points[:, None, :] - line[:-1]
+    length2 = np.square(segment).sum(axis=1)
+    along = (offset * segment).sum(axis=-1) / np.maximum(length2, 1e-24)
+    gap = np.linalg.norm(offset - segment * along.clip(0, 1)[..., None], axis=-1)
+    return float(gap.min(axis=1).max())
+
+
+def projection_errors(actual, expected):
+    if not actual or (actual["width"], actual["height"]) != (expected["width"], expected["height"]):
+        raise ValueError("投影畫布大小不符。")
+    errors = {"image": 0.0, "outline": 0.0, "tape": 0.0}
+    for view, reference in zip(actual["views"], expected["views"], strict=True):
+        for label, key in (("image", "image_rect"), ("outline", "boundary")):
+            errors[label] = max(errors[label], _delta(view[key], reference[key]))
+        for site, rings in reference["lines"].items():
+            for half, arc in rings.items():
+                measured = view["lines"][site][half]
+                errors["tape"] = max(
+                    errors["tape"], _arc_distance(measured, arc), _arc_distance(arc, measured)
+                )
+    if max(errors.values()) > 0.1:
+        raise ValueError(f"輪廓或量測線投影差異超過 0.1 px，實際差異 {errors}")
+    return errors
 
 
 def check_pairs(b, references, actual, results):
@@ -175,6 +212,7 @@ def check_pairs(b, references, actual, results):
                 "max_target_error_m": prediction,
                 "max_parameter_error": _delta(fit["parameters"], baseline["parameters"]),
                 "max_camera_error": _delta(fit["cameras"], baseline["cameras"]),
+                "projection_px": projection_errors(fit["projection"], baseline["projection"]),
                 "steps": fit["steps"],
                 "python_steps": baseline["steps"],
                 "flags": fit["flags"],

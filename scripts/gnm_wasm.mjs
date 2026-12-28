@@ -60,6 +60,7 @@ async function run({ engine, inputs, folder, warmup, repeats }) {
             arrays.push(vertices.slice(), joints.slice());
             entry.fits[job.key] = {
                 values, targets, flags, steps, cameras, score, time_ms,
+                projection: result.projection,
                 parameters: Array.from(parameters),
             };
         }

@@ -1,8 +1,10 @@
 import { $, say, t } from './language.mjs';
 import { glb, save, limits, level, order } from './export.mjs';
 import { message } from './guide.mjs';
+import { Overlay, sites } from './overlay.mjs';
 
-let current, viewer, buffer;
+let current, viewer, buffer, overlay, active;
+let comparing = false;
 const urls = new Set();
 const primary = ['chest', 'waist', 'hip'];
 const cm = m => (m * 100).toFixed(1);
@@ -39,15 +41,35 @@ const ruler = $('ruler');
 new MutationObserver(() => {
     if (!current || !viewer?.torso?.length) return;
     if (ruler.open) viewer.slider.oninput();
-    else if (viewer.active === 'slice') select('main');
+    else if (viewer.active === 'slice') select(comparing ? 'waist' : 'main');
 }).observe(ruler,{attributes:true,attributeFilter:['open']});
+
+function showMode(value) {
+    comparing = !!(value && overlay);
+    $('mesh-mode').setAttribute('aria-pressed',String(!comparing));
+    $('outline-mode').setAttribute('aria-pressed',String(comparing));
+    $('outline-mode').hidden = !overlay;
+    $('mesh-mode').disabled = !viewer;
+    document.querySelector('.stage').hidden = comparing;
+    for (const element of document.querySelectorAll('.view-tools,.views,.rotate'))
+        element.hidden = comparing || !viewer;
+    if (!comparing) {
+        overlay?.close();
+        viewer?.request();
+    }
+}
 
 function select(key) {
     if (!current) return;
+    if (comparing && !sites.includes(key) && key!=='slice') showMode(false);
+    active=key;
     viewer?.select(key);
+    if (comparing) overlay.show(key,viewer?.slice);
     if (key === 'slice') rulerText();
     for (const el of $('results').querySelectorAll('[data-select]'))
         el.setAttribute('aria-pressed', String(el.dataset.select === key));
+    for (const el of $('overlay').querySelectorAll('[data-tape]'))
+        el.setAttribute('aria-pressed', String(el.dataset.tape===key));
     const path = current.paths[key];
     $('tape-info').textContent = path
         ? say(`${t(key)}量測線平均離地 ${level(path).toFixed(1)} cm。`, `${t(key)} tape height averages ${level(path).toFixed(1)} cm above the floor.`)
@@ -64,7 +86,7 @@ export function resultText() {
         say('標準 A 姿勢', 'Standard A-pose')].filter(Boolean).join(' · ');
     const row = key => {
         const label = `<span>${t(key)}</span><strong>${cm(values[key])}</strong>`;
-        return paths[key] && viewer
+        return paths[key] && (viewer || overlay && sites.includes(key))
             ? `<button data-select="${key}">${label}</button>` : `<div>${label}</div>`;
     };
     $('primary').innerHTML = primary.map(row).join('');
@@ -76,11 +98,11 @@ export function resultText() {
         $('warnings').append(say('這次依可見輪廓進行純幾何擬合，沒有套用 BodyM 校正。', 'This fit uses visible geometry without BodyM calibration.'));
     }
     rulerText();
-    select(viewer?.active || 'main');
+    select(active || 'main');
     if (!viewer) $('tape-info').textContent = '';
 }
 
-export function display(fit) {
+export function display(fit,inputs) {
     clearResult();
     current = fit;
     buffer = glb(fit);
@@ -100,13 +122,18 @@ export function display(fit) {
         $('render-error').hidden = false;
     }
     $('model').hidden = !viewer;
-    document.querySelectorAll('.view-tools, .views, .rotate').forEach(el => el.hidden = !viewer);
+    if (fit.projection) overlay = new Overlay(fit,inputs);
+    active = viewer || !overlay ? 'main' : 'waist';
+    showMode(!viewer);
     resultText();
     $('results-title').focus({ preventScroll: true });
     window.scrollTo(0, 0);
 }
 
 export function clearResult() {
+    overlay?.dispose();
+    overlay = active = null;
+    comparing = false;
     viewer?.clear();
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
@@ -121,7 +148,16 @@ $('results').addEventListener('click', event => {
     if (!current) return;
     const button = event.target.closest('button');
     if (!button) return;
-    const { view, select: key, save: format } = button.dataset;
+    const { view, select: key, save: format, tape } = button.dataset;
+    if (button.id==='mesh-mode') {
+        showMode(false);
+        select(active);
+    }
+    if (button.id==='outline-mode' && overlay) {
+        showMode(true);
+        select(sites.includes(active) || active==='slice' ? active : 'waist');
+    }
+    if (tape) select(tape);
     if (key) select(key);
     if (view) viewer?.view(view);
     if (format) urls.add(save(format, current, buffer));

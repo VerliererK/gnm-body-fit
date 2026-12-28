@@ -22,6 +22,7 @@ type Shape = [f64; P];
 
 pub struct Fit {
     pub shape: Shape,
+    pub ground: f64,
     pub cameras: [f64; 4],
     pub flags: u32,
     pub steps: usize,
@@ -297,9 +298,8 @@ pub fn fit(
         }
     }
     let shape = for_height(m, height, *saved.first_chunk().unwrap())?;
-    if !project(&shape, &m.base, &m.jac_v, &m.joints, &m.jac_j, coords) {
-        return Err(Failure::Fit);
-    }
+    let ground =
+        project(&shape, &m.base, &m.jac_v, &m.joints, &m.jac_j, coords).ok_or(Failure::Fit)?;
     let mut flags = o.flags | prediction.flags;
     if diagnostics.iter().flatten().any(|&e| e > 20.) {
         flags |= RESIDUAL;
@@ -318,6 +318,7 @@ pub fn fit(
     }
     Ok(Fit {
         shape,
+        ground,
         cameras: *saved.last_chunk().unwrap(),
         flags,
         steps,

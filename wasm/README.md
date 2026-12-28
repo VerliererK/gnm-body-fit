@@ -69,12 +69,16 @@ const body = await engine.loadModel(model, inputs.model_sha256);
 const fitted = body.fit(pair.height_cm, pair.jobs[0].weight_kg);
 console.log(fitted.values.waist * 100); // cm
 const vertices = fitted.vertices.slice();
+const front = fitted.projection?.views[0]; // image_rect、boundary、camera、lines
+console.log(front?.lines.waist.near); // 正面參考腰圍的可見弧，單位 px
 const { joints } = body.generate(inputs.parameters.bodym);
 const { values, paths, bounds } = body.measure();
 const rows = body.torsoProfile(bounds); // 0.5 cm 間距，維度為 cm，path_xz_m 為 m
 ```
 
 模組沒有 host imports。JS 用 Web Crypto 核對摘要，WASM 檢查格式、有限值與索引範圍。頂點和關節都是 `Float64Array` 的 XYZ 三元組，以 m 為單位，+Y 向上、+Z 向前。`body.faces` 和 `body.torsoEdges` 使用從 0 起算的 `Uint16Array`。每次呼叫都可能重用或擴展 WASM memory，保留網格、關節或索引時先 `.slice()`。每個案例鍵的前 37,105 列是頂點，後 64 列是關節。用 `np.load(..., allow_pickle=False)` 讀取。
+
+擬合後的 `projection` 與 [Python 投影](../scripts/gnm_projection.py) 共用 720 × 640 的座標系，左半為正面、右半為側面。`image_rect` 表示來源圖在畫布上的 `[x, y, width, height]`。`boundary` 是軀幹左右邊界，`lines` 將胸、參考腰、最細腰與臀圍各分為 `near`、`far` 兩段弧線。要投影自訂皮尺，將 `rows` 的截面還原成 `[x, height_cm / 100, z]` 點列後交給 `projectTape(path, view.camera)`。無法產生投影時仍能使用 3D 網格與量測結果。
 
 `model.bin` 使用 little-endian 與 C 順序。開頭是 `GNM4` 及 11 個 `u32`，依序為版本 2、參數數量 P、頂點數 V、關節數 J、三角形數 F、皮膚頂點數、胯下頂點數和 4 組邊的數量。後續陣列按 [Rust Model](src/lib.rs) 排列。
 
@@ -93,4 +97,5 @@ const rows = body.torsoProfile(bounds); // 0.5 cm 間距，維度為 cm，path_x
 - 對同索引的點直接計算 3D 歐氏距離，不重新對齊。分別記錄最大值、RMS、p95 和最大值的索引。三角形 74,000 筆須逐項同序。頂點、關節的最大位移、身高差及最低點距地面的絕對值各須 ≤ 0.003 mm。這是本階段參照 [Python 數值測試](../tests/test_numerics.py) 所選的工程容差。
 - `python_measurement_abs_mm` 是 Python 分別量兩份網格所得的 19 項差值。`wasm_measurement_abs_mm` 使用 WASM 量自己的網格，和 Python 基準比較。另核對每條皮尺的長度、兩個方向的頂點到線段距離和軀幹高度範圍，容差均為 0.003 mm。
 - `fits` 記錄各組擬合的逐項差值，`fit` 為彙總。胸、參考腰、臀圍各需在 0.1 cm 以內，其他 16 項各需在 0.2 cm 以內。另核對輪廓、特徵、回歸目標、警示和回傳參數重建的座標。`fit_ms` 包含預測、求解、量測與讀取結果，另列的 `profile_ms` 是兩張遮罩的處理時間。
+- `projection_px` 逐視角檢查來源圖位置與大小、軀幹左右邊界和四條量測線。每段弧線比較雙向頂點到線段的最大距離，避免把取樣點不同誤認為位置不同。各項在 720 × 640 畫布上容許 0.1 px 的工程差異。
 - Python 限單執行緒 BLAS。兩邊都輪流使用四組參數，暖機 5 次後計時 30 次，報告 median 和 p95。計時涵蓋網格、關節與落地，WASM 含參數寫入。排除檔案讀取、擬合、序列化與量測。`init_ms` 另計 WASM 編譯實例化、模型摘要、複製與檢查，`first_ms` 是首次生成。`memory_bytes` 僅計 WASM linear memory，瀏覽器載入資產時還有額外用量。

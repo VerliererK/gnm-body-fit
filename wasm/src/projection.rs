@@ -9,6 +9,14 @@ use crate::{
 
 const DISTANCE: f64 = 3.5;
 
+// Camera offsets are dimensionless in the optimizer. Share this conversion
+// with the read-only overlay so drawing cannot silently use a different lens.
+fn camera(height: f64, view: usize, params: &[f64]) -> (f64, f64) {
+    let scale = height * (1. + [0.105, 0.072][view] / DISTANCE + params[2 * view]);
+    let shift = height * (-[0.036, 0.021][view] / DISTANCE + params[2 * view + 1]);
+    (scale, shift)
+}
+
 #[derive(Clone, Copy)]
 struct Pixel {
     u: f64,
@@ -85,6 +93,66 @@ fn intersect(pixels: &[Pixel], edges: &[Edge], scans: &mut [Scan]) {
     }
 }
 
+/// The same 145 scanlines as gnm_projection.projected_pair. Return the
+/// transform for grounded coordinates and the two torso extrema on each row.
+/// No photo pixels or camera state need to be stored in the mesh.
+pub fn overlay(
+    m: &Model,
+    obs: &Observations,
+    vertices: &[Point],
+    height: f64,
+    fit: &crate::solver::Fit,
+    out: &mut Vec<f64>,
+) {
+    let camera_y = height * 0.5 - fit.ground;
+    for view in 0..2 {
+        let axis = 2 * view;
+        let sign = if view == 0 { 1. } else { obs.side.facing };
+        let (scale, shift) = camera(height, view, &fit.cameras);
+        let pixels: Vec<_> = vertices[..SKIN]
+            .iter()
+            .map(|p| {
+                let inv = 1. / (1. - p[2 - axis] / DISTANCE);
+                Pixel {
+                    u: p[axis] * inv,
+                    v: (p[1] - camera_y) * inv,
+                    inv,
+                }
+            })
+            .collect();
+        let mut scans: Vec<_> = (0..145)
+            .map(|k| {
+                let row = 0.48 + (0.75 - 0.48) * f64::from(k) / 144.;
+                Scan {
+                    row,
+                    level: scale * (row - 0.5) + shift,
+                    target: 0.,
+                    sigma: 0.,
+                    limits: None,
+                }
+            })
+            .collect();
+        intersect(&pixels, &m.torso, &mut scans);
+        let centres: Vec<_> = scans
+            .iter()
+            .filter_map(|s| {
+                s.limits
+                    .map(|(left, right)| 0.5 * (left.value + right.value))
+            })
+            .collect();
+        out.push(centres.len() as f64);
+        if centres.is_empty() {
+            continue;
+        }
+        out.extend([DISTANCE, camera_y, scale, shift, median(&centres), sign]);
+        for scan in scans {
+            if let Some((left, right)) = scan.limits {
+                out.extend([scan.row, left.value, right.value]);
+            }
+        }
+    }
+}
+
 pub fn add_profiles(
     m: &Model,
     obs: &Observations,
@@ -96,8 +164,7 @@ pub fn add_profiles(
     let mut diagnostics = [None, None];
     for (view, diagnostic) in diagnostics.iter_mut().enumerate() {
         let axis = 2 * view;
-        let scale = height * (1. + [0.105, 0.072][view] / DISTANCE + x[P + axis]);
-        let shift = height * (-[0.036, 0.021][view] / DISTANCE + x[P + axis + 1]);
+        let (scale, shift) = camera(height, view, &x[P..]);
         let pixels: Vec<_> = v[..SKIN]
             .iter()
             .map(|p| {

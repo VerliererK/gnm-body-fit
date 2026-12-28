@@ -180,6 +180,17 @@ footer .link { font-size: inherit; }
 #result-layout { grid-template-columns: minmax(0,1.04fr) minmax(0,1fr); align-items: start; }
 .model { padding: 20px; }
 .model .heading-row { padding-left: 4px; }
+.result-tabs, .compare-tapes, .compare-actions { display: flex; gap: 5px; align-items: center; }
+.result-tabs button, .compare-tapes button { padding: 7px 10px; font-size: .9rem; }
+.compare-stage { position: relative; margin: 12px 0; border-radius: 15px; overflow: hidden; background: #f0f5f1; }
+#comparison { display: block; width: 100%; height: auto; }
+.compare-stage span { position: absolute; left: 3%; top: 3%; padding: 2px 9px; background: #fffffff0; font-size: .81rem; color: var(--green); border-radius: 8px; }
+.compare-stage span:last-child { left: 53%; }
+.compare-tapes button { flex: 1 1 auto; padding-inline: 5px; }
+#overlay-reading { font-size: .94rem; text-align: center; font-weight: 600; margin: 12px 0 5px; }
+.compare-actions { justify-content: center; gap: 14px; }
+.compare-actions button { padding-inline: 11px; }
+#overlay .hint { margin-block: 9px 14px; }
 .view-tools { gap: 3px; }
 .view-tools button { min-width: 40px; }
 .stage { position: relative; background: radial-gradient(ellipse at 50% 48%,#f9fbf8,#edf2ed); margin: 12px 0; overflow: hidden; border-radius: 16px; }
@@ -416,6 +427,14 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
     footer, footer button.link { font-size: .78rem; }
     #model { height: clamp(268px,40vh,350px); }
     .stage { margin-block: 5px 9px; }
+    .result-tabs button, .compare-tapes button { font-size: .83rem; padding-inline: 7px; }
+    .model .heading-row { gap: 3px; padding-left: 0; }
+    .view-tools { gap: 0; }
+    .view-tools button.text { min-width: 36px; }
+    .compare-tapes button { font-size: .81rem; padding-inline: 3px; }
+    .compare-stage span { font-size: .72rem; padding: 1px 7px; }
+    #overlay-reading { font-size: .84rem; }
+    .compare-actions button.link { padding-inline: 10px; }
     .rotate { font-size: .72rem; bottom: 8px; left: 8px; }
     .rotate i { width: 15px; }
     .views button { font-size: .83rem; }

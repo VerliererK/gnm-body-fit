@@ -46,6 +46,8 @@ const words = {
     sampleResult: ['範例的 3D 身形', 'Sample 3D shape'],
     back: ['調整輸入', 'Edit inputs'],
     model: ['3D 模型', '3D model'],
+    compare: ['輪廓對照', 'Outlines'],
+    overlayDescription: ['綠線顯示模型軀幹，橘線標出皮尺位置。輪廓落差大時，請核對剪影、站姿與鏡頭高度。', 'Green lines show the fitted torso. Orange marks the tape. If the outlines differ, check the masks, posture and camera height.'],
     zoomLess: ['縮小', 'Zoom out'],
     zoomMore: ['放大', 'Zoom in'],
     resetView: ['重設視角', 'Reset view'],

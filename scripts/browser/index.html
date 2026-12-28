@@ -110,7 +110,10 @@
       <div id="result-layout">
         <section class="panel model">
           <div class="heading-row">
-            <h2 data-t="model"></h2>
+            <div class="result-tabs">
+              <button class="subtle" id="mesh-mode" aria-pressed="true" data-t="model"></button>
+              <button class="subtle" id="outline-mode" aria-pressed="false" data-t="compare" hidden></button>
+            </div>
             <div class="view-tools">
               <button class="text" id="zoom-less" data-label="zoomLess"><i data-icon="minus"></i></button>
               <button class="text" id="zoom-more" data-label="zoomMore"><i data-icon="plus"></i></button>
@@ -128,6 +131,25 @@
             <button class="subtle" data-view="back" data-t="rear"></button>
             <button class="subtle" data-select="main" data-t="three"></button>
           </div>
+          <section id="overlay" hidden>
+            <div class="compare-stage">
+              <canvas id="comparison" width="1" height="1" role="img" data-label="overlayDescription"></canvas>
+              <span data-t="front"></span>
+              <span data-t="side"></span>
+            </div>
+            <div class="compare-tapes">
+              <button class="subtle" data-tape="chest" data-t="chest"></button>
+              <button class="subtle" data-tape="waist" data-t="waist"></button>
+              <button class="subtle" data-tape="natural_waist" data-t="natural_waist"></button>
+              <button class="subtle" data-tape="hip" data-t="hip"></button>
+            </div>
+            <p id="overlay-reading"></p>
+            <div class="compare-actions">
+              <button class="link" id="overlay-zoom" aria-pressed="false"></button>
+              <button class="link" id="overlay-photo" aria-pressed="false" hidden></button>
+            </div>
+            <p class="hint" data-t="overlayDescription"></p>
+          </section>
           <details id="ruler" hidden>
             <summary><i data-icon="ruler"></i><span data-t="ruler"></span><i data-icon="down"></i></summary>
             <div class="ruler-grid">

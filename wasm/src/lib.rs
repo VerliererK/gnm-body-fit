@@ -148,9 +148,9 @@ fn project<const N: usize>(
     joints: &[f64],
     jac_j: &[[f64; N]],
     output: &mut [f64],
-) -> bool {
+) -> Option<f64> {
     if !project_raw(x, base, jac_v, joints, jac_j, output) {
-        return false;
+        return None;
     }
     // Both arrays share one ground translation, determined by the vertices.
     let floor = output[..base.len()]
@@ -162,7 +162,7 @@ fn project<const N: usize>(
     for y in output.iter_mut().skip(1).step_by(3) {
         *y -= floor;
     }
-    output.iter().all(|v| v.is_finite())
+    output.iter().all(|v| v.is_finite()).then_some(floor)
 }
 
 // One fixed workspace per WebAssembly instance. Allocation-free calls, no
@@ -251,7 +251,9 @@ pub extern "C" fn output_ptr() -> *const f64 {
 pub extern "C" fn generate() -> bool {
     MODEL.with_borrow(|m| {
         X.with_borrow(|x| {
-            OUTPUT.with_borrow_mut(|out| project(x, &m.base, &m.jac_v, &m.joints, &m.jac_j, out))
+            OUTPUT.with_borrow_mut(|out| {
+                project(x, &m.base, &m.jac_v, &m.joints, &m.jac_j, out).is_some()
+            })
         })
     })
 }
@@ -272,28 +274,24 @@ mod tests {
     #[test]
     fn xyz_and_shared_floor() {
         let mut out = [0.; 9];
-        assert!(project(
-            &[2., -1.],
-            &[0., 1., 2., 3., 4., 5.],
-            &[[1., 2.], [0., -1.], [2., 0.], [0., 0.], [-3., 1.], [1., 0.]],
-            &[1., 2., 3.],
-            &[[1., 0.], [1., 1.], [0., 1.]],
-            &mut out
-        ));
+        assert_eq!(
+            project(
+                &[2., -1.],
+                &[0., 1., 2., 3., 4., 5.],
+                &[[1., 2.], [0., -1.], [2., 0.], [0., 0.], [-3., 1.], [1., 0.]],
+                &[1., 2., 3.],
+                &[[1., 0.], [1., 1.], [0., 1.]],
+                &mut out
+            ),
+            Some(-3.)
+        );
         assert_eq!(out, [0., 5., 6., 3., 0., 7., 3., 6., 2.]);
     }
 
     #[test]
     fn invalid_weights() {
         for value in [f64::NAN, f64::INFINITY, f64::MAX] {
-            assert!(!project(
-                &[value],
-                &[0.; 3],
-                &[[1.]; 3],
-                &[],
-                &[],
-                &mut [0.; 3]
-            ));
+            assert!(project(&[value], &[0.; 3], &[[1.]; 3], &[], &[], &mut [0.; 3]).is_none());
         }
     }
 }

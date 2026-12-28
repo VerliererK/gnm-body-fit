@@ -52,7 +52,55 @@ function read(api, size) {
     return result;
 }
 
-function measurements(result) {
+// Project a closed tape onto an already fitted camera. Split at the
+// perspective tangencies and draw the more distant arc as a dashed line.
+export function projectTape(path, camera) {
+    const { axis, distance, height, scale, centre } = camera;
+    const ring = path[0].every((v,i)=>v===path.at(-1)[i]) ? path.slice(0,-1) : path;
+    const depth = ring.map(p=>p[2-axis]);
+    const points = ring.map((p,i)=>{
+        const z = 1/(1-depth[i]/distance);
+        return [centre[0]+scale[0]*p[axis]*z, centre[1]+scale[1]*(p[1]-height)*z];
+    });
+    const x = points.map(p=>p[0]);
+    const a = x.indexOf(Math.min(...x)), b = x.indexOf(Math.max(...x));
+    const lo = Math.min(a,b), hi = Math.max(a,b);
+    const first = arr => arr.slice(lo,hi+1);
+    const second = arr => arr.slice(hi).concat(arr.slice(0,lo+1));
+    const mean = values => values.reduce((s,v)=>s+v,0)/values.length;
+    return mean(first(depth))>=mean(second(depth))
+        ? {near:first(points),far:second(points)} : {near:second(points),far:first(points)};
+}
+
+// Use the same normalized panels as gnm_projection.py. The source rect
+// references the decoded photo used to create the mask (after orientation).
+function projection(r, paths, frames) {
+    const views = [];
+    let i = 0;
+    for (const [index,photo] of frames.entries()) {
+        const n = r[i++];
+        if (n === 0) return null;
+        if (!Number.isInteger(n) || n>145 || n<1 || i+6+3*n>r.length) throw Error('Invalid camera data');
+        const distance=r[i++],height=r[i++],apparent=r[i++],shift=r[i++],middle=r[i++],sign=r[i++];
+        const unit = 540/apparent, centre = 180 + index*360;
+        const camera = {axis:2*index,distance,height,scale:[sign*unit,-unit],
+            centre:[centre-sign*middle*unit,315+shift*unit]};
+        const ratio = 540/photo.h;
+        const image_rect = [centre-photo.x*ratio,45-photo.y*ratio,photo.width*ratio,photo.height*ratio];
+        const boundary = [[],[]];
+        for (let k=0;k<n;k++) {
+            const y = 45+540*(1-r[i++]);
+            for (const edge of boundary) edge.push([centre+sign*(r[i++]-middle)*unit,y]);
+        }
+        const lines = {};
+        for (const key of ['chest','waist','natural_waist','hip']) lines[key]=projectTape(paths[key],camera);
+        views.push({boundary, camera, image_rect, lines});
+    }
+    if (i!==r.length) throw Error('Unexpected projection data');
+    return { width:720, height:640, views };
+}
+
+function measurements(result,frames) {
     const values = Object.fromEntries(dimensions.map((key, i) => [key, result[i]]));
     const bounds = [result[19], result[20]];
     const paths = {};
@@ -62,8 +110,10 @@ function measurements(result) {
         paths[key] = Array.from({ length: count }, () =>
             [result[offset++], result[offset++], result[offset++]]);
     }
-    if (offset !== result.length) throw Error('Invalid tape data');
-    return { values, bounds, paths };
+    if (offset>result.length || (!frames && offset!==result.length)) throw Error('Invalid tape data');
+    const data = { values, bounds, paths };
+    if (frames && offset<result.length) data.projection = projection(result.subarray(offset),paths,frames);
+    return data;
 }
 
 async function verify(bytes, expected) {
@@ -77,6 +127,7 @@ export async function createEngine(wasm) {
     const { module, instance } = await WebAssembly.instantiate(wasm);
     if (WebAssembly.Module.imports(module).length) throw Error('Unexpected WASM imports');
     const api = instance.exports;
+    const frames = [];
     let modelLoaded = false;
     let calibrationLoaded = false;
     async function install(bytes, digest, pointer, validate, name) {
@@ -100,7 +151,9 @@ export async function createEngine(wasm) {
             const ptr = api.mask_buffer(mask.length);
             if (!ptr) throw RangeError('Mask too large');
             new Uint8Array(api.memory.buffer, ptr, mask.length).set(mask);
+            frames[slot] = null;
             const r = read(api, api.read_mask(slot, width, height));
+            frames[slot] = {width,height,h:r[0],x:r[2],y:r[1]};
             return {
                 mask: new Uint8Array(api.memory.buffer, ptr, mask.length).slice(),
                 height_px: r[0], top: r[1], left: r[2], facing: r[3],
@@ -145,12 +198,12 @@ export async function createEngine(wasm) {
                 modelLoaded = false;
                 throw error;
             }
-            return bodyInterface(api, offset);
+            return bodyInterface(api, offset, frames);
         },
     };
 }
 
-function bodyInterface(api, offset) {
+function bodyInterface(api, offset, frames) {
     const [p, v, j, f, , , torso] = new Uint32Array(api.memory.buffer, offset + 8, 7);
     const coords = () => ({
         vertices: new Float64Array(api.memory.buffer, api.output_ptr(), v * 3),
@@ -181,7 +234,7 @@ function bodyInterface(api, offset) {
             const end = r[9] < 0 ? 10 : 10 + targetKeys.length;
             return {
                 ...prediction(r.subarray(8, end)),
-                ...measurements(r.subarray(end)),
+                ...measurements(r.subarray(end),frames),
                 ...coords(),
                 flags: flags(r[0]), steps: r[1],
                 residual_mm: [r[2], r[3]].map(x => x < 0 ? null : x),

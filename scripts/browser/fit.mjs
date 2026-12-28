@@ -53,6 +53,7 @@ serve(async (command, data, progress) => {
         values: fit.values, paths: fit.paths, bounds: fit.bounds, flags: fit.flags,
         steps: fit.steps, residual: fit.residual_mm, cameras: fit.cameras,
         calibrated: fit.score !== null, vertices: Float32Array.from(fit.vertices),
+        projection: fit.projection,
         faces: body.faces.slice(), edges: body.torsoEdges.slice(),
     };
     // Read after copying the typed arrays above. A full set of 5 mm

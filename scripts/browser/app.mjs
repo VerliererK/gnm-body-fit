@@ -251,7 +251,7 @@ function build() {
             .map(part => view + '_' + part));
         if (pair.tilt) result.advice.push('tilt_' + pair.tilt);
         result.sample = example;
-        return () => display(result);
+        return () => display(result,views);
     });
 }
 function sample(key) {

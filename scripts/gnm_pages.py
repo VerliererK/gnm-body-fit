@@ -75,6 +75,7 @@ STATIC = (
     "framing.mjs",
     "pose.mjs",
     "results.mjs",
+    "overlay.mjs",
     "export.mjs",
     "editor.mjs",
     "info.mjs",

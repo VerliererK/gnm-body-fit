@@ -73,6 +73,19 @@ try {
     });
     await click('ruler-set');
     assert.equal(await el('ruler-level').textContent(),'104.9 cm');
+    await click('outline-mode');
+    await visible('comparison');
+    assert.match(await el('overlay-reading').textContent(),/104\.9 cm/);
+    assert.equal(await el('overlay-photo').isVisible(),false);
+    await click('overlay-zoom');
+    await el('ruler-target').fill('101.3');
+    await click('ruler-set');
+    assert.match(await el('overlay-reading').textContent(),/101\.3 cm/);
+    await page.locator('[data-tape=natural_waist]').click();
+    assert.match(await el('overlay-reading').textContent(),/最細腰圍/);
+    assert.equal(await el('overlay').isVisible(),true);
+    await click('mesh-mode');
+    assert.equal(await el('comparison').evaluate(c=>c.width),1);
     await click('language');
     assert.equal(await page.locator('html').getAttribute('lang'),'en');
     await sampleCheck(page,expected);
@@ -142,6 +155,27 @@ try {
     await sampleCheck(page,[97.8,78.3,97.0]);
     assert.ok(!requests.some(path=>path.includes('/pose-') && path.endsWith('.onnx')));
     assert.match(await el('warnings').textContent(),/leg/i);
+    await click('outline-mode');
+    assert.match(await el('overlay-reading').textContent(),/78\.3 cm .*105\.9 cm/);
+    const sampleBitmap = () => el('comparison').evaluate(canvas=>{
+        const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        let green=0,orange=0,sum=0;
+        for (let i=0;i<data.length;i+=4) {
+            if (data[i]===0 && data[i+1]===120 && data[i+2]===98) green++;
+            if (data[i]===206 && data[i+1]===87 && data[i+2]===11) orange++;
+            sum+=data[i];
+        }
+        return {green,orange,sum};
+    });
+    const plain = await sampleBitmap();
+    assert.ok(plain.green>100 && plain.orange>100);
+    await click('overlay-photo');
+    assert.notEqual((await sampleBitmap()).sum,plain.sum);
+    await click('overlay-zoom');
+    await click('mesh-mode');
+    await click('outline-mode');
+    assert.equal(await el('overlay-photo').getAttribute('aria-pressed'),'false');
+    await click('mesh-mode');
     await click('offline');
     await visible('offline-state');
     await page.waitForFunction(()=>!document.querySelector('#prepare')?.disabled || document.querySelector('#prepare')?.hidden);

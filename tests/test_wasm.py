@@ -16,6 +16,22 @@ from gnm_model import body
 
 
 class WasmTest(unittest.TestCase):
+    def test_projection_compares_visible_and_hidden_arcs_separately(self):
+        def pair(near):
+            view = {
+                "image_rect": [0, 0, 360, 540],
+                "boundary": [[[0, 0], [0, 1]], [[1, 0], [1, 1]]],
+                "lines": {"waist": {"near": near, "far": [[0, 0], [1, -1], [2, 0]]}},
+            }
+            return {"width": 720, "height": 640, "views": [view, view]}
+
+        reference = pair([[0, 0], [1, 1], [2, 0]])
+        resampled = pair([[2, 0], [1, 1], [0.5, 0.5], [0, 0]])
+        self.assertEqual(parity.projection_errors(resampled, reference)["tape"], 0)
+        for points in ([[0, 0], [1, -1], [2, 0]], [[0, 0], [2, 0]], [[0, 0], [1, np.nan]]):
+            with self.assertRaises(ValueError):
+                parity.projection_errors(pair(points), reference)
+
     def test_verified_public_inputs_and_replay(self):
         b = body()
         with TemporaryDirectory() as tmp, threadpool_limits(limits=1, user_api="blas"):
