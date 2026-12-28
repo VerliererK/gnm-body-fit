@@ -21,7 +21,8 @@ uv sync --locked
 | 步驟 | 實作 |
 | --- | --- |
 | 相機與選圖 | 取得單張已轉正的影像，長邊最多 1,800 px。只把畫面像素交給本機處理。手機的影像格式與相機權限取決於瀏覽器 |
-| 去背 | 一般照片使用 PP-MattingV2 和單執行緒 ONNX Runtime Web WASM。透明與黑白圖可跳過這一步。即時提醒採用較低解析度，正式擬合重新取得剪影 |
+| 即時提醒 | 選用的 MediaPipe Pose 在單獨的 worker 分析中央 256 × 256 畫面，估計輪廓、肩肘腕、髖膝踝。低信心或方向不明時不會啟動自動快門。姿勢資料僅供預覽 |
+| 去背 | 一般照片使用 PP-MattingV2 和單執行緒 ONNX Runtime Web WASM。透明與黑白圖可跳過這一步。正式擬合重新取得剪影 |
 | 檢查 | 提取最大連通區的 200 層輪廓，檢查截邊、手臂間隙、腳距與視角。正式照片另用兩個[研究模型](../models/README.md)檢查頭腳缺漏和俯仰。提醒限於可見輪廓，無法確認實際關節或鏡頭角度 |
 | 擬合 | Rust WASM 由兩張剪影、身高和選填體重求解 115 維 GNM 參數。支援 SIMD 和純量版。PP-MattingV2 的 Web runtime 需要 SIMD |
 | 匯出 | 以完成的網格顯示 3D 皮尺。GLB 和 OBJ 採用公尺，CSV、JSON 顯示公分。JSON 含身高、選填體重與診斷資訊。匯出檔請妥善保存 |
@@ -29,6 +30,8 @@ uv sync --locked
 應用程式不會上傳照片、輸入值或模型。網路請求用來取得同站的公開檔案。GitHub Pages 會收到一般網站的請求資訊。語言切換使用 `?lang=en` 或 `?lang=zh-TW`。service worker 只快取建置清單中的公開資產，模型檔名含摘要，讀取大型資產時會再次核對摘要。完整離線使用請先開啟「離線使用」面板並等候下載完成。快取是否保留取決於瀏覽器的儲存政策。
 
 「清除」會關閉運算 worker、移除當次結果、清空縮圖與欄位。切到背景時相機會停止。相簿原檔、主動下載的 CSV、JSON、GLB、OBJ 繼續由使用者保管。
+
+相機預設是一般 10 秒倒數。選「站穩拍」並按「開始」後才會啟用自動快門。至少 3 次檢查通過且跨越 1 秒才開始 3 秒倒數，倒數中仍會檢查。最後一張也會獨立確認，符合條件才進入預覽。可隨時取消。90 秒無法確認或模型無法載入時會停止等待，恢復一般倒數，需重新按快門。此功能可能受遮擋、寬鬆衣物、側身幅度或光線影響。建議直式拍攝，橫式請站在畫面中央。
 
 若頭腳剪影不完整，先開啟「檢查剪影」，只補回原圖看得見的部分。原圖本身有裁切時，請重拍。俯拍或仰拍提醒由正側面合併判斷，可能誤報。網站不會自動改動剪影或套用透視校正。JSON 的 `diagnostics.capture_advice` 單獨列出拍攝提示代碼。提醒模型無法下載時，仍可建模。
 
@@ -42,12 +45,15 @@ PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.
 .venv/bin/python scripts/gnm_browser_check.py --photos
 node tests/pages_smoke.mjs http://127.0.0.1:8766/
 node tests/pages_camera.mjs http://127.0.0.1:8766/
+node tests/pages_framing.mjs
+node tests/pages_live.mjs http://127.0.0.1:8766/
 ```
 
 - `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸。HSRD-100 圖片不會打包到網站。
 - `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、修正剪影、皮尺、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
-- 兩個指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，以新的 Chromium 使用者環境驗收已發布的版本。
+- `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
+- 接受網址的指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，用新的 Chromium 使用者環境驗收已發布的版本。
 - 同剪影與 Python 的胸、參考腰、臀圍各需在 0.1 cm 內，其他各項在 0.2 cm 內。此門檻是數值一致性要求。與人體實測的差異請見[驗證指南](validation.md#如何解讀)。
 
 ## 發布範圍

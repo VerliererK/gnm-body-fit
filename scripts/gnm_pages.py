@@ -22,6 +22,24 @@ from gnm_weights import CACHE, MATTE, Weights
 
 SOURCE = Path(__file__).with_name("browser")
 RUNTIME = CACHE / "gnm-body-fit" / "web" / "1.31.1"
+POSE_REV = "48b10fa505aeb51fbd127fc60a5c660040e823b7"
+POSE_PATH = f"opencv/opencv_zoo/{POSE_REV}/models/pose_estimation_mediapipe"
+POSE = Weights(
+    "MediaPipe Pose (OpenCV Zoo)",
+    f"https://media.githubusercontent.com/media/{POSE_PATH}/pose_estimation_mediapipe_2023mar.onnx",
+    "pose_estimation_mediapipe_2023mar.onnx",
+    "9d89c599319a18fb7d2e28451a883476164543182bafca5f09eb2cf767ed2f3f",
+    5_557_238,
+    CACHE / "gnm-body-fit" / "web" / "pose",
+)
+POSE_LICENSE = Weights(
+    "MediaPipe Pose licence",
+    f"https://raw.githubusercontent.com/{POSE_PATH}/LICENSE",
+    "MediaPipe-Pose-LICENSE.txt",
+    "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+    11_357,
+    POSE.cache_dir,
+)
 ORT = Weights(
     "ONNX Runtime Web 1.31.1",
     "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz",
@@ -55,6 +73,7 @@ STATIC = (
     "jobs.mjs",
     "capture.mjs",
     "framing.mjs",
+    "pose.mjs",
     "results.mjs",
     "export.mjs",
     "editor.mjs",
@@ -161,11 +180,14 @@ def site_assets(site):
     write_calibration(site / "calibration.bin")
     review = write_review(site / "review.bin")
     shutil.copyfile(MATTE.resolve(), site / "matte.onnx")
+    shutil.copyfile(POSE.resolve(), site / "pose.onnx")
+    shutil.copyfile(POSE_LICENSE.resolve(), site / POSE_LICENSE.filename)
     assets = {}
     for key, name in (
         ("body", "model.bin"),
         ("calibration", "calibration.bin"),
         ("matte", "matte.onnx"),
+        ("pose", "pose.onnx"),
         ("review", "review.bin"),
         ("simd", "gnm_mesh.wasm"),
         ("scalar", "gnm_scalar.wasm"),

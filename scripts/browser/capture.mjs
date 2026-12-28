@@ -8,6 +8,14 @@ export function stopCamera() { active?.(); }
 
 function cue(code, side) {
     const words = {
+        turnFront: ['肩膀和髖部都轉向正前方。','Square your shoulders and hips to the camera.'],
+        turnSide: ['肩膀和髖部一起轉滿 90°。','Turn shoulders and hips together to a full side view.'],
+        openArms: ['雙臂再張開一些，讓腰側露出空隙。','Open your arms a little more so your waist is visible.'],
+        evenArms: ['放鬆肩膀，兩手保持同樣高度。','Relax your shoulders and level your hands.'],
+        wide: ['雙腳稍微靠近，約與髖同寬。','Bring your feet a little closer, about hip-width apart.'],
+        step: ['請停下腳步，兩腳平行，腳跟都踩地。','Stand still with feet parallel and both heels down.'],
+        lean: ['放鬆肩膀，重心平均放在兩腳。','Relax the shoulders and balance your weight on both feet.'],
+        sideArms: ['雙臂自然垂下，手放在大腿旁。','Let your arms hang naturally by your thighs.'],
         far: ['往前一步，讓全身占畫面約八成。', 'Move one step closer to fill about 80% of the frame.'],
         near: ['退後半步，頭頂和腳底都要留白。', 'Step back. Leave space above your head and below your feet.'],
         headroom: ['頭頂太靠上，退後半步，讓頭頂上方留白。', 'Step back to leave space above your head.'],
@@ -44,6 +52,7 @@ export function camera(view, onPhoto, onFile) {
             <span class="eye-line"></span>
           </div>
           <div id="live-rect" hidden></div>
+          <canvas id="landmarks" aria-hidden="true" hidden></canvas>
           <span id="live-cue" aria-hidden="true" hidden></span>
           <output id="countdown" hidden></output>
         </div>
@@ -83,12 +92,13 @@ export function camera(view, onPhoto, onFile) {
     const reticle = body.querySelector('.reticle');
     const feedback = $('camera-feedback'), count = $('countdown'), error = $('camera-error');
     const shoot = $('shoot'), live = $('live'), audio = $('audio');
+    const landmarks = $('landmarks');
     const box = $('live-rect'), direction = $('live-cue'), timer = $('timer');
     let auto, preview, autoLimit;
     const selected = () => timer.value === 'auto';
     function timerText() {
         $('live-note').textContent = selected()
-            ? say('站穩拍會開啟即時提醒（首次約 51 MB）。姿勢穩定後倒數 3 秒。','Steady uses live tips (about 51 MB on first use). Hold still for a 3-second countdown.')
+            ? say('站穩拍會開啟即時提醒（首次約 21 MB）。姿勢穩定後倒數 3 秒。','Steady uses live tips (about 21 MB on first use). Hold still for a 3-second countdown.')
             : say('外框只供參考，無需貼合體型。','Use the drawing for posture. Your shape can differ.');
         shoot.querySelector('span').textContent = selected() ? say('開始','Start') : t('camera');
     }
@@ -131,12 +141,50 @@ export function camera(view, onPhoto, onFile) {
         preview?.stop();
         preview = enabled ? previewJobs() : null;
         live.setAttribute('aria-pressed',String(enabled));
-        box.hidden = direction.hidden = true;
+        landmarks.hidden = box.hidden = direction.hidden = true;
+        reticle.classList.toggle('tracking',enabled);
         feedback.classList.remove('ready');
         feedback.textContent = enabled
-            ? say('準備即時提醒，首次需下載約 51 MB…','Preparing live tips. First download is about 51 MB…')
+            ? say('準備即時提醒，首次需下載約 21 MB…','Preparing live tips. First download is about 21 MB…')
             : say('頭頂、腳底靠近兩條橫線。可選「站穩拍」自拍。', 'Frame head and feet near the lines. Choose Steady for hands-free capture.');
         if (enabled) inspect(generation);
+    }
+    function drawPose(pose,width,height,issue) {
+        landmarks.hidden = !guide || pose.confidence < 0.7;
+        if (landmarks.hidden) return;
+        landmarks.width = width*3;
+        landmarks.height = height*3;
+        const ctx = landmarks.getContext('2d');
+        ctx.scale(3,3);
+        const points = pose.points;
+        const x = p => facing === 'user' ? width-p.x : p.x;
+        const arm = ['raised','arms','openArms','evenArms','sideArms'];
+        const leg = ['step','wide','stance'];
+        const torso = ['turnFront','turnSide','lean','side_pose','frontOnly','sideOnly'];
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#102d28bb';
+        ctx.shadowBlur = 4;
+        for (const [indices,issues] of [[[11,13,15],arm],[[12,14,16],arm],[[11,12,24,23,11],torso],
+                [[23,25,27],leg],[[24,26,28],leg]]) {
+            const accent = issues.includes(issue);
+            ctx.strokeStyle = ctx.fillStyle = accent ? '#ffd28a' : issue ? '#ffffffcf' : '#9ff6cb';
+            ctx.lineWidth = accent ? 2 : 1.25;
+            let prev = null;
+            for (const id of indices) {
+                const p = points[id];
+                if (p.visible<0.64) { prev=null; continue; }
+                if (prev) {
+                    ctx.beginPath();
+                    ctx.moveTo(x(prev),prev.y);
+                    ctx.lineTo(x(p),p.y);
+                    ctx.stroke();
+                }
+                ctx.beginPath();
+                ctx.arc(x(p),p.y,accent ? 2.6 : 1.9,0,2*Math.PI);
+                ctx.fill();
+                prev = p;
+            }
+        }
     }
     function showAdvice(sample,problem) {
         const code = problem || sample?.issue || (!sample?.direction && 'uncertain');
@@ -150,6 +198,7 @@ export function camera(view, onPhoto, onFile) {
         direction.hidden = !symbol || !count.hidden;
         direction.classList.toggle('ready',good);
         box.hidden = !sample;
+        if (!sample) landmarks.hidden = true;
         if (sample) {
             box.style.left = 100*sample.x + '%';
             box.style.top = 100*sample.y + '%';
@@ -173,13 +222,14 @@ export function camera(view, onPhoto, onFile) {
             // outline has passed. Never save a later, unchecked video frame.
             const candidate = armed?.due(time) ? frame(video) : null;
             const canvas = frame(candidate || video, 640);
-            const p = await preview.analyze(view,canvas,({step,bytes,total})=>{
-                if (ticket !== generation || !total || !['ort','matte'].includes(step)) return;
+            const {p,pose,width,height} = await preview.analyze(view,canvas,({step,bytes,total})=>{
+                if (ticket !== generation || !total || !['ort','pose'].includes(step)) return;
                 feedback.textContent = say('準備即時提醒','Preparing live tips') + ' · ' +
                     (step === 'ort' ? '1/2' : '2/2') + ' · ' + Math.floor(100*bytes/total) + '%';
             });
             if (ticket !== generation || disposed) return;
-            const sample = framing(view,p,canvas.width,canvas.height,facing==='user');
+            const sample = framing(view,p,width,height,facing==='user',pose);
+            drawPose(pose,width,height,sample.issue);
             if (armed && armed === auto) {
                 const remaining = armed.update(sample,time);
                 if (remaining === 0 && candidate) { photograph(candidate); return; }
@@ -207,7 +257,7 @@ export function camera(view, onPhoto, onFile) {
             }
             showAdvice(null,err.code ?? 'empty');
         }
-        if (scanning && ticket === generation) next = setTimeout(()=>inspect(ticket),auto ? 100 : 300);
+        if (scanning && ticket === generation) next = setTimeout(()=>inspect(ticket),auto ? 85 : 135);
     }
     function stopCountdown() {
         clearInterval(counter);
@@ -348,6 +398,7 @@ export function camera(view, onPhoto, onFile) {
     $('outline').onclick = () => {
         guide = !guide;
         reticle.hidden = !guide;
+        if (!guide) landmarks.hidden=true;
         $('outline').setAttribute('aria-pressed',String(guide));
     };
     if (side) $('turn').onclick = () => reticle.querySelector('img').classList.toggle('mirror');

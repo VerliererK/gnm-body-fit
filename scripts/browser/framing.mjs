@@ -1,5 +1,7 @@
+import { posture } from './pose.mjs';
+
 // Guidance only. All distances here refer to the preview, never a body size.
-export function framing(view, p, width, height, mirrored) {
+export function framing(view, p, width, height, mirrored, pose) {
     const top = p.top / height, fill = p.height_px / height;
     const bottom = 1 - top - fill, center = p.left / width;
     const has = code => p.flags.includes(code);
@@ -14,7 +16,8 @@ export function framing(view, p, width, height, mirrored) {
     else if (Math.abs(center - 0.5) > 0.14)
         issue = (center < 0.5) === mirrored ? 'moveLeft' : 'moveRight';
     else if (p.direction && p.direction !== view) issue = view + 'Only';
-    else issue = p.flags.find(code=>code !== 'small') || null;
+    else if (has('raised')) issue = 'raised';
+    else issue = (pose && posture(view,p,pose)) || p.flags.find(code=>code !== 'small') || null;
 
     // A torso centre and the maximum row width do not bound asymmetrical arms.
     // Use the cleaned foreground for the exact box in displayed coordinates.

@@ -1,8 +1,11 @@
 import { asset, issue, serve } from './worker.mjs';
 import { directMask, modelInput, matteMask } from './pixels.mjs';
+import { poseInput, readPose } from './pose.mjs';
 
 let runtime, session;
-async function createSession(progress) {
+// Each instance is dedicated to either low-latency pose tracking or a
+// high-resolution photo. Termination releases the entire WASM heap.
+async function createSession(name,progress) {
     if (session) return;
     if (!runtime) {
         const ort = await import('./ort.wasm.min.mjs');
@@ -12,7 +15,7 @@ async function createSession(progress) {
         ort.env.wasm.wasmBinary = (await asset('ort', progress)).buffer;
         runtime = ort;
     }
-    const model = await asset('matte', progress);
+    const model = await asset(name, progress);
     progress('loading');
     try {
         session = await runtime.InferenceSession.create(model, {
@@ -24,26 +27,25 @@ async function createSession(progress) {
     }
 }
 
-serve(async (command, { image, mode }, progress) => {
+serve(async (command, { image, mode, width }, progress) => {
     const quick = command === 'preview';
     if (!quick) {
         const direct = directMask(image, mode);
         if (direct) return [direct, [direct.mask.buffer]];
     }
-    await createSession(progress);
+    await createSession(quick ? 'pose' : 'matte', progress);
     progress('segmenting');
-    // A landscape frame loses too many rows if the same long side is used
-    // in both orientations. Keep the full frame for off-centre subjects.
-    const previewSize = image.width > image.height ? 704 : 416;
-    const { input, dims } = modelInput(image, quick ? previewSize : 960);
+    const { input, dims } = quick ? poseInput(image) : modelInput(image);
     const tensor = new runtime.Tensor('float32', input, dims);
-    const answers = await session.run({ img: tensor });
+    let answers;
     try {
+        answers = await session.run({ [session.inputNames[0]]: tensor }, quick
+            ? ['Identity','Identity_1','Identity_2','Identity_4'] : session.outputNames);
         const output = answers[session.outputNames[0]];
-        const result = matteMask(image, output.data, output.dims);
+        const result = quick ? readPose(answers,width) : matteMask(image, output.data, output.dims);
         return [result, [result.mask.buffer]];
     } finally {
         tensor.dispose();
-        for (const t of Object.values(answers)) t.dispose();
+        for (const t of Object.values(answers || {})) t.dispose();
     }
 });

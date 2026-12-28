@@ -1,4 +1,4 @@
-// Public COMFI crops in a canvas stream exercise the actual PP-MattingV2
+// Public COMFI and BodyM crops in a canvas stream exercise the live pose
 // preview worker. No webcam, microphone, uploads or personal images.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -12,18 +12,19 @@ try {
     const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(45000);
     const errors = [];
+    page.on('console',m=>{ if(m.type()==='error')errors.push(m.text()); });
     page.on('pageerror',err=>errors.push(err.message));
     await page.addInitScript(()=>{
-        const state = window.fixture = { view:'front', x:0.5, y:0.5, fill:0.80, tracks:[] };
+        const state = window.fixture = { sample:'comfi', view:'front', x:0.5, y:0.5, fill:0.80, tracks:[] };
         Object.defineProperty(navigator,'mediaDevices',{value:{
             getUserMedia:async config=>{
                 if (config.audio !== false) throw Error('Microphone requested');
                 const images = {};
-                for (const view of ['front','side']) {
+                for (const sample of ['comfi','bodym']) for (const view of ['front','side']) {
                     const image = new Image();
-                    image.src = 'comfi-'+view+'.png';
+                    image.src = sample+'-'+view+'.png';
                     await image.decode();
-                    images[view]=image;
+                    images[sample+view]=image;
                 }
                 const canvas = document.createElement('canvas');
                 canvas.width=720;
@@ -34,12 +35,14 @@ try {
                 state.tracks.push(track);
                 const paint = () => {
                     if (track.readyState==='ended') return;
-                    const {view,x,y,fill} = state;
-                    const [top,h,cx] = view==='front' ? [127,504,727.5] : [135,452,838];
+                    const {sample,view,x,y,fill} = state;
+                    const [top,h,cx] = sample==='bodym'
+                        ? (view==='front' ? [59,875,363.5] : [92,824,351.5])
+                        : (view==='front' ? [127,504,727.5] : [135,452,838]);
                     const scale = canvas.height*fill/h;
-                    ctx.fillStyle = '#dfe6ed';
+                    ctx.fillStyle = sample==='bodym'?'black':'#dfe6ed';
                     ctx.fillRect(0,0,canvas.width,canvas.height);
-                    const image = images[view];
+                    const image = images[sample+view];
                     if (fill) ctx.drawImage(image,x*canvas.width-cx*scale,y*canvas.height-(top+h/2)*scale,
                         image.width*scale,image.height*scale);
                     setTimeout(paint,90);
@@ -67,9 +70,12 @@ try {
     await open('front');
     await snap('idle');
     await click('live');
+    await tip('雙臂再張開');
+    await snap('arms');
+    await change({sample:'bodym'});
     await tip('全身已入鏡');
     await snap('ready');
-    await change({x:0.26,fill:0.72});
+    await change({sample:'comfi',x:0.26,fill:0.72});
     await tip('畫面左邊');
     assert.equal(await el('live-cue').textContent(),'←');
     await snap('left');
@@ -84,7 +90,7 @@ try {
     assert.equal(await el('timer').isDisabled(),true);
     await page.waitForTimeout(1800);
     assert.equal(await el('countdown').isVisible(),false);
-    await change({view:'front'});
+    await change({sample:'bodym',view:'front'});
     await el('countdown').waitFor();
     await snap('count');
     await change({fill:0});
@@ -94,10 +100,14 @@ try {
     assert.equal(await el('timer').isEnabled(),true);
     assert.equal(await el('live').getAttribute('aria-pressed'),'false');
     console.log('Live preview passed framing, mirrored movement, wrong view, occlusion and cancel.');
-    await change({fill:0.8,view:'side'});
+    await change({sample:'comfi',fill:0.8,view:'side'});
     await page.keyboard.press('Escape');
     await stopped();
     await open('side');
+    await click('live');
+    await tip('兩腳平行');
+    await snap('walking');
+    await change({sample:'bodym'});
     await el('timer').selectOption('auto');
     await click('audio');
     await click('shoot');
@@ -105,7 +115,7 @@ try {
     await el('accept').waitFor();
     await stopped();
     await snap('accepted');
-    assert.deepEqual(await page.locator('.camera-frame canvas').evaluate(c=>[c.width,c.height]),[720,1080]);
+    assert.deepEqual(await page.locator('.camera-frame canvas:visible').evaluate(c=>[c.width,c.height]),[720,1080]);
     await click('retake');
     await ready();
     assert.equal(await el('live').getAttribute('aria-pressed'),'false');

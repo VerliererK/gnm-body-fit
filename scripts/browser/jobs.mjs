@@ -1,3 +1,5 @@
+import { previewInput } from './pose.mjs';
+
 class Jobs {
     constructor(module) {
         this.url = new URL(module, import.meta.url);
@@ -106,11 +108,11 @@ export function previewJobs() {
     let active = true;
     return {
         async analyze(view, canvas, progress) {
-            const {width,height} = canvas;
-            const image = canvas.getContext('2d').getImageData(0,0,width,height);
-            const {mask} = await images.run('preview',{image},progress,[image.data.buffer]);
+            const {image,width,height} = previewInput(canvas);
+            const {mask,pose} = await images.run('preview',{image,width},progress,[image.data.buffer]);
             if (!active) throw Object.assign(Error('cancelled'),{code:'cancelled'});
-            return shapes.run('preview',{view,width,height,mask},progress,[mask.buffer]);
+            const p = await shapes.run('preview',{view,width,height,mask},progress,[mask.buffer]);
+            return {p,pose,width,height};
         },
         stop() {
             active = false;

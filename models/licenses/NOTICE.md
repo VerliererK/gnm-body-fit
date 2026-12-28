@@ -9,6 +9,8 @@
 
 ## 瀏覽器版發行內容
 
+相機的即時引導採用 Google MediaPipe Pose，由 [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/pose_estimation_mediapipe) 提供 ONNX 版本。建置時核對並原樣提供 `pose_estimation_mediapipe_2023mar.onnx` 和該目錄的 [Apache-2.0 授權](https://github.com/opencv/opencv_zoo/blob/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/pose_estimation_mediapipe/LICENSE)，網站上的授權檔名為 `MediaPipe-Pose-LICENSE.txt`。此模型僅供預覽提示，不參與尺寸估算。
+
 [GitHub Pages](https://verliererk.github.io/gnm-body-fit/) 的建置包另提供 GNM Body V4 經本專案轉換的 115 維固定姿勢基底、關節、拓撲與量測分區，PP-MattingV2 的原始 ONNX，以及轉為瀏覽器二進位格式的研究校正權重。授權文字與來源隨網站提供。BodyM 相關權重與範例限非商業研究。
 
 瀏覽器版使用 [Microsoft ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1)，MIT 授權。建置包從已核對摘要的 npm 發行檔取得 WASM 執行環境，並附上 [MIT 授權](https://github.com/microsoft/onnxruntime/blob/v1.31.1/LICENSE) 和 [第三方聲明](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt)，檔名分別為 `onnxruntime-LICENSE.txt` 和 `onnxruntime-ThirdPartyNotices.txt`。

@@ -287,6 +287,8 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .camera-frame { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .camera-frame video, .camera-frame canvas, .reticle { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: contain; }
 .reticle img { position: absolute; width: 100%; height: 94%; inset: 3% 0; object-fit: contain; filter: brightness(0) invert(1) drop-shadow(0 0 2px #001b18); opacity: .24; }
+.reticle.tracking img { opacity: .09; }
+#landmarks { pointer-events: none; }
 .mirror { transform: scaleX(-1); }
 .target-line, .eye-line { position: absolute; left: 5%; width: 90%; border-top: 2px dashed #ffffffcd; filter: drop-shadow(0 1px 1px #103326); }
 .target-line.upper { top: 10%; }

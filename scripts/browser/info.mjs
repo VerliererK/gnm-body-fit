@@ -8,7 +8,7 @@ const note = (zh, en) => `<p>${say(zh,en)}</p>`;
 $('privacy').onclick = () => panel(t('private'), `
     <h3>${say('你的照片只在這裡使用','Your photos stay here')}</h3>
     ${note('照片、剪影、身高、體重和 3D 模型只在這個分頁處理。網頁不會上傳這些資料，也不使用分析追蹤。','Photos, masks, height, weight and the 3D model are processed in this tab. This app does not upload them or run analytics.')}
-    ${note('開啟相機前會詢問權限。即時提醒以低解析度分析畫面，只能檢查輪廓，無法精確判定關節角度。','Camera access requires permission. Live tips use a low-resolution outline. They cannot measure exact joint angles.')}
+    ${note('相機需要你的許可，不會開啟麥克風。開啟即時提醒或站穩拍後，會在裝置上估計畫面中央的輪廓和關節位置。關閉提示或拍照後，會停止分析並釋放預覽資料。','Camera access requires permission. The microphone stays off. Live tips and Steady estimate the outline and joint locations in the centre of the frame on this device. Turning tips off or taking a photo stops the analysis and releases preview data.')}
     <h3>${say('連線與儲存','Network and storage')}</h3>
     ${note('瀏覽器會向 GitHub Pages 下載程式、公開示範與模型。GitHub 會收到一般網站請求資訊，例如 IP 位址。公開檔案可快取在裝置上供離線使用。','The browser downloads app files, public examples and models from GitHub Pages. GitHub receives normal request information such as your IP address. Public files can be cached on the device for offline use.')}
     ${note('按「清除」可移除分頁中的照片、數值和模型。原本的照片和你主動下載的檔案由你保管，需要自行刪除。','Clear removes the photos, values and model from this tab. Original photos and files you download remain under your control.')}
@@ -27,6 +27,8 @@ $('about').onclick = () => panel(t('sources'), `
     <p>Google GNM Body V4 · ${link('./GNM-LICENSE.txt','Apache-2.0')}<br>
     ${say('由原模型投影為 115 維 A 姿勢基底。','Projected to a 115-mode A-pose basis.')}</p>
     <p>PaddleSeg PP-MattingV2 · t04glovern ONNX · ${link('./PP-MattingV2-LICENSE.txt','Apache-2.0')}</p>
+    <p>MediaPipe Pose · ${link('https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/pose_estimation_mediapipe','OpenCV Zoo')} · ${link('./MediaPipe-Pose-LICENSE.txt','Apache-2.0')}<br>
+    ${say('即時拍攝引導使用關節估計。建模只使用正式照片的剪影與輸入的身高及選填體重。','Joint estimates guide live capture. Fitting uses the final silhouettes, height and optional weight.')}</p>
     <p>Microsoft ONNX Runtime Web 1.31.1 · ${link('./onnxruntime-LICENSE.txt','MIT')} · ${link('./onnxruntime-ThirdPartyNotices.txt','Notices')}</p>
     <p>${link('https://github.com/VerliererK/gnm-body-fit/blob/main/models/licenses/NOTICE.md',say('完整第三方聲明','Complete third-party credits'))}</p>`,'info');
 
