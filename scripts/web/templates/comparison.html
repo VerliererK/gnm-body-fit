@@ -1,0 +1,18 @@
+<div class="study">
+  <div class="description">
+    <h1>同一組真人剪影，體重能幫多少忙？</h1>
+    <p>BodyM Test-B 第一對剪影，身高 174 cm。切換輸入，直接比較兩個 3D 網格和實際掃描標註。</p>
+    <div class="variants" role="group" aria-label="選擇建模時使用的資料">
+      <button data-input="height" aria-pressed="false">只填身高</button>
+      <button data-input="both" aria-pressed="true">加填體重 56.7 kg</button>
+    </div>
+    <p id="delta" aria-live="polite"></p>
+  </div>
+  <div>
+    <table aria-label="模型與 BodyM 掃描標註，單位為公分">
+      <thead><tr><th>部位</th><th>模型</th><th>掃描標註</th><th>差值 cm</th></tr></thead>
+      <tbody id="references"></tbody>
+    </table>
+    <p>此為單一範例。標註只用於建模後評分。點選部位可查看量測線。</p>
+  </div>
+</div>

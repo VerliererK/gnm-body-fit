@@ -1,0 +1,36 @@
+<section class="card" id="retake" hidden aria-labelledby="retake-title">
+  <div class="between">
+    <h2 id="retake-title">同一人重拍比較</h2>
+    <button type="button" id="end-retake">移除暫存</button>
+  </div>
+  <div id="retake-body">
+    <div>
+      <p id="retake-status" role="status"></p>
+      <p id="retake-explain"></p>
+      <p id="retake-context"></p>
+      <div class="retake-actions">
+        <button type="button" class="secondary" id="retake-upload">回到全身照片</button>
+        <button type="button" class="secondary" id="download-before">下載前次 ZIP</button>
+      </div>
+    </div>
+    <div id="retake-pair" hidden>
+      <table aria-label="重拍前後的三圍變動，單位公分">
+        <thead><tr><th scope="col">部位</th><th scope="col">前次</th><th scope="col">這次</th><th scope="col">變動 cm</th></tr></thead>
+        <tbody>
+          <tr data-retake="chest"><th scope="row">胸圍</th><td></td><td></td><td></td></tr>
+          <tr data-retake="waist"><th scope="row">參考腰圍</th><td></td><td></td><td></td></tr>
+          <tr data-retake="hip"><th scope="row">臀圍</th><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <details id="retake-details">
+        <summary>對照前後的輪廓與提醒</summary>
+        <div class="retake-images">
+          <div><b>前次</b><img alt="前次剪影與模型輪廓"><p></p></div>
+          <div><b>這次</b><img alt="這次剪影與模型輪廓"><p></p></div>
+        </div>
+      </details>
+    </div>
+  </div>
+  <p class="retake-privacy">前次結果只保留在本分頁。修改身高或體重、切換範例、清除、重新整理或關閉分頁都會移除。
+  {% if has_guide %}<a href="/guide#selection" target="_blank" rel="noopener">重拍比較的實驗結果</a>{% endif %}</p>
+</section>

@@ -1,0 +1,62 @@
+<div class="scan">
+  <div class="scan-top">
+    <div>
+      <h1>真人掃描與模型的截面比較</h1>
+      <p>同一位成人的兩張彩色投影，身高 179 cm。點選高度，比對掃描與模型的俯視輪廓。</p>
+    </div>
+    <div class="scan-controls" role="group" aria-label="建模時使用的資料">
+      <button data-fit="height" aria-pressed="false">只填身高</button>
+      <button data-fit="both" aria-pressed="true">加填體重 112 kg</button>
+    </div>
+  </div>
+  <div class="scan-body">
+    <div class="scan-images">
+      <img id="photo-front" alt="HSRD-100 成人掃描的正面彩色投影">
+      <img id="photo-side" alt="同一掃描的 90 度側面彩色投影">
+      <svg viewBox="0 0 1280 960" role="img" aria-label="橘色線表示原始掃描的完整皮尺位置，含背面與手臂遮擋處">
+        <g fill="#ffbe5344" stroke="#fff" stroke-linejoin="round" stroke-width="8">
+          <polygon id="front-layer"/><polygon id="side-layer" transform="translate(640,0)"/>
+        </g>
+        <g fill="none" stroke="#c36317" stroke-width="4"><use href="#front-layer"/><use href="#side-layer"/></g>
+      </svg>
+      <span>3.5 m · 彩色投影</span>
+    </div>
+    <div class="scan-shapes">
+      <div id="layers" role="group" aria-label="截面相對於全高的位置"></div>
+      <div class="scan-legend"><b>原始掃描</b><b>重建模型</b><span>每格 5 cm</span></div>
+      <svg viewBox="-26 -21 52 42" role="img" aria-label="俯視截面疊圖，正面朝上，使用同一比例尺">
+        <defs>
+          <pattern id="paper" patternUnits="userSpaceOnUse" width="5" height="5" x="0" y="0">
+            <path d="M0 5V0H5" fill="none" stroke="#d2dedf" stroke-width=".13"/>
+          </pattern>
+        </defs>
+        <rect x="-26" y="-21" width="52" height="42" fill="url(#paper)"/>
+        <polygon id="source-shape" stroke="#b86326" stroke-width=".35" stroke-dasharray=".8 .45" fill="#ee9f4325"/>
+        <polygon id="fit-shape" stroke="#007869" stroke-width=".34" fill="#13938118"/>
+      </svg>
+      <p id="layer-heights"></p>
+    </div>
+    <div class="scan-data">
+      <div aria-live="polite">
+        <p>此高度的周長差</p>
+        <strong id="scan-error"></strong>
+      </div>
+      <table aria-label="同一身高比例下的尺寸與誤差，單位為公分">
+        <thead><tr><th>cm</th><th>掃描</th><th>模型</th><th>差值</th></tr></thead>
+        <tbody id="scan-stats"></tbody>
+      </table>
+      <p id="scan-mean"></p>
+      <p>這五處是固定高度的橫截面，與胸、腰、臀各自的量測線位置不同。</p>
+    </div>
+  </div>
+  <p class="scan-source">單人掃描投影 · HSRD-100 · Digital Reality Lab · CC BY 4.0</p>
+  <details id="scan-context">
+    <summary>為什麼剪影很準，模型仍有誤差？</summary>
+    <p>這個案例從一位穿泳裝的成人掃描，投影出兩張 640 × 960 的 JPEG。保留原表面和顏色，使用 3.5 m 水平相機和淺灰背景。模型只收到兩張圖、紀錄身高和選填的體重。這是掃描投影的單例測試，沒有納入手機實拍統計。</p>
+    <p id="scan-quality"></p>
+    <p>此例的紀錄身高 179 cm，含泳帽的掃描全高約 181.75 cm。各自按全高比例取截面，用面積中心平移疊合，沒有縮放輪廓。肩臂姿勢、前後深度、參考高度和模型可表達的形狀都可能影響結果。體重對群體平均有幫助，個別結果仍可能變差。</p>
+    <p>掃描源自 <a href="https://huggingface.co/datasets/digitalrealitylab/HSRD-100" rel="noreferrer">HSRD-100</a>，
+      HSR0042-Body-045 · <a href="https://www.digitalrealitylab.com/" rel="noreferrer">Digital Reality Lab</a>
+      · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>。本頁的彩色圖、截面與模型為衍生成果。</p>
+  </details>
+</div>

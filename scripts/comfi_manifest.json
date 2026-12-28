@@ -1,0 +1,537 @@
+{
+  "record": 17223909,
+  "archives": {
+    "mocap": 10802744268,
+    "videos1": 6262182300,
+    "videos2": 9733089203,
+    "videos3": 12047639265,
+    "videos4": 9412497686,
+    "videos5": 9930892141,
+    "videos6": 9061935197
+  },
+  "metadata_sha256": "a940b835fd4cde6e7b262de26ba0306958ed4cbfd92eb11d36b1aa9b1529ac84",
+  "cases": {
+    "1012": {
+      "videos": "videos1",
+      "front.mp4": {
+        "offset": 2382122538,
+        "compressed": 1293803,
+        "size": 1306204,
+        "sha256": "5464f06560717501ff7331ba25a037abb45e1be1cdbe237d8d6316a78be0ef12",
+        "frame": 35
+      },
+      "side.mp4": {
+        "offset": 2586366084,
+        "compressed": 66309868,
+        "size": 66887774,
+        "sha256": "a0b6eef53d83f7c1c4655bb5602d2da227885fec3356ae721c9dd6ce00f25347",
+        "frame": 2076
+      },
+      "reference.csv": {
+        "offset": 1278169699,
+        "compressed": 37815,
+        "size": 81772,
+        "sha256": "44bbe0efba99cdf6f1561c734901103992c6de32240abe2afe50e3392927e4c5"
+      },
+      "markers.csv": {
+        "offset": 1278069181,
+        "compressed": 100390,
+        "size": 214397,
+        "sha256": "3c2a289355c7cee84f5e152a1b6e740a4c49cfa342ba16589aeee378f22d8a05"
+      }
+    },
+    "1118": {
+      "videos": "videos1",
+      "front.mp4": {
+        "offset": 5646712944,
+        "compressed": 1748052,
+        "size": 1764674,
+        "sha256": "15686c9ff4f9cfc7cdeeb0c3a71421a3b39ee1bddbec6f0e230e76aac09c38db",
+        "frame": 49
+      },
+      "side.mp4": {
+        "offset": 5862172560,
+        "compressed": 51262339,
+        "size": 51709196,
+        "sha256": "d8330ab53971177fac931d1640567b87cb75eae17365575fd808d411699dfae9",
+        "frame": 1036
+      },
+      "reference.csv": {
+        "offset": 921577415,
+        "compressed": 51160,
+        "size": 112288,
+        "sha256": "f4caef8b816ac3db3f809b94f9ca0bd7360e754a5d4b0c722f74d56f3490f8cf"
+      },
+      "markers.csv": {
+        "offset": 921440622,
+        "compressed": 136665,
+        "size": 296631,
+        "sha256": "491dfb0387dcbc0e60a33c92bd2b7dce849dff86304df40462f237857c2f6eb6"
+      }
+    },
+    "1508": {
+      "videos": "videos2",
+      "front.mp4": {
+        "offset": 2075608179,
+        "compressed": 945678,
+        "size": 955316,
+        "sha256": "c259bec5105940989d73bcb1126757544e21020f8e7badc20b5b3c89515218f1",
+        "frame": 26
+      },
+      "side.mp4": {
+        "offset": 236,
+        "compressed": 41631304,
+        "size": 41984644,
+        "sha256": "a833121c062ba264b3b989bc7a95e170a9139861c2e72b52d776d8285fabdb09",
+        "frame": 1460
+      },
+      "reference.csv": {
+        "offset": 1565633978,
+        "compressed": 28613,
+        "size": 61312,
+        "sha256": "dbf0600c47bde4b383dd49fd1fa9d81fca954510f2c9f257cceab26792255f12"
+      },
+      "markers.csv": {
+        "offset": 1565662721,
+        "compressed": 74945,
+        "size": 160358,
+        "sha256": "3f20aad2983572ef7b5807b4c1dff85be9623f469216c1935bdc97c80f69009f"
+      }
+    },
+    "1602": {
+      "videos": "videos2",
+      "front.mp4": {
+        "offset": 5293674881,
+        "compressed": 1534029,
+        "size": 1549104,
+        "sha256": "63dacebbd4fc93862e713c03dc4922b35c54ee8083c9bd5bb464094b6310454d",
+        "frame": 44
+      },
+      "side.mp4": {
+        "offset": 3378611419,
+        "compressed": 67178000,
+        "size": 67732472,
+        "sha256": "26a131c773ce26a8a60e0271f64d9168bbf25f4122e2c17c0f1fcd911add9386",
+        "frame": 2328
+      },
+      "reference.csv": {
+        "offset": 2340658262,
+        "compressed": 47025,
+        "size": 102285,
+        "sha256": "d3e178fc9daf1756e10d53ad5a19fe139fe3f4eea0b29b71e37ded3be7a553c6"
+      },
+      "markers.csv": {
+        "offset": 2340705417,
+        "compressed": 125566,
+        "size": 269208,
+        "sha256": "80823ee40fcc5661ddf4787de1377ec11e6a25aa5d05554a1ca13c68d52e7f0c"
+      }
+    },
+    "1847": {
+      "videos": "videos2",
+      "front.mp4": {
+        "offset": 6639079434,
+        "compressed": 1370547,
+        "size": 1383572,
+        "sha256": "4e1aaffa880b53a5ff1471e97884936385f4536ae5b329bbceda1450213b4c9b",
+        "frame": 37
+      },
+      "side.mp4": {
+        "offset": 7514047243,
+        "compressed": 58304282,
+        "size": 58802072,
+        "sha256": "9251fd658f576386604d0f4d154b31561d258a74d57e76c4105c92f37932fb8c",
+        "frame": 1616
+      },
+      "reference.csv": {
+        "offset": 2203385834,
+        "compressed": 39333,
+        "size": 85331,
+        "sha256": "d64781b478d9df6e06d08238f9ec3761667206e7b2c7afe5d653f1ed530ce2db"
+      },
+      "markers.csv": {
+        "offset": 2203281385,
+        "compressed": 104321,
+        "size": 224368,
+        "sha256": "c31058a853954fb23085342e55569a2a73be44b4511852cc9501d800bd1dc196"
+      }
+    },
+    "2112": {
+      "videos": "videos3",
+      "front.mp4": {
+        "offset": 2463649498,
+        "compressed": 1528647,
+        "size": 1544190,
+        "sha256": "f38d430dd990c28ab9b9b2337acab28713171cad82cef84466d113c11c019b4e",
+        "frame": 43
+      },
+      "side.mp4": {
+        "offset": 2622894387,
+        "compressed": 47281103,
+        "size": 47670678,
+        "sha256": "56726bd3a6dcda45ca5d6dc60fce6a788c250e9947069045b8422e2c9191a871",
+        "frame": 636
+      },
+      "reference.csv": {
+        "offset": 1913336148,
+        "compressed": 46085,
+        "size": 99977,
+        "sha256": "2c9269a25320aad706a8d0edcb478f5399835b96a29f8b704d708a3a7c515b31"
+      },
+      "markers.csv": {
+        "offset": 1913213468,
+        "compressed": 122552,
+        "size": 263635,
+        "sha256": "ffc99d2129b4d892e91b2e7c4de738efcac4ed48d88be460541d3aef299e8f2c"
+      }
+    },
+    "2198": {
+      "videos": "videos3",
+      "front.mp4": {
+        "offset": 5565394826,
+        "compressed": 1519260,
+        "size": 1534397,
+        "sha256": "43b41112e7132586142f7f6c7ca821a3904b3046a0a0163738f19a9c4aed46b3",
+        "frame": 43
+      },
+      "side.mp4": {
+        "offset": 5718176723,
+        "compressed": 50301842,
+        "size": 50729187,
+        "sha256": "7fe571d52cd1a9a7c5ea50fb9016ba14633b01f9a66a977f7dc2f79c2254128c",
+        "frame": 128
+      },
+      "reference.csv": {
+        "offset": 512348992,
+        "compressed": 45822,
+        "size": 98892,
+        "sha256": "cd8b9c1d35d84b068c69cb3b9512ebebda294c18591739cacde6e6484a52e8f4"
+      },
+      "markers.csv": {
+        "offset": 512226809,
+        "compressed": 122055,
+        "size": 260354,
+        "sha256": "ed1ebba239453a55c10fa37a50a0eca61fffba781d968f9171ea2922dad5c04e"
+      }
+    },
+    "2307": {
+      "videos": "videos3",
+      "front.mp4": {
+        "offset": 8407660347,
+        "compressed": 2555203,
+        "size": 2579122,
+        "sha256": "1bbfd3a805dfc5ed6dd05cdc3da312df882cbf14c9e081b840c5ad015c0938cb",
+        "frame": 73
+      },
+      "side.mp4": {
+        "offset": 6226498797,
+        "compressed": 99032868,
+        "size": 99849190,
+        "sha256": "7af92a67cdd66ab3ac906127052d948897b50acc20256494ecda908aac151c57",
+        "frame": 4164
+      },
+      "reference.csv": {
+        "offset": 2497463854,
+        "compressed": 76500,
+        "size": 167450,
+        "sha256": "68a67776ad3ddc32956da39928a30d9f6a693053fc8fdb4a6e579d7d194716e5"
+      },
+      "markers.csv": {
+        "offset": 2497540484,
+        "compressed": 205459,
+        "size": 443155,
+        "sha256": "015964461b1b8854e8d36ea85df9dd8b2471724eaf5355a043510ea92f02cb30"
+      }
+    },
+    "3361": {
+      "videos": "videos3",
+      "front.mp4": {
+        "offset": 11139866418,
+        "compressed": 3853279,
+        "size": 3889133,
+        "sha256": "c98aa6ebc9831b84a84f585d762abc8c0970debaedac57933030bf72296455b9",
+        "frame": 109
+      },
+      "side.mp4": {
+        "offset": 9444183571,
+        "compressed": 48582110,
+        "size": 48970969,
+        "sha256": "aeb06431acdc4c66b97e87b9b843b0b75e8b271b6bea1ba4aa682e0c0c292e1e",
+        "frame": 2360
+      },
+      "reference.csv": {
+        "offset": 2049852319,
+        "compressed": 113524,
+        "size": 248472,
+        "sha256": "888dca94790964739c93ec4889e88bdc7cd84fa2fafab6da3b498d891b2e6902"
+      },
+      "markers.csv": {
+        "offset": 2049545755,
+        "compressed": 306436,
+        "size": 658566,
+        "sha256": "06cd5e38b5129973a2341da130f0ff3a0bd4aa361f4da4697d48a9966c94d4e5"
+      }
+    },
+    "4162": {
+      "videos": "videos4",
+      "front.mp4": {
+        "offset": 2585062587,
+        "compressed": 5597538,
+        "size": 5651931,
+        "sha256": "4602fcb7ef2c45f611b54d38f4f0da724eeca1cda08255b2a609ede6e7f0c281",
+        "frame": 164
+      },
+      "side.mp4": {
+        "offset": 2894214348,
+        "compressed": 70390578,
+        "size": 70963422,
+        "sha256": "87f8e9f6a835d37552ae16ce802a5de7222d17304e329aa135e4ff0e52f9ba1c",
+        "frame": 1308
+      },
+      "reference.csv": {
+        "offset": 2658556934,
+        "compressed": 172288,
+        "size": 375071,
+        "sha256": "f89dc9da7baa7d9eaf511d60d20eac6a097949c25f33642bf696c390962391b1"
+      },
+      "markers.csv": {
+        "offset": 2658729352,
+        "compressed": 463733,
+        "size": 993285,
+        "sha256": "b622ea3aeb729f10fc46cf0715363ddee5e3c3f788800e05c6c4274751b3d1e5"
+      }
+    },
+    "4216": {
+      "videos": "videos4",
+      "front.mp4": {
+        "offset": 5592920236,
+        "compressed": 2050964,
+        "size": 2071662,
+        "sha256": "85cd224bb697981f62403fbb2daa0b4c819eda47cc76b7b20be5676e56fadfa9",
+        "frame": 57
+      },
+      "side.mp4": {
+        "offset": 5722651709,
+        "compressed": 38618661,
+        "size": 38938220,
+        "sha256": "b7ad477b386e4722ea0f72625685c99efbe83a1fa5a42242e7f95c0c904dcaea",
+        "frame": 1228
+      },
+      "reference.csv": {
+        "offset": 368102992,
+        "compressed": 60833,
+        "size": 131623,
+        "sha256": "dfbb8d97aa20dd9da210e3d90ed32c81661b20cb7097c977e7491fa6fa6e5bdf"
+      },
+      "markers.csv": {
+        "offset": 367814687,
+        "compressed": 162352,
+        "size": 347034,
+        "sha256": "bab08d1b9f8082490b25077faac22d33904ed1ab5dd604c6f6dc8c7873531487"
+      }
+    },
+    "4279": {
+      "videos": "videos4",
+      "front.mp4": {
+        "offset": 8203076394,
+        "compressed": 1146409,
+        "size": 1158105,
+        "sha256": "6a31ad223403b6dae17c162543e7c1d36a256afb41283b876f9dc31793f816e6",
+        "frame": 32
+      },
+      "side.mp4": {
+        "offset": 6334908928,
+        "compressed": 48484743,
+        "size": 48919825,
+        "sha256": "0e5b23a82a231bb7ea29e290d71c35ed2ce2ea95b200464812deabc6ffb1af54",
+        "frame": 2168
+      },
+      "reference.csv": {
+        "offset": 122543982,
+        "compressed": 34477,
+        "size": 73958,
+        "sha256": "ab46c70fade02934df3c473bc162c61f6ad393513b19b44485fcbed19bca7b38"
+      },
+      "markers.csv": {
+        "offset": 122382783,
+        "compressed": 89977,
+        "size": 193742,
+        "sha256": "c61f71c5c092d8e5e342d0f087a7555028f89fbb8305ae2e061a61ad27990f83"
+      }
+    },
+    "4509": {
+      "videos": "videos5",
+      "front.mp4": {
+        "offset": 2333237489,
+        "compressed": 1158493,
+        "size": 1169787,
+        "sha256": "7a24e81bc0c49d9fad75b5d71316ea2c2935211affbb8e7d7c7a446d7fbcb627",
+        "frame": 34
+      },
+      "side.mp4": {
+        "offset": 2488656509,
+        "compressed": 55392127,
+        "size": 55849430,
+        "sha256": "a73296bf14deb2b24c3cbc72a563e10065d2df4462d24f5b3b73f030fed13059",
+        "frame": 2096
+      },
+      "reference.csv": {
+        "offset": 1406598641,
+        "compressed": 35992,
+        "size": 78290,
+        "sha256": "9f993c008ceab89913e14a12d0a49baf5f6d9eb83577e0dc8f56e81482901ac0"
+      },
+      "markers.csv": {
+        "offset": 1406662382,
+        "compressed": 95473,
+        "size": 205825,
+        "sha256": "34561de7ab0b9c95fe80f7733b35eb40334ea21b329316e74259f10653820732"
+      }
+    },
+    "4612": {
+      "videos": "videos5",
+      "front.mp4": {
+        "offset": 5299695732,
+        "compressed": 1307141,
+        "size": 1319865,
+        "sha256": "36c7a29b8c7ce97970f7fb7f147ad0f162926ca2c78a42702971d4345b952105",
+        "frame": 37
+      },
+      "side.mp4": {
+        "offset": 5430345658,
+        "compressed": 49653562,
+        "size": 50054816,
+        "sha256": "a1777d2e74221cdc44a8bae03ae270e8fd415d8dec3035efdc4c0f1084f377cd",
+        "frame": 1372
+      },
+      "reference.csv": {
+        "offset": 648157901,
+        "compressed": 40144,
+        "size": 86569,
+        "sha256": "674a597014cc59650647c523e8c6e3c89688267e204a415b2d63570aeaec0305"
+      },
+      "markers.csv": {
+        "offset": 648051422,
+        "compressed": 106351,
+        "size": 226752,
+        "sha256": "9f0146e48c46bf8724801022d6a04123ea462dc8a1f0b8137115306e8f3497c4"
+      }
+    },
+    "4665": {
+      "videos": "videos5",
+      "front.mp4": {
+        "offset": 8452807933,
+        "compressed": 2011813,
+        "size": 2032450,
+        "sha256": "a0a7a3d4830c5f7c20a3fd5be1434d46ae457d051c25bea7ad45eec75325da7e",
+        "frame": 59
+      },
+      "side.mp4": {
+        "offset": 5844958594,
+        "compressed": 49722804,
+        "size": 50172054,
+        "sha256": "0c4bcc167fa5a571ed4d44e5a7516241a3b9672b95bc3522b73a1caa04daa858",
+        "frame": 1944
+      },
+      "reference.csv": {
+        "offset": 1752761407,
+        "compressed": 62225,
+        "size": 136191,
+        "sha256": "0ee2990928131e96d7497c3a4049db80b0c9fec5e5491490303df265a72b866a"
+      },
+      "markers.csv": {
+        "offset": 1752870521,
+        "compressed": 167078,
+        "size": 359836,
+        "sha256": "2e4abe05757d14a9c6d40c151dab8faf143c09ce0038ea4b11716567ef561693"
+      }
+    },
+    "4687": {
+      "videos": "videos6",
+      "front.mp4": {
+        "offset": 1831436070,
+        "compressed": 1549687,
+        "size": 1565231,
+        "sha256": "575ce2763f17d6ed69fdcfdd8d09aaa9ce5dc51e24c25b5182f27227233e92a4",
+        "frame": 41
+      },
+      "side.mp4": {
+        "offset": 1986868221,
+        "compressed": 34983796,
+        "size": 35257832,
+        "sha256": "8f34af2bb50e86cb7f56d9a8fb3d59131361eeffb41e3b09b6eb019d48516b84",
+        "frame": 988
+      },
+      "reference.csv": {
+        "offset": 240693214,
+        "compressed": 44495,
+        "size": 95300,
+        "sha256": "3fa65132e4b8d3220356f04b601467ccba000715adffcef571e212c7638aaaef"
+      },
+      "markers.csv": {
+        "offset": 240483704,
+        "compressed": 117749,
+        "size": 250796,
+        "sha256": "a2b73c62e0ff387fcc926b0681aea4cc16addbc34a10225c74cf35232b3fd3b3"
+      }
+    },
+    "4801": {
+      "videos": "videos6",
+      "front.mp4": {
+        "offset": 5455695086,
+        "compressed": 3304564,
+        "size": 3339243,
+        "sha256": "be74c40cdc45757b59f4c9cbca3fe6cdae8dbc00d0c4c7f859ed782856693044",
+        "frame": 92
+      },
+      "side.mp4": {
+        "offset": 5682557546,
+        "compressed": 48699395,
+        "size": 49114588,
+        "sha256": "a724592ed5527fb9b804642fb2f8c4dc5172ad8288f63d4863ba94ed54ba6b4e",
+        "frame": 1592
+      },
+      "reference.csv": {
+        "offset": 1111202307,
+        "compressed": 96265,
+        "size": 209493,
+        "sha256": "3edc139d276ceccfa741ee4d0f8c420bae9dab939ef21318d92ff1d5c21b6fa3"
+      },
+      "markers.csv": {
+        "offset": 1111370484,
+        "compressed": 258851,
+        "size": 554320,
+        "sha256": "70b7f13b281ec40ca2627902622e50ad697206555b800ed2f43ee115814e2f37"
+      }
+    },
+    "4827": {
+      "videos": "videos6",
+      "front.mp4": {
+        "offset": 8053032109,
+        "compressed": 1032801,
+        "size": 1043609,
+        "sha256": "766ebb9bb8516ad9425d297d1d14313594d7fde78c53d6ddd895df51fa2198c2",
+        "frame": 30
+      },
+      "side.mp4": {
+        "offset": 6297940278,
+        "compressed": 49628908,
+        "size": 50047687,
+        "sha256": "82b3d484bc019fd17815a0c04758f8c7e86bff45d642b0e295161f2cab51bac5",
+        "frame": 1984
+      },
+      "reference.csv": {
+        "offset": 790054310,
+        "compressed": 32220,
+        "size": 69316,
+        "sha256": "83906cc2aa806bba534c75e4e931e84b9f1a641e1df2fe0e6631c95b0e1c3533"
+      },
+      "markers.csv": {
+        "offset": 789969278,
+        "compressed": 84904,
+        "size": 181271,
+        "sha256": "8d5ee6c8fed3eadab07a12cef0842cff0f1fcaeffc4342ad6ae267713e45a925"
+      }
+    }
+  }
+}

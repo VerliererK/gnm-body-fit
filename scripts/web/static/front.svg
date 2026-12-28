@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 94 153">
+<defs><path id="half" d="M47 3C39 3 37 10 39 16Q37 16 40 21L43 25V29Q41 31 34 32C29 33 28 37 27 43L19 60Q16 63 14 69L8 80L4 85Q1 91 4 90L9 86Q9 90 11 87L13 82L23 69L31 54Q35 47 35 48Q38 59 35 67Q32 78 33 86L35 108Q34 116 36 124L38 141L34 147Q33 150 40 149Q43 149 43 146L43 139L44 122Q45 117 44 110L47 86" /></defs>
+<path d="M47 1V152M12 34H82M20 64H74M22 79H72M26 149H68" fill="none" stroke="#b1c6cb" stroke-dasharray="2 3" stroke-width=".8"/>
+<g fill="#dce7e8" stroke="#769397" stroke-linejoin="round"><use href="#half"/><use href="#half" transform="translate(94 0) scale(-1 1)"/></g>
+<path d="M35 47Q47 51 59 47M35 63Q47 66 59 63M33 78Q47 81 61 78" fill="none" stroke="#6c9d98"/>
+</svg>

@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f6f7">
+<title>GNM Body Fit · 身形量測</title>
+<link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/studio.css">
+<link rel="stylesheet" href="/static/ruler.css">
+<link rel="stylesheet" href="/static/weight-check.css">
+<link rel="stylesheet" href="/static/retake.css">
+<link rel="stylesheet" href="/static/projection.css">
+<link rel="stylesheet" href="/static/workspace.css">
+<script src="/static/english.js" defer></script>
+<script src="/static/language.js" defer></script>
+<script src="/static/viewer.js" defer></script>
+<script src="/static/weight-check.js" defer></script>
+<script src="/static/retake.js" defer></script>
+<script src="/static/perspective.js" defer></script>
+<script src="/static/projection.js" defer></script>
+<script src="/static/refine.js" defer></script>
+<script src="/static/studio.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" class="sprites" aria-hidden="true">
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.83q-1 .4-1 1.67M12 16.8h.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+  <symbol id="i-sample" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="15" rx="3"/><path d="M3 7v11q0 3 3 3h11M6 14l4-4 3 3 2-2 5 5M16 7.5h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M16 4a3 3 0 0 1 4 4L8 20l-5 1 1-5zM14 6l4 4"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 1 1 .3 7M4 4v5h5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v13M7 11l5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 15L15 3l6 6L9 21zM12 6l3 3M9 9l2 2M6 12l3 3"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4.5"/><path d="M9 5l4 2.5L9 10M12 3v2M12 19v2"/></symbol>
+  <symbol id="i-body" viewBox="0 0 24 24"><path d="M3 8V4q0-1 1-1h4M16 3h4q1 0 1 1v4M3 16v4q0 1 1 1h4M16 21h4q1 0 1-1v-4M6 10l6 1 6-1M10 11v3l-1 4M14 11v3l1 4"/><circle cx="12" cy="7" r="1.5"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M4 14h16M12 9v11"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+</svg>
+{% macro icon(name) -%}<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>{%- endmacro %}
+<header><div class="wrap nav">
+  <div class="brand"><img src="/static/mark.svg" width="34" height="34" alt="">GNM <span>Body Fit</span></div>
+  <div class="nav-right"><span class="local">{{ icon("lock") }} 本機處理</span><button id="guide">{{ icon("help") }} 拍攝指南</button>
+    <button type="button" id="language" lang="en">English</button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="heading">
+    <div><h1>建立你的 3D 身形</h1><p>用兩張全身照量出 19 項尺寸，或先試用公開範例。</p></div>
+    <section class="examples" aria-label="試用範例">
+      <span>{{ icon("sample") }} 試用範例</span>
+      <button class="secondary" id="example" aria-label="試用真人剪影範例">真人剪影</button>
+      <button class="secondary" id="real-example" aria-label="試用真人實拍範例">真人實拍</button>
+      <button class="secondary" id="scan-example" aria-label="試用真人掃描的彩色投影" data-height="179" data-weight="112">彩色投影</button>
+    </section>
+  </div>
+  <div class="layout">
+    <form class="card controls" id="form" autocomplete="off">
+      <div class="between"><h2><span class="step" id="details-step">01</span>身體資料</h2><button type="button" id="clear">清除</button></div>
+      <div class="cols numbers">
+        <label>身高<div class="number"><input id="height" type="number" inputmode="decimal" min="120" max="230" step="any" placeholder="170" required aria-label="身高，公分"><span>cm</span></div></label>
+        <label>體重 <small>選填</small><div class="number"><input id="weight" type="number" inputmode="decimal" min="20" max="300" step="any" placeholder="—" aria-label="體重，公斤，選填"><span>kg</span></div></label>
+      </div>
+      <p class="tip">{{ icon("ruler") }} <span>可填當天體重，不確定可留白。{% if has_guide %}<a href="/guide#weight" rel="noopener" target="_blank">差多少？</a>{% endif %}</span></p>
+      <div class="rule"></div>
+      <div class="between"><h2><span class="step" id="photos-step">02</span>全身照片</h2><small id="formats">JPG、HEIC、PNG、WebP、AVIF</small><button type="button" id="swap" hidden>交換正側面</button></div>
+      <div class="cols uploads">
+      {% for id, title in [('front','正面'),('side','側面')] %}
+        <div class="view" id="{{ id }}-box">
+          <button type="button" class="drop" id="{{ id }}-drop" aria-label="上傳{{ title }}照片">
+            <span class="photo-title">{{ title }}</span>
+            <img class="figure" src="/static/{{ id }}.svg" alt="">
+            <img class="thumb" hidden alt="{{ title }}剪影">
+            <span class="upload-label">{{ icon("upload") }} <span>選擇照片</span></span>
+          </button>
+          <input id="{{ id }}" type="file" hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.heic,.heif,.avif">
+          <button type="button" class="edit" hidden>{{ icon("edit") }} 修正剪影</button>
+        </div>
+      {% endfor %}
+      </div>
+      <div id="photo-tips">
+        <p id="pose-tip">正面雙臂稍微張開，側面轉滿 90°。<br>頭頂和腳底都要入鏡，雙腳踩在同一平面。</p>
+        <div id="real-tip" hidden>
+          <div class="between">
+            <button type="button" id="real-toggle">查看剪影</button>
+            {% if has_comfi %}<a href="/comfi" target="_blank" rel="noopener">看 18 人實拍結果</a>{% endif %}
+          </div>
+          <p>側面取自行走片段，可核對四肢長度，無三圍標註。臉部已加強模糊。</p>
+          <p><a href="https://doi.org/10.5281/zenodo.17223909" rel="noreferrer" target="_blank">COMFI · Chalabi 等人</a> ·
+            <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer" target="_blank">CC BY 4.0</a></p>
+        </div>
+        <p id="scan-tip" hidden>HSRD-100 單人掃描投影 · Digital Reality Lab ·
+          <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer" target="_blank">CC BY 4.0</a>。
+          {% if has_scan_page %}<a href="/scan" target="_blank" rel="noopener">查看原範例的截面誤差</a>{% endif %}
+        </p>
+      </div>
+      <div id="status" role="status" aria-live="polite"
+           data-alignment="{{ alignment_message }}" data-limit="{{ alignment_limit }}"
+           data-quantile="{{ alignment_quantile }}"
+           data-perspective='{{ perspective_config|tojson }}'></div>
+      {% if has_guide %}<p id="retake-link" hidden><a href="/guide#retake" target="_blank" rel="noopener">換正面或側面照會差多少？</a></p>{% endif %}
+      <button class="primary" id="submit" type="submit" disabled>{{ icon("cube") }} <span>建立 3D 模型</span>{{ icon("arrow") }}</button>
+    </form>
+    <section class="card preview">
+      <div class="preview-head">
+        <div class="tabs" aria-label="檢視方式">
+          <button data-tab="model" aria-pressed="true">{{ icon("cube") }} 3D 模型</button>
+          <button data-tab="overlay" disabled aria-pressed="false">{{ icon("body") }} 輪廓</button>
+          <button data-tab="table" disabled aria-pressed="false">{{ icon("tray") }} 尺寸表</button>
+        </div>
+        <span id="state">示意模型</span>
+      </div>
+      <div class="stage" id="model">
+        <div id="scale" aria-hidden="true"><span></span></div>
+        <div id="ground"></div>
+        <canvas id="mesh" aria-label="拖曳旋轉，方向鍵旋轉或變焦，Home 回正面" tabindex="0"></canvas>
+        <div id="selected" aria-live="polite" hidden></div>
+        <div class="waiting" id="waiting"><i></i> 載入模型</div>
+        <div class="zoom">
+          <button id="zoomin" aria-label="放大" title="放大">{{ icon("zoom") }}</button>
+          <button id="zoomout" aria-label="縮小" title="縮小">{{ icon("minus") }}</button>
+          <button id="reset" aria-label="重設角度" title="重設角度">{{ icon("reset") }}</button>
+        </div>
+        <div class="viewport-tools">
+          <span class="drag">{{ icon("orbit") }} 拖曳旋轉</span>
+          <div class="angles"><button data-pose="front">正面</button><button data-pose="side">側面</button><button data-pose="back">背面</button></div>
+          <button id="tapes" aria-pressed="true">量測線</button>
+        </div>
+      </div>
+      <div id="overlay" class="stage" hidden>
+        <div class="project-head">
+          <div class="project-sites" role="group" aria-label="對照量測位置">
+          {% for key in ['chest','waist','natural_waist','hip'] %}
+            <button type="button" data-location="{{ key }}" aria-pressed="false">{{ labels[key] }}</button>
+          {% endfor %}
+          </div>
+          <div class="project-tools">
+            <button type="button" data-location="slice" aria-pressed="false" hidden>水平皮尺</button>
+            <button type="button" id="photo-layer" aria-pressed="false">對照原圖</button>
+            <button type="button" id="trunk-layer" aria-pressed="false">放大軀幹</button>
+          </div>
+        </div>
+        <div class="project-stage">
+          <img alt="正側面剪影與擬合後的軀幹輪廓">
+          <canvas id="project-view" width="1" height="1" aria-label="正側面與網格皮尺投影" hidden></canvas>
+        </div>
+        <div class="project-reading" hidden>
+          <span id="project-measurement" aria-live="polite"></span>
+          <button id="project-model" type="button">在 3D 查看 {{ icon("arrow") }}</button>
+        </div>
+        <p id="project-error" role="status" hidden></p>
+        <div id="side-refine" hidden>
+          <div class="refine-head">
+            <strong>腹背曲線 <span id="refine-badge">研究試算</span></strong>
+            <button type="button" id="refine-action">試算側面細修</button>
+          </div>
+          <div id="refine-pair" hidden>
+            <p>側面中心線平均差距（扣除平移，僅比較影像投影）</p>
+            {% for label in ['原模型','細修版'] %}
+            <div class="refine-row"><span>{{ label }}</span><i aria-hidden="true"><b></b></i><output></output></div>
+            {% endfor %}
+          </div>
+          <p id="refine-summary" aria-live="polite"></p>
+        </div>
+        <p class="project-text">綠線是模型軀幹，橘線是皮尺的預估位置。姿勢和透視會影響對齊，請依離地高度複核。對照原圖只在此頁顯示。</p>
+      </div>
+      <div id="table" class="stage" hidden>
+        <div class="table-head">網格量測 <span>cm</span></div>
+        <div id="all-values">
+        {% for key,label in labels.items() %}
+        <button data-key="{{ key }}"><span>{{ label }}</span><b>—</b></button>
+        {% endfor %}
+        </div>
+        <p>腰圍取下腹部參考截面，最細腰圍另列。點選圍度可查看量測線與離地高度。四肢以模型左側計算，長度和肩寬取關節中心距離。</p>
+      </div>
+      {% include "ruler.html" %}
+      <p class="next-step" id="next-step" aria-live="polite"></p>
+      <div class="summary" hidden>
+        {% for key in ['chest','waist','hip'] %}
+        <button data-key="{{ key }}" disabled><span>{{ labels[key] }}</span><strong>—</strong><small>cm</small></button>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+  <section id="perspective" class="card" hidden aria-labelledby="perspective-title">
+    <div>
+      <h2 id="perspective-title">核對拍攝角度</h2>
+      <p id="perspective-summary" aria-live="polite"></p>
+      <p>優先改用腰高水平的照片。只有確定相機傾斜且無法重拍時，才建議試算。姿勢和身形也會觸發提醒，校正可能讓誤差變大。</p>
+      <button class="secondary" type="button" id="try-perspective">試算透視校正</button>
+    </div>
+    <table id="perspective-sizes" hidden aria-label="原模型與透視校正後的網格圍度，單位公分">
+      <thead><tr><th scope="col">部位</th><th scope="col">原模型</th><th scope="col">校正版</th><th scope="col">變動 cm</th></tr></thead>
+      <tbody>
+      {% for key in ['chest','waist','hip'] %}
+        <tr data-perspective-site="{{ key }}"><th scope="row">{{ labels[key] }}</th><td></td><td></td><td></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% include "weight-check.html" %}
+  {% include "retake.html" %}
+  <section id="comparison" class="card" hidden aria-labelledby="comparison-title">
+    <div>
+      <h2 id="comparison-title">範例與真人掃描的差距</h2>
+      <p id="comparison-summary" aria-live="polite"></p>
+      <p id="bodym-note">這是 BodyM Test-B 第一對剪影。標註只用於建模後比對，單一案例無法代表整體精度。</p>
+      <p id="motion-note" hidden>COMFI 2112 的正面是站姿，近側面取自行走片段。建模後才比對左側關節中心距離。肩點定義不同會影響上臂長。這組資料沒有胸、腰、臀圍標註。</p>
+      <button class="secondary" id="compare-weight" type="button"></button>
+      {% if has_guide %}<p id="bodym-link"><a href="/guide#selection" target="_blank" rel="noopener">看這位示範者換照片後的結果</a></p>{% endif %}
+    </div>
+    <table id="bodym-reference" aria-label="模型減去真人掃描標註，單位公分">
+      <thead><tr><th scope="col">部位</th><th scope="col">模型</th><th scope="col">掃描標註</th><th scope="col">差值 cm</th></tr></thead>
+      <tbody>
+      {% for key in ['chest','waist','hip'] %}
+        <tr data-comparison="{{ key }}"><th scope="row">{{ labels[key] }}</th><td></td><td></td><td></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <table id="motion-reference" hidden aria-label="模型減去 Vicon 動作捕捉的左側關節距離，單位公分">
+      <thead><tr><th scope="col">部位</th><th scope="col">模型</th><th scope="col">Vicon</th><th scope="col">差值 cm</th></tr></thead>
+      <tbody>
+      {% for key in ['upper_arm_length','forearm_length','thigh_length','shin_length'] %}
+        <tr data-motion="{{ key }}"><th scope="row">{{ labels[key] }}</th><td></td><td></td><td></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <div id="results" class="card" hidden>
+    <div><h2>下載模型<span id="download-version"></span></h2><p>參考腰圍量在下腹部。點選「尺寸表」可查看最細腰圍與量測高度。重要尺寸請用皮尺複核。</p>
+      <p>完整檔含離線檢視器、GLB、OBJ、模型參數、剪影疊圖、尺寸表和每 0.5 cm 的軀幹截面。</p>
+      <div id="retake-offer" hidden>
+        <button class="secondary" type="button" id="keep-result">暫存這次，和重拍比較</button>
+        <p>選用。只在本分頁保留一份結果，原始照片不會放入暫存檔。</p>
+      </div>
+    </div>
+    <div class="download"><button class="secondary" id="glb">{{ icon("down") }} GLB</button><button class="primary" id="zip">{{ icon("down") }} 完整 ZIP</button></div>
+  </div>
+  <div class="foot"><span>GNM Body V4 &nbsp;·&nbsp; <a href="https://registry.opendata.aws/bodym/" rel="noreferrer" target="_blank">BodyM</a> &nbsp;·&nbsp; CC BY-NC 4.0 &nbsp;·&nbsp; 非商業研究用</span>
+    <span>{% if has_profiles %}<a href="/profiles" rel="noopener" target="_blank">相同身高體重</a>　{% endif %}{% if has_comfi %}<a href="/comfi" rel="noopener" target="_blank">真人實拍與四肢</a>　{% endif %}{% if has_report %}<a href="/validation" rel="noopener" target="_blank">驗證結果與限制</a>　{% endif %}照片只在本機處理，請自行保留匯出檔。</span></div>
+</main>
+<dialog id="instructions">
+  <div class="between"><h2>拍攝指南</h2><button data-close aria-label="關閉">{{ icon("close") }}</button></div>
+  <div class="guides"><img src="/static/front.svg" alt=""><img src="/static/side.svg" alt=""></div>
+  <ol>
+    <li><b>穿貼身衣服並赤腳</b><p>綁好長髮，避免帽子、厚鞋底、口袋物品和鬆垮衣物改變外輪廓。輸入赤腳身高，可選填當天量到的體重。</p></li>
+    <li><b>鏡頭水平，約在腰部高度</b><p>相機離人約 3–4 公尺，使用一般鏡頭，避免超廣角和仰拍。選擇光線均勻、與衣著反差明顯的背景，讓全身占畫面約八成。</p></li>
+    <li><b>固定相機，拍兩張全身照</b><p>正面雙腳與髖同寬，手臂向外約 25–35°，讓腰線清晰。側面向左或向右轉 90°，雙腳前後對齊，手臂自然垂放。維持自然呼吸，別刻意縮腹。</p></li>
+    <li><b>檢查頭頂、腰線與腳底</b><p>剪影多出背景或缺了一小塊，可用「修正剪影」。若裁到身體、手臂遮腰或角度明顯偏斜，請重拍。模型採通用臉部和標準 A 姿勢。</p></li>
+  </ol>
+  {% if has_guide %}<p class="experiment"><a href="/guide" target="_blank" rel="noopener">比較拍攝角度、體重和重拍的影響</a></p>{% endif %}
+  <button data-close class="primary">知道了</button>
+</dialog>
+<dialog id="editor" aria-labelledby="edit-title">
+  <div class="between">
+    <h2 id="edit-title">修正剪影</h2>
+    <button type="button" id="boundary" hidden aria-pressed="false" aria-controls="paint-viewport" title="放大原始去背邊界較模糊的一段，再按一次回到全圖">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5q0-2 2-2h3M16 3h3q2 0 2 2v3M3 16v3q0 2 2 2h3M16 21h3q2 0 2-2v-3"/><circle cx="12" cy="12" r="4"/></svg>
+      查邊界
+    </button>
+    <button data-close aria-label="關閉">{{ icon("close") }}</button>
+  </div>
+  <p id="edit-note" role="status">綠色是保留的區域。用「看部位」放大對照原圖，只修正可見的輪廓。</p>
+  <div class="edit-tools">
+    <button id="paint" aria-pressed="true">補回</button>
+    <button id="erase" aria-pressed="false">擦除</button>
+    <button id="pan" aria-pressed="false">移動</button>
+    <label>筆刷 <input type="range" id="brush" min="2" max="50" value="12"></label>
+    <button id="undo" disabled>復原</button>
+  </div>
+  <div id="paint-viewport" tabindex="0" aria-label="剪影編輯區，可用方向鍵移動放大後的照片">
+    <div class="edit-canvas">
+      <canvas id="paint-area" aria-label="繪製或移除人物區域"></canvas>
+      <i id="boundary-box" aria-hidden="true" hidden></i>
+      <i id="brush-ring" hidden></i>
+    </div>
+  </div>
+  <div class="edit-tools edit-scale">
+    <button id="paint-smaller" aria-label="縮小剪影">{{ icon("minus") }}</button>
+    <button id="paint-fit" aria-label="還原全圖大小" title="還原全圖大小">1×</button>
+    <button id="paint-larger" aria-label="放大剪影">{{ icon("zoom") }}</button>
+    <select id="inspect-area" aria-label="放大檢查部位" title="依剪影位置放大檢查，僅調整畫面">
+      <option value="">看部位</option>
+      <option value="head">頭頂</option>
+      <option value="chest">胸口</option>
+      <option value="waist">腰線</option>
+      <option value="hip">臀部</option>
+      <option value="feet">腳底</option>
+    </select>
+    <button id="compare-photo" aria-pressed="false">查看原圖</button>
+  </div>
+  <div id="gap-tools" hidden>
+    <span id="gap-note" role="status"></span>
+    <div class="edit-tools">
+      <button type="button" id="gap-preview">預覽補縫</button>
+      <button type="button" id="gap-accept" hidden>補回橘色區域</button>
+      <button type="button" id="gap-cancel" hidden>取消預覽</button>
+    </div>
+  </div>
+  <p id="edit-error" role="alert"></p>
+  <div class="edit-footer">
+    <div id="matte-choices" role="group" aria-label="去背方式">
+      <button type="button" id="original">還原去背</button>
+      <button type="button" id="reframe" hidden aria-pressed="false" aria-controls="paint-viewport" title="保留頭腳，減少左右背景後再去背。核對後再套用。">橫拍重算</button>
+    </div>
+    <button class="primary" id="apply">{{ icon("check") }} 套用剪影</button>
+  </div>
+</dialog>
+</body>
+</html>

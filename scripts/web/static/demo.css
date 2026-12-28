@@ -1,0 +1,31 @@
+.wrap{max-width:1040px}
+.brand svg{width:34px;height:34px;margin-right:6px}
+.layout{align-items:flex-start}
+.preview{position:sticky;top:12px}
+.stage{min-height:clamp(480px,68vh,720px)}
+.zoom button{font-size:20px;width:34px;height:34px}
+aside{width:345px;padding:24px}
+.inputs{display:flex;gap:12px;align-items:center;padding:0 12px 20px 0;border-bottom:1px solid var(--edge);margin-bottom:18px}
+.inputs div{flex:1}
+.inputs h2{color:var(--accent);font-size:15px;margin-bottom:6px}
+.inputs img{height:112px;max-width:25%;object-fit:contain}
+.reading{display:flex;width:100%;justify-content:space-between;align-items:center;padding:7px 12px;border-radius:9px;font-size:14px;font-weight:400;font-variant-numeric:tabular-nums}
+button.reading span{text-decoration:underline;text-decoration-color:#9bbdb6;text-underline-offset:4px}
+button.reading:hover{background:#eef7f5}
+.primary-sites{margin:12px 0 16px}
+.primary-sites .reading{border:1px solid var(--edge);margin:6px 0;font-size:15px}
+.primary-sites b{font-size:20px;letter-spacing:-.02em}
+.reading[aria-pressed=true]{border-color:#80c9b6}
+aside summary{font-weight:600;color:var(--accent);font-size:14px;cursor:pointer;padding:8px 0}
+aside>p{font-size:13px;margin-top:12px}
+footer{margin:22px 0 32px}
+footer p{font-size:12px}
+@media(max-width:900px){
+  .preview{position:relative;top:0}
+  .preview,aside{width:100%}
+  .stage{min-height:clamp(385px,60vh,560px)}
+  aside{padding:18px}
+  .inputs img{height:86px}
+  .inputs{padding-bottom:12px;margin-bottom:14px}
+  .zoom button{width:29px;height:29px}
+}

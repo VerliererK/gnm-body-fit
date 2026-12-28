@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雙照建模的尺寸誤差 · GNM Body Fit</title>
+<style>
+:root{--ink:#192f3b;--muted:#536871;--line:#dae3e5;--teal:#007266;--gray:#829ba8;--bg:#f4f7f7;font:15px/1.7 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0}main,header>div{width:min(1060px,94%);margin:auto}header{background:#fff;border-bottom:1px solid var(--line)}header>div,nav,.flex,.legend,.topline{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header>div,.topline{justify-content:space-between;padding:16px 0}header b{font-size:18px;letter-spacing:-.35px}header b i{display:inline-block;margin-right:8px;background:var(--teal);color:#fff;font:700 13px/31px system-ui;text-align:center;width:31px;border-radius:9px}nav{gap:20px}a,summary{color:var(--teal)}nav a{font-size:14px;text-decoration:none}nav a:hover{text-decoration:underline}h1{margin:7px 0 12px;font-size:clamp(28px,4vw,42px);letter-spacing:-.04em;line-height:1.25}h2{font-size:23px;line-height:1.4;margin:0 0 10px}h3{font-size:17px;margin:24px 0 8px}p{margin:6px 0 12px;color:var(--muted)}.intro{padding:38px 2px 14px}.intro p{max-width:840px;font-size:16px}.eyebrow{font-size:12px;font-weight:650;letter-spacing:1.6px;color:var(--teal)}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3.2vw,32px);margin:18px 0;scroll-margin:15px}.kicker{color:var(--teal);margin-right:13px;font-size:15px;vertical-align:middle}.topline{padding:0}.legend,small,.muted,.note,.tag{font-size:13px;color:var(--muted)}.legend span::before{content:'';display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--gray);margin-right:7px}.legend span+span::before{background:var(--teal)}.bars{display:grid;grid-template-columns:180px 1fr 69px;gap:5px 12px;align-items:center;margin:21px 0}.bars>div:first-child{grid-row:span 2}.bars small{display:block}.bars b{font-size:16px;line-height:1.25}.bars>b:last-child{color:var(--teal)}.track{background:#f2f5f6;border-radius:4px;overflow:hidden}.track i{display:block;height:13px;background:var(--gray);width:var(--percent);border-radius:4px}.track.on i{background:var(--teal)}.callout{margin-top:18px;border-left:3px solid var(--teal);background:#eff8f5;border-radius:0 9px 9px 0;padding:14px 18px;color:#265249}.caution{border-color:#bd761d;color:#6e4c1b;background:#fdf6e9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid>div{min-width:0}.scroll{overflow-x:auto;max-width:100%;margin:13px 0;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}th,td{font-weight:400;padding:9px 13px;text-align:right;border-bottom:1px solid #e6ecee}th{font-size:13px;background:var(--bg);color:#526974;font-weight:550}tr:last-child td{border:0}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:550}tbody tr:hover{background:#f1f9f7}td strong,em{color:var(--teal);font-weight:650;font-style:normal}.note{line-height:1.75}.tag{display:inline-block;background:var(--bg);border-radius:7px;padding:5px 11px}details{border-top:1px solid var(--line);margin-top:15px;padding:14px 0 0}summary{font-weight:600;cursor:pointer}.switch{margin:18px 0}.switch input{position:absolute;opacity:0}.switch label{cursor:pointer;display:inline-block;padding:7px 17px;border:1px solid var(--line);border-radius:9px;margin-right:5px;font-size:14px;color:var(--muted)}.switch input:focus-visible+label{outline:3px solid #75b6b1}.switch input:checked+label{background:#e4f5f0;color:var(--teal);border-color:#80beb1;font-weight:600}.switch .mode{display:none}#s-h:checked~.height,#s-w:checked~.height_weight{display:block}footer{padding:10px 3px 45px;font-size:13px;overflow-wrap:anywhere}code{font:12px ui-monospace,monospace}li+li{margin-top:5px}
+@media(max-width:740px){.grid{grid-template-columns:1fr;gap:0}.intro{padding:23px 1px 0}header>div{gap:7px}nav{gap:13px}nav a{font-size:12px}.topline{gap:4px}.panel{border-radius:14px}h2{font-size:20px}.bars{grid-template-columns:1fr 47px;gap:5px 10px;margin:17px 0}.bars>div:first-child{grid-area:1/1/2/-1}.bars small{display:inline;margin-left:9px}.bars b{font-size:14px}table{font-size:13px}td,th{padding:8px 10px}.callout{padding:11px 13px}.kicker{margin-right:7px}p{font-size:14px}}
+.case-metric{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 12px;font-size:13px;break-inside:avoid}
+.case-metric>div{border-radius:10px;border:1px solid var(--line);padding:10px 14px;background:#f8fbfb}
+.case-metric>div>div{display:grid;grid-template-columns:2.2em 1fr 3em;align-items:center;gap:6px;margin-top:4px;color:var(--muted)}
+.case-metric i,.case-metric b{height:7px;display:block;border-radius:4px;background:#e5eded}
+.case-metric b{background:var(--gray)}.case-metric>div>div:last-child b{background:var(--teal)}
+.case-metric>div>div:last-child{color:var(--teal)}
+.case-metric>div>div>span:last-child{text-align:right;font-weight:600}
+@media screen and (max-width:700px){.case-metric{grid-template-columns:1fr}}
+.print-profiles{display:none}
+@media print {
+ .case-metric{font-size:8.8pt;gap:8px;margin:7px 0 9px}.case-metric>div{padding:6px 9px}.case-metric>div>div{margin-top:2px}
+ .print-profiles{display:inline}.interactive-profiles{display:none}
+ @page{size:A4;margin:12mm 12mm 15mm}
+ :root,body{background:#fff;font-size:9.5pt;line-height:1.5;print-color-adjust:exact}
+ main,header>div{width:100%}header>div{padding:0 0 12px}
+ nav,.switch label,.switch input{display:none}.switch .mode{display:block}
+ .panel{border:0;border-radius:0;padding:0;margin:15px 0}
+ h1{font-size:26pt;margin:6px 0}h2{font-size:16pt;margin:0 0 8px}h3{font-size:12pt;margin:14px 0 5px}
+ h2,h3,summary{break-after:avoid}p{font-size:9.5pt;margin:6px 0 9px}
+ .scroll{margin:8px 0;overflow:visible;break-inside:avoid}
+ th,td{padding:3px 6px;font-size:9pt;line-height:1.35}
+ .intro{padding:15px 0 0}.intro p{font-size:11pt}
+ .legend,small,.muted,.note,.tag{font-size:9pt;line-height:1.45}
+ .grid{grid-template-columns:1fr 1fr}.bars,.callout,details,ol{break-inside:avoid}
+ .bars{grid-template-columns:160px 1fr 54px;margin:15px 0;gap:4px 10px}
+ .bars small{display:block;margin:0}.bars>div:first-child{grid-area:1/1/3/2}
+ .bars b{font-size:11pt}.track i{height:11px}
+ .callout{padding:8px 12px;margin:10px 0}
+ details{margin-top:12px;padding-top:10px}
+ details::details-content{content-visibility:visible;display:block}
+ summary{list-style:none;font-size:11pt}
+ .switch{margin-top:10px}
+ footer{padding:8px 0;margin-top:20px;border-top:1px solid var(--line);break-inside:avoid}
+ #weight-effect,#parts,.mode.height_weight,#scans,#render,#sections,#repeat,#gaps,#raw-scans,#coverage,#photo-value,#boundary,#photo-changes,#landscape,#perspective,#envelope{break-before:page}
+ :is(#coverage,#photo-value,#boundary,#photo-changes,#landscape,#perspective,#envelope) :is(th,td){padding:2px 4px;font-size:8.6pt}
+ :is(#coverage,#photo-value,#boundary,#photo-changes,#landscape,#perspective,#envelope) :is(p,.note){font-size:8.8pt;line-height:1.39;margin:6px 0}
+ :is(#coverage,#photo-value,#boundary,#photo-changes,#landscape,#perspective,#envelope) .scroll{margin:6px 0}
+ :is(#coverage,#photo-value,#boundary,#photo-changes,#landscape,#perspective,#envelope) h3{margin:10px 0 6px}
+ #landscape,#perspective,#envelope{margin-bottom:8px}
+ :is(#perspective,#envelope) :is(th,td){line-height:1.25}
+ :is(#perspective,#envelope) .callout{line-height:1.38}
+ #landscape :is(th,td){line-height:1.25}
+ #landscape .callout{line-height:1.38}
+ #envelope+footer{margin:6px 0 0;padding:5px 0 0;font-size:8.6pt;line-height:1.39}
+ #envelope+footer p{font-size:8.5pt;line-height:1.35;margin:4px 0}
+ #raw-scans :is(th,td){padding:3px 5px}
+ #raw-scans p{line-height:1.42}
+ #raw-scans h3{margin-top:11px}
+ #turns :is(th,td),#gaps :is(th,td){padding:2px 5px}
+ #turns p,#gaps p,#turns .note{font-size:9pt;line-height:1.4}
+ #turns .scroll,#gaps .scroll{margin:7px 0}
+ #parts :is(th,td),#scans :is(th,td),#render :is(th,td){padding:2px 5px}
+ #parts .scroll{margin:6px 0}
+ #parts h3{margin:10px 0 6px}
+ #parts details{margin-top:10px;padding-top:8px}
+ #render .note,#scans .note,#parts .note{margin:5px 0 7px}
+ #simulation{margin-bottom:32px}
+ #render>p,#render .note{font-size:8.8pt;line-height:1.32}
+ #render h3{margin-top:9px}
+ #render .scroll{margin:6px 0}
+ #render details{margin-top:8px;padding-top:7px}
+ #repeat,#resolution{margin-bottom:20px}
+ #bodym-gaps :is(th,td){padding:3px 5px}
+ #repeat p,#resolution p{margin:8px 0 10px}
+ #scans h3{margin-top:9px}
+ #scans .scroll{margin:6px 0}
+ #scans details{margin-top:8px;padding-top:7px}
+ #parts .scroll :is(th,td), #scans .scroll :is(th,td), #render .scroll :is(th,td){line-height:1.21}
+ #scans p,#parts p,#render p{font-size:9pt;line-height:1.37}
+ #scans .note,#parts .note,#render .note{font-size:9pt;line-height:1.35}
+ #data .callout{margin:16px 0;padding:12px 15px}
+ #data .bars{margin:20px 0}
+ #data .scroll :is(th,td){padding:5px 6px}
+ #data>h3{font-size:13pt}
+ #weight-effect{font-size:16pt}
+ #data details{margin-top:20px;padding-top:14px}
+ #data details p{margin:9px 0 11px}
+ #data details summary{font-size:13pt}
+}
+</style>
+</head>
+<body>
+{% macro ci(x) -%}{{ x[0]|cm }}–{{ x[1]|cm }}{%- endmacro %}
+{% macro table(headers) %}<div class="scroll" tabindex="0"><table><thead><tr>{% for key in headers %}<th scope="col">{{ key }}</th>{% endfor %}</tr></thead><tbody>{% endmacro %}
+{% macro end() %}</tbody></table></div>{% endmacro %}
+{% set real = d.rgb %}{% set b = d.testB %}
+<header><div><b><i>3D</i> GNM Body Fit</b><nav><a href="#data">真人驗證</a><a href="#parts">各部位</a><a href="#scans">掃描投影</a><a href="#render">去背</a><a href="#simulation">模擬</a><a href="#repeat">重拍</a><a href="#gaps">側面補縫</a><a href="#raw-scans">原始掃描</a><a href="#coverage">頭腳缺漏</a><a href="#photo-value">個人差異</a><a href="#boundary">查邊界</a><a href="#photo-changes">照片轉檔</a><a href="#landscape">橫拍重算</a><a href="#perspective">俯仰校正</a><a href="#envelope">腹背曲線</a></nav></div></header>
+<main>
+<div class="intro"><div class="eyebrow">GNM BODY V4　/　BODYM 校正 V3　 ·　非商業研究</div>
+<h1>兩張照片能量得多準？</h1>
+<p>正面與側面全身照搭配身高，可建立一個能直接量尺寸的 3D 網格。加入體重後，三組真人資料的平均誤差都下降了。穿著、手臂位置和腰圍量測位置仍會明顯影響個人結果。</p></div>
+<section class="panel" id="data">
+<div class="topline"><h2>胸、腰、臀的平均絕對誤差</h2><div class="legend"><span>僅身高</span><span>身高＋體重</span>單位 cm</div></div>
+<p class="note">長條越短越好。兩種設定都使用同一組正側面影像。每人等權，只納入三圍標註完整且成功建模的配對。</p>
+{% for k,name in names.items() %}{% set x=d[k] %}
+<div class="bars"><div><b>{{ name }}</b><small>{{ x.height.primary.complete_people }} 人 · {{ x.height.primary.complete_pairs|countfmt }} 對{{ '彩照' if k=='rgb' else '剪影' }}</small></div>
+{% for mode,label in modes.items() %}{% set value=x[mode].primary.macro_mae_cm %}
+<div class="track {{ 'on' if loop.last }}" style="--percent:{{ (value / scale * 100)|cm }}%"><i></i></div><b aria-label="{{ label }} {{ value|cm }} cm">{{ value|cm }}</b>
+{% endfor %}</div>{% endfor %}
+<div class="callout caution"><strong>實拍彩照的誤差最大。</strong> {{ real.pairs }} 組公開成人彩照中有 {{ real.success }} 組完成建模，{{ real.pairs-real.success }} 組觸發正側面檢查，{{ real.height.primary.complete_people }} 組可計算三圍平均。選填體重後，成功的 {{ real.success }} 組中有 {{ real.success-real.height_weight.pairs_without_warnings }} 組收到警告。這批影像常有寬鬆衣物、遮腰或仰拍。符合拍攝指南的緊身衣手機照片，仍缺大樣本端到端驗證。</div>
+<p>BodyM 使用真人照片擷取的現成剪影，對照掃描衍生的標註。Test-A 拍攝受控，Test-B 的角度與光線較多變。兩組都跳過自動去背。彩照使用 PP-MattingV2 去背並對照公開尺寸標註。各組結果分開報告，避免重複計算同一人。</p>
+<h3>個人可能遇到多大的偏差？</h3>
+{{ table(['輸入資料','個人資訊','三圍 MAE','平均值 95% CI','全在 ±2 cm 內','全在 ±5 cm 內','純幾何 MAE']) }}
+{% for k,name in names.items() %}{% for mode,label in modes.items() %}{% set p=d[k][mode].primary %}
+<tr><td>{{ name }}</td><td>{{ label }}</td><td><strong>{{ p.macro_mae_cm|cm }}</strong></td><td>{{ ci(p.ci95_cm) }}</td><td>{{ p.all_three_within_2cm_pct|pct }}</td><td>{{ p.all_three_within_5cm_pct|pct }}</td><td>{{ d[k+'_geometry'][mode].primary.macro_mae_cm|cm }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">95% CI 以人為單位 bootstrap 2,000 次，描述群體平均值的不確定性。個人誤差可大得多。兩個容差欄要求三圍同時通過，先在每人內計算通過率，再平均。純幾何停用 BodyM 校正。彩照僅填身高時，純幾何的平均誤差較小。</p>
+<h3 id="weight-effect">同一人選填體重的效果</h3>
+{{ table(['資料','平均減少 cm','差值 95% CI','有改善的人']) }}
+{% for k,name in names.items() %}{% set v=d[k].optional_weight %}
+<tr><td>{{ name }}</td><td>{{ v.reduction_cm|cm }}</td><td>{{ ci(v.ci95_cm) }}</td><td>{{ v.people_improved_pct|pct }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">以每人「僅身高」的三圍 MAE 減去「身高＋體重」的三圍 MAE。體重是唯一選填資料。不輸入性別、年齡或任何皮尺數字。</p>
+<details><summary>身高填差 1 cm、體重填差 1–2 kg，模型會變多少？</summary>
+<p>固定 BodyM Test-B 每人第一對剪影，各自調高、調低一個輸入值並重新擬合。共 {{ d.sensitivity.subjects }} 人，其中 {{ d.sensitivity.complete_people }} 人完成所有條件。下表比較同一人不同輸入值的網格尺寸，單位為 cm。</p>
+{{ table(['改動一項輸入','胸圍變化','腰圍變化','臀圍變化','三圍平均變化','腰圍變化 P90']) }}
+{% for key,setting in perturbations.items() %}{% set q=d.sensitivity.cases[key] %}
+<tr><td>{{ setting[0] }}</td>{% for k in ('chest','waist','hip') %}<td>{{ q.measurements[k].mean_absolute_change_cm|cm }}</td>{% endfor %}<td><strong>{{ q.mean_absolute_change_cm|cm }}</strong></td><td>{{ q.measurements.waist.p90_absolute_change_cm|cm }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">以原輸入值的重建結果為基準，將正負兩次變化取絕對值再平均。此實驗只檢查對輸入的敏感度，與皮尺誤差分開看。身高會直接決定模型高度。若填體重，請用實際量到的數字。</p></details>
+<details><summary>兩張拍成同一面，或正側面放反，系統能發現嗎？</summary>
+<p>把已知拍攝方向的真人剪影重新配對，測試建模前的檢查。數字為被攔截的組數與比例。正常配對應盡量少攔截，其他四種錯誤應盡量多攔截。</p>
+{{ table(['情境','Test-A 攔截 / 總數','比例','Test-B 攔截 / 總數','比例']) }}
+{% for code,name in [('correct','正常配對'),('swapped','正側放反'),('duplicate','重複同一張'),('two_fronts','兩張正面'),('two_sides','兩張側面')] %}
+<tr><td>{{ name }}</td>{% for split in ('testA','testB') %}{% set q=d.capture[split].cases[code] %}
+<td>{{ q.rejected|countfmt }} / {{ q.pairs|countfmt }}</td><td>{{ (100*q.rejected/q.pairs)|pct }}</td>{% endfor %}</tr>
+{% endfor %}{{ end() }}
+<p class="note">重複同一張使用每張正面和側面各自複製一次。兩張正面或兩張側面只取每位有重拍者的前兩筆。這是逐對統計。部分錯誤仍可能通過，請自行確認側面轉滿 90°。</p></details>
+</section>
+<section class="panel" id="parts"><h2><span class="kicker">01</span>各部位誤差</h2>
+<p>以下按身高與體重設定，列出胸腰臀、四肢與身體比例。MAE 為平均絕對誤差。偏差為預測減標註，正值表示偏大。P90 表示約九成的絕對誤差在該值內。尺寸單位均為 cm。</p>
+<div class="switch">
+<input id="s-w" type="radio" name="mode" checked><label for="s-w">身高＋體重</label><input id="s-h" type="radio" name="mode"><label for="s-h">僅身高</label>
+{% for mode,choice in modes.items() %}
+<div class="mode {{ mode }}">
+<h3>胸腰臀 · {{ choice }}</h3>
+{{ table(['資料','部位','人數','MAE','偏差','RMSE','P50','P90','±2 cm 內']) }}
+{% for k,name in names.items() %}{% for which in ('chest','waist','hip','natural_waist') if which in d[k][mode].measurements %}
+{% set v=d[k][mode].measurements[which] %}<tr><td>{{ name }}</td><td>{{ labels[which] }}</td><td>{{ v.people }}</td><td><strong>{{ v.mae|cm }}</strong></td><td>{{ v.bias|signed }}</td><td>{{ v.rmse|cm }}</td><td>{{ v.p50|cm }}</td><td>{{ v.p90|cm }}</td><td>{{ v.within_2cm_pct|pct }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<div class="callout"><strong>先確認腰圍量在哪裡。</strong> 主指標使用下腹部參考截面。若改用模型的最細腰圍對照同一筆彩照標註，完整 {{ real[mode].primary.complete_people }} 人的三圍 MAE 為 {{ real[mode].macro_mae_with_natural_waist_cm|cm }} cm。兩個位置都列在匯出的尺寸表，請依用途選擇。</div>
+<h3>四肢及比例 · {{ choice }}</h3>
+{{ table(['部位','Test-A MAE','Test-A P90','Test-B MAE','Test-B P90','Test-B 偏差']) }}
+{% for key,label in labels.items() if key in b[mode].measurements and key not in ('chest','waist','hip') %}
+{% set a=d.testA[mode].measurements[key] %}{% set t=b[mode].measurements[key] %}<tr><td>{{ label }}</td><td>{{ a.mae|cm }}</td><td>{{ a.p90|cm }}</td><td><strong>{{ t.mae|cm }}</strong></td><td>{{ t.p90|cm }}</td><td>{{ t.bias|signed }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">四肢取模型左側。手臂長和肩寬沿關節中心量，胯高從地面量到胯下。與資料集的 arm-length、shoulder-breadth、leg-length 近似對應。身高依輸入鎖定，沒有把身高列入成績。</p>
+<details><summary>重拍波動及不同拍攝品質 · {{ choice }}</summary>
+{{ table(['重複拍攝','人數','胸圍 SD','腰圍 SD','臀圍 SD']) }}
+{% for k in ('testA','testB') %}{% set v=d[k][mode].mean_within_subject_sd_cm %}<tr><td>{{ names[k] }}</td><td>{{ v.people }}</td><td>{{ v.chest|cm }}</td><td>{{ v.waist|cm }}</td><td>{{ v.hip|cm }}</td></tr>{% endfor %}{{ end() }}
+<p class="note">先算每人重拍的樣本標準差，再跨人平均。重拍時身形穩定，仍可能有一致的偏差。</p>
+{{ table(['Test-B 分組','人數','配對數','三圍 MAE']) }}
+{% for key,v in b[mode].subgroups.items() %}<tr><td>{{ groups[key] }}</td><td>{{ v.people }}</td><td>{{ v.pairs }}</td><td>{{ v.macro_mae_cm|cm }}</td></tr>{% endfor %}{{ end() }}
+<p class="note">同一人不同次拍攝可能分屬有警告和無警告兩組。BMI 分組只用於分析，未填體重的推論不會收到 BMI。小於 10 人的子組不列。</p></details>
+</div>{% endfor %}</div>
+</section>
+<section class="panel" id="scans"><h2><span class="kicker">02</span>深度相機、外部掃描與皮尺</h2>
+<h3>Texel · 真人轉身時的兩張剪影</h3>
+{% set t=d.texel %}
+<p>10 位赤腳成人，每人兩對影像，一對使用一張正面和一張近 90° 的側面。從深度相機的有效像素取得黑白前景，校正像素長寬比。建模只使用剪影和身高。另一台 Portal MX 掃描器提供自動尺寸標註。成功 {{ t.success }} / {{ t.pairs }} 對。</p>
+{{ table(['方式','胸 MAE','腰 MAE','臀 MAE','三圍 MAE','平均值 95% CI','全在 ±5 cm 內']) }}
+{% for key,method in [('texel','BodyM 校正'),('texel_geometry','純幾何')] %}{% set item=d[key].height %}{% set p=item.primary %}
+<tr><td>{{ method }}</td>{% for k in ('chest','waist','hip') %}<td>{{ item.measurements[k].mae|cm }}</td>{% endfor %}<td><strong>{{ p.macro_mae_cm|cm }}</strong></td><td>{{ ci(p.ci95_cm) }}</td><td>{{ p.all_three_within_5cm_pct|pct }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">本表對照 ISO 8559-1 欄位 5.3.4、5.3.10、5.3.13。掃描器另有最細腰圍欄位，模型最細腰圍對照它的 MAE 為 {{ t.height.measurements.natural_waist.mae|cm }} cm。10 人為小樣本，手臂與腳部的站姿也會隨著轉身變動。</p>
+<h3>點雲或註冊網格投影</h3>
+<p>把真人掃描的擬合網格或點雲投影為正側面影像，只給建模器兩個視角和身高。下表能檢查外部體型與量法的差異。這兩套實驗都沒有輸入體重。</p>
+<h3>NOMO · BODY-fit 掃描配準</h3>
+{% set n=d.nomo %}
+<p>共 {{ n.label_files|countfmt }} 筆標註，其中 {{ n.unmatched_labels }} 筆缺少對應的 CAESAR NICP 網格。使用紀錄身高時，{{ n.all.registrations|countfmt }} 組中有 {{ n.all.success|countfmt }} 組成功。female 與 male 的胸腰標註定義不同，分組只用在評分。</p>
+{{ table(['身高來源','標註組','建模成功','三圍齊全','胸 MAE','腰 MAE','臀 MAE','三圍 MAE']) }}
+{% for dataset,h in [('nomo','紀錄'),('nomo_geometry','紀錄 · 純幾何'),('nomo_mesh','網格')] %}{% for group in ('female','male') %}{% set x=d[dataset][group] %}
+<tr><td>{{ h }}</td><td>{{ group }}</td><td>{{ x.success|countfmt }} / {{ x.registrations|countfmt }}</td><td>{{ x.primary.complete|countfmt }}</td>{% for key in x.primary['keys'] %}<td>{{ x.measurements[key].error_cm.mae|cm }}</td>{% endfor %}<td><strong>{{ x.primary.mae_cm|cm }}</strong></td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">female 使用 BUST、NaturalWAIST、HIP，模型取最細腰圍。male 使用 CHEST、MaxWAIST、HIP，模型的參考腰圍只近似 MaxWAIST。單項採各自有效標註，三圍採完整標註。紀錄身高與網格高度的平均絕對差達 {{ n.all.mesh_height_minus_record_cm.mae|cm }} cm，因此另列使用網格身高的敏感度分析。</p>
+<details><summary>沿相同身高比例切開兩個網格，直接比較幾何</summary>
+{{ table(['身高來源','離地比例','周長 cm','正面寬 cm','側面深 cm','12 向寬度 mm']) }}
+{% for dataset,h in [('nomo','紀錄'),('nomo_mesh','網格')] %}{% for ratio,sec in d[dataset].all.sections.items() %}<tr><td>{{ h }}</td><td>{{ (ratio|float*100)|pct }}</td>{% for key in ('perimeter_cm','front_width_cm','depth_cm','mean_caliper_error_mm') %}<td>{{ sec[key].mae|cm }}</td>{% endfor %}</tr>{% endfor %}{% endfor %}{{ end() }}
+<p class="note">以各自高度的 50%、60%、70% 取最大連通截面凸包，每隔 15° 比較寬度。未事後調整尺度。固定高度截面只檢查網格形狀，與解剖部位的量測線分開。</p></details>
+<h3>SINTEF · 裁縫量測</h3>
+{{ table(['點雲視角','人數','配對','胸圍','最細腰圍','臀圍','三圍 MAE','純幾何 MAE']) }}
+{% for key,name in poses.items() %}{% set t=d.sintef[key] %}<tr><td>{{ name }}</td><td>{{ t.people }}</td><td>{{ t.pairs }}</td>{% for k in ('chest','waist','hip') %}<td>{{ t.measurements[k].mae|cm }}</td>{% endfor %}<td><strong>{{ t.macro_mae_cm|cm }}</strong></td><td>{{ d.sintef_geometry[key].macro_mae_cm|cm }}</td></tr>{% endfor %}{{ end() }}
+<p class="note">12 位女性中有 6 人提供 A 姿勢，灰階投影與剪影來自同一批點雲。A 姿勢下純幾何的平均誤差較低，抬手姿勢會自動改用純幾何。不同資料的標註與姿勢有差異，BodyM 校正的改善幅度也會改變。</p>
+</section>
+<section class="panel" id="render"><h2><span class="kicker">03</span>去背會改變多少尺寸？</h2>
+<p>同一個渲染身形，分別送入供應者的原始遮罩與背景彩圖。身高固定為 170 cm，體重留白。下表是兩次重建之間的平均絕對差，無法換算成真人皮尺精度。IoU 為去背與原始遮罩的交集除以聯集，越高越好。</p>
+{{ table(['資料','背景','去背方法','成功 / 總計','正面 IoU','側面 IoU','三圍差 cm']) }}
+{% for key,split in [('rendered_dev','開發'),('rendered','保留測試')] %}{% for bg,background in backgrounds.items() %}{% for suffix,method in [('_baseline','原始'),('_fixed','固定'),('','現行')] %}
+{% set q=d[key+suffix] %}{% set v=q[bg] %}<tr><td>{{ split }}</td><td>{{ background }}</td><td>{{ method }}</td><td>{{ v.success }} / {{ q.total }}</td><td>{{ (v.front.iou*100)|pct }}</td><td>{{ (v.side.iou*100)|pct }}</td><td><strong>{{ v.incremental_mae_cm|cm }}</strong></td></tr>
+{% endfor %}{% endfor %}{% endfor %}{{ end() }}
+<p class="note">NOMO 已公開的 SMPL 渲染圖。每個身形都有兩種背景，共 64 個開發身形和另外 256 個測試身形。原始設定為 768 px、閾值 0.5。固定設定為 960 px、閾值 0.35，加上灰階引導濾波。現行設定針對小圖調整閾值和濾波強度，480 px 渲染圖用閾值 0.15，省略二次濾波。三者共用 PP-MattingV2 權重。請留意各列建模成功數可能不同。</p>
+<details><summary>保留測試的各部位差異及長尾誤差</summary>
+{{ table(['背景','去背方法','部位','MAE','偏差','P50','P90']) }}
+{% for bg,background in backgrounds.items() %}{% for suffix,method in [('_fixed','固定'),('','現行')] %}{% for k,v in d['rendered'+suffix][bg].measurements.items() %}
+<tr><td>{{ background }}</td><td>{{ method }}</td><td>{{ labels[k] }}</td><td>{{ v.mae|cm }}</td><td>{{ v.bias|signed }}</td><td>{{ v.p50|cm }}</td><td>{{ v.p90|cm }}</td></tr>
+{% endfor %}{% endfor %}{% endfor %}{{ end() }}
+<p class="note">若網格反映出錯誤的手臂間隙、腳底或腰線，整體 IoU 即使很高，也可能產生明顯的局部差異。</p></details>
+<h3>同一批渲染身形，和 NOMO 掃描標註相差多少？</h3>
+<p>改用紀錄身高，依檔名配對 NOMO 掃描標註。每組 128 人，體重留白。三種輸入只比較全部建模成功、三圍標註齊全的同一批人。渲染圖與前面的 NOMO 掃描投影來自同一資料庫，不能相加當作新受試者。</p>
+{{ table(['標註組','輸入','建模成功','共同人數','固定 MAE','現行 MAE','平均值 95% CI','全在 ±5 cm 內']) }}
+{% for group in ('female','male') %}{% for mode,name in render_inputs.items() %}
+{% set item=d.rendered_tape[group][mode] %}{% set p=item.paired_primary %}
+<tr><td>{{ group }}</td><td>{{ name }}</td><td>{{ item.success }} / {{ item.pairs }}</td><td>{{ p.complete_people }}</td><td>{{ d.rendered_tape_fixed[group][mode].paired_primary.macro_mae_cm|cm }}</td><td><strong>{{ p.macro_mae_cm|cm }}</strong></td><td>{{ ci(p.ci95_cm) }}</td><td>{{ p.all_three_within_5cm_pct|pct }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">female 用最細腰圍，male 用參考腰圍。右二欄均為現行設定。對照掃描標註，female 的平均差減少，male 略增。SMPL 擬合、姿勢和量法也會影響結果。</p>
+</section>
+<section class="panel" id="sections"><h2><span class="kicker">04</span>和真人原始 3D 掃描比較軀幹形狀</h2>
+{% set sections=d.texel_sections %}
+<p>同一批 Texel {{ sections.people }} 人共 {{ sections.pairs }} 對剪影。每次只用兩張二值前景和身高建模，完成後再比對另一台 Portal MX 的原始掃描網格。在兩個網格各自的身高比例切開軀幹，每隔 15° 量一次寬度。下表是兩個網格之間的平均絕對差。</p>
+{{ table(['離地比例','周長 cm','正面寬 cm','側面深 cm','12 向寬度 mm','純幾何 12 向 mm']) }}
+{% for ratio,row in sections.calibrated.items() %}
+<tr><td>{{ (ratio|float*100)|pct }}</td>{% for key in ('perimeter_cm','front_width_cm','depth_cm','mean_caliper_error_mm') %}<td>{{ row[key].mae|cm }}</td>{% endfor %}<td>{{ sections.geometry[ratio].mean_caliper_error_mm.mae|cm }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">掃描的左右軸由離地 60% 處兩臂截面中心決定。70% 處有 {{ sections.arm_contact_at_70_pct }} 人的手臂與軀幹接觸，因此只比較雙臂均可分離的五個高度。側面深度在這批資料上普遍偏小。不同站姿的截面位置也會改變，不能把固定高度的周長差解讀為胸腰臀誤差。</p>
+</section>
+<section class="panel" id="simulation"><h2><span class="kicker">05</span>站姿與相機的控制實驗</h2>
+<p>每一列使用相同的 {{ d.simulation.identities_per_scene }} 個 GNM 模擬體型，另行改變相機、手臂或姿勢。頂點與關節誤差取兩個標準 A 姿勢之間的平均三維距離，沒有再對齊或縮放。此處的代理體重為網格體積乘以固定密度 1,000 kg/m³。</p>
+{{ table(['情境','僅身高 MAE','加代理體重 MAE','頂點 mm¹','關節 mm¹','純幾何 MAE¹']) }}
+{% for key,name in scenes.items() %}{% set t=d.simulation.scenes[key] %}<tr><td>{{ name }}</td><td><strong>{{ t.height.macro_mae_cm|cm }}</strong></td><td>{{ t.height_proxy_weight.macro_mae_cm|cm }}</td><td>{{ t.height.mean_vertex_error_mm|cm }}</td><td>{{ t.height.mean_joint_error_mm|cm }}</td><td>{{ d.simulation_geometry.scenes[key].height.macro_mae_cm|cm }}</td></tr>{% endfor %}{{ end() }}
+<p class="note">¹ 僅填身高。MAE 指三圍平均絕對誤差，單位 cm。此測試使用與重建相同的 GNM 形狀空間，以及乾淨的模擬遮罩。實拍還要面對衣物、光線、姿勢和模型無法表達的形狀。</p>
+</section>
+<section class="panel"><h2>如何讓自己的照片更可靠</h2>
+<ol><li>穿著貼身衣物、赤腳、收好頭髮。用與衣著有反差的簡單背景，讓頭頂和腳底都留白。</li><li>鏡頭約在腰部高度，相距 3–4 m。保持相機固定和水平，避免超廣角。</li><li>正面雙臂外展 25–35°，側面轉滿 90°、雙腳對齊。維持自然呼吸。準確體重有助減少平均誤差。</li><li>檢查頭髮、腋下、手臂和腰線的剪影。輪廓被擋住時請重拍。若要裁衣，請在相同高度用皮尺複核。</li></ol>
+</section>
+<section class="panel" id="repeat"><h2><span class="kicker">06</span>真人重拍時，換哪一張影響較大？</h2>
+{% set repeat=d.texel_repeat %}
+<p>Texel Part 2 有 42 位赤腳成人，每人轉身五次。每次從深度影像擷取兩張黑白前景，固定第一幀為正面，從轉身前段用肩部和小腿跨度、手臂空隙選近側面。建模全程只使用二值前景。沒有實測身高、體重或三圍，全部正規化到 170 cm。</p>
+{{ table(['衣著','人數','成功 / 送入','有提醒','重拍比較','平均變化 cm','平均值 95% CI','P90 cm']) }}
+{% for key,name in [('tight','貼身衣物'),('underwear','內衣')] %}{% set item=repeat.groups[key] %}{% set q=item.repeat %}
+<tr><td>{{ name }}</td><td>{{ item.people }}</td><td>{{ item.observed_success }} / {{ item.observed }}</td><td>{{ item.observed_warned }}</td><td>{{ q.comparisons }}</td><td><strong>{{ q.mean_absolute_change_cm|cm }}</strong></td><td>{{ ci(q.change_ci95_cm) }}</td><td>{{ q.p90_change_cm|cm }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">每人五次轉身最多有十組不同的兩兩比較。先在每一組比較兩次模型的胸、參考腰與臀圍，平均三項絕對差，再逐人平均。P90 為每人等權的比較組差異第 90 百分位。下表限前後兩次及兩種交叉配對皆成功的組合，分別從兩次原始配對出發換照，將兩個方向的變化平均。</p>
+{{ table(['衣著','比較組數','只換正面','只換側面','兩張都換','側面減正面','差值 95% CI']) }}
+{% for key,name in [('tight','貼身衣物'),('underwear','內衣')] %}{% set row=repeat.groups[key] %}{% set t=row.matched %}
+<tr><td>{{ name }}</td><td>{{ t.both.comparisons }}</td>{% for site in ('front','side','both') %}<td>{{ t[site].mean_absolute_change_cm|cm }}</td>{% endfor %}<td>{{ row.side_minus_front_cm|signed }}</td><td>{{ ci(row.contrast_ci95_cm) }}</td></tr>
+{% endfor %}{{ end() }}
+<div class="callout caution"><strong>換側面的波動較大。</strong> 數值是 170 cm 尺度下的重拍變化，無法代表皮尺誤差。人在移動，腳步和手臂會改變位置，深度前景也可能在手臂交界留下細縫。拍照請站穩，轉滿 90°，確認手臂沒有突出腹部與背部。</div>
+</section>
+<section class="panel" id="resolution"><h2><span class="kicker">07</span>照片縮小後，去背還準嗎？</h2>
+<p>NHR 的運動實拍每段有 56 個視角，使用首幀。第一段只供開發，另兩段共 112 個視角用於下表。每個尺寸都重新縮圖再推論，同一張照片兩種方法共用一次 PP-MattingV2 輸出。逐列比較預測前景與原標註所占的像素數，取絕對差後平均。</p>
+{{ table(['長邊','視角','固定 IoU','現行 IoU','固定列寬差 px','現行列寬差 px','現行拒絕','現行漏警']) }}
+{% for size,g in d.resolution.sizes.items() %}{% set q=g.evaluation %}
+<tr><td>{{ size }} px</td><td>{{ q.photos }}</td><td>{{ (100*q.fixed.iou)|pct2 }}</td><td><strong>{{ (100*q.adaptive.iou)|pct2 }}</strong></td><td>{{ q.fixed.row_width_mae_px|cm }}</td><td>{{ q.adaptive.row_width_mae_px|cm }}</td><td>{{ q.adaptive.rejected }}</td><td>{{ q.adaptive.unnoticed_contact }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">漏警是標註前景碰到邊界，系統接受且沒有提醒的張數。IoU 和列寬差包含所有影像，取自連通區清理前。表中各列使用同一批鏡頭。動作與服裝的多樣性有限，這組影像沒有三圍標註。一般建議保留全身原圖，勿先縮成小圖。</p>
+</section>
+<section class="panel" id="bodym-gaps"><h2>補縫能改善真人剪影的尺寸嗎？</h2>
+<p>在未改動的 BodyM 剪影中，Test-A 有 {{ d.gap_bodym.testA.proposals }} / 1,684 對、Test-B 有 {{ d.gap_bodym.testB.proposals }} / 1,160 對出現補縫建議。下表只評估這些個案，同一對剪影須在有無體重、補縫前後四種條件都成功。每人等權，單位 cm。</p>
+{{ table(['剪影','體重','人數','配對','原始 MAE','補後 MAE','減少量','減少量 95% CI','變準 / 變差']) }}
+{% for sp,label in [('testA','Test-A'),('testB','Test-B')] %}{% set g=d.gap_bodym[sp] %}
+{% for mode,mass in [('height','無'),('height_weight','有')] %}{% set p=g[mode].mae %}
+<tr><td>{{ label }}</td><td>{{ mass }}</td><td>{{ p.people }}</td><td>{{ g.matched_pairs }}</td><td>{{ p.original.mean_cm|cm }}</td><td>{{ p.edited.mean_cm|cm }}</td><td>{{ p.mean_reduction_cm|signed }}</td><td>{{ "%.3f"|format(p.ci95_cm[0]) }} 至 {{ "%.3f"|format(p.ci95_cm[1]) }}</td><td>{{ p.smaller }} / {{ p.larger }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">減少量為原始三圍 MAE 減去補後 MAE，負值代表誤差增加。資料沒有標示哪些縫隙是手臂旁真正的背景。測試一律採納建議，用於了解誤補的風險。主報告的 BodyM 數字仍使用原始剪影。</p>
+</section>
+<section class="panel" id="gaps"><h2><span class="kicker">08</span>側面剪影有細縫，補起來會怎樣？</h2>
+<p>一般建模保留原剪影。此處另做探索性測試，把編輯器標橘色的部分全部補上，沒有由真人判斷。比較限兩種設定皆成功的配對，仍以每人等權。首列有掃描參考值，其餘兩列只看同人重拍時的變動。</p>
+{{ table(['資料與指標','人數','有建議 / 送入','配對','原始 cm','補後 cm','減少 cm','減少量 95% CI']) }}
+{% for label,row,key in [('掃描三圍 MAE',d.gap.part1,'mae'),('貼身衣重拍',d.gap.part2.groups.tight,'repeat_change'),('內衣重拍',d.gap.part2.groups.underwear,'repeat_change')] %}
+{% set s=row[key] %}<tr><td>{{ label }}</td><td>{{ s.people }}</td><td>{{ row.proposals }} / {{ row.pairs }}</td><td>{{ row.matched_pairs }}</td><td>{{ s.original.mean_cm|cm }}</td><td>{{ s.edited.mean_cm|cm }}</td><td>{{ s.mean_reduction_cm|signed }}</td><td>{{ ci(s.ci95_cm) }}</td></tr>
+{% endfor %}{{ end() }}
+{% set change=d.gap.part2.groups.tight.edited_minus_original_cm %}
+<div class="callout caution"><strong>只補回照片中確實存在的衣物。</strong> 貼身衣組三圍變得較穩定，但胸、腰、臀的估計值平均也增加 {{ change.chest|cm }}、{{ change.waist|cm }}、{{ change.hip|cm }} cm。掃描組人數少，MAE 改善的信賴區間跨零。若手臂旁實際可見背景，請保留空隙。</div>
+</section>
+<section class="panel" id="turns"><h2><span class="kicker">09</span>用另外四次轉身檢查身形</h2>
+{% set study=d.turn_widths %}{% set c=study.part1.separated.all.sensor_minus_scan %}
+<p>每次只用兩張二值前景建模。評分使用同一人另外四次轉身的 Kinect 深度，依相機內參估算可見正面寬度和側面深度，各自換算到 1,700 mm 的站高。下表只取雙臂與軀幹分開的正面截面，正側皆有資料才比較。下表為跨度的平均絕對差（<strong>mm</strong>）。</p>
+{{ table(['組別','人數','轉身','截面','模型','正面寬','側面深','兩方向平均']) }}
+{% for k,group in [('tight','貼身衣物'), ('underwear','內衣')] %}{% set s=study.part2_separated[k].all %}
+{% for mode,label in [('template','等高 GNM 平均身形'),('geometry','純幾何'),('calibrated','預設建模'),('edits','預設＋補縫')] %}{% set v=s[mode] %}
+<tr><td>{{ group }}</td><td>{{ s.people }}</td><td>{{ s.turns }}</td><td>{{ s.sections }}</td><td>{{ label }}</td><td>{{ v.front_width.mae_mm|cm }}</td><td>{{ v.side_depth.mae_mm|cm }}</td><td><strong>{{ v.mean_mae_mm|cm }}</strong></td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">貼身衣組的預設正面寬較接近觀測，側面深度偏小，兩方向平均仍輸給等高平均身形。若不篩選手臂，預設正面寬的差異為 {{ study.part2.tight.calibrated.front_width.mae_mm|cm }} mm。手臂黏連可能使量到的正面跨度過大，側面也可能包括手掌。</p>
+<h3>每個高度能比較多少人？</h3>
+{{ table(['離地 / 站高','貼身衣人數','轉身','寬差 mm','深差 mm','內衣人數','轉身','寬差 mm','深差 mm']) }}
+{% for r in study.ratios %}<tr><td>{{ (r*100)|pct }}</td>
+{% for k in ('tight','underwear') %}{% set v=study.part2_separated[k].by_height[r|string] %}
+<td>{{ v.people }}</td><td>{{ v.turns }}</td>{% if v.people %}<td>{{ v.calibrated.front_width.mae_mm|cm }}</td><td>{{ v.calibrated.side_depth.mae_mm|cm }}</td>{% else %}<td>—</td><td>—</td>{% endif %}
+{% endfor %}</tr>{% endfor %}{{ end() }}
+<p class="note">各高度列出預設模型。每次參考轉身至少兩幀看見三段，且中段最寬，另四次中至少兩次合格。不補缺值，依序平均同一人的各次、各有效高度，再平均所有人。以 Part 1 的 10 人核對，深度量法和 Portal MX 原掃描本身即相差寬 {{ c.front_width.mae_mm|cm }}、深 {{ c.side_depth.mae_mm|cm }} mm。這些數據無法換算成真實三圍誤差。</p>
+</section>
+<section class="panel" id="raw-scans"><h2><span class="kicker">10</span>原始掃描能還原到什麼程度？</h2>
+{% set raw=d.nomo_scans %}{% set methods=[('template','等高平均身形'), ('geometry','純幾何'), ('calibrated','預設校正')] %}
+<p>NOMO-3d-400 去除重複後共 {{ raw.groups.female.scans + raw.groups.male.scans }} 人。直接把未配準、未補洞的掃描投影成正側面剪影，相機距離 3.5 m、鏡頭在腰高、站高約 800 px。建模只用兩張剪影與 TC² 紀錄身高，三種方法全數成功。資料與前述 NOMO 配準重疊，不可合併計算人數。</p>
+<h3>掃描器標註的三圍 MAE（cm）</h3>
+{{ table(['標註組','人數','方法','胸','腰','臀','三圍平均','95% CI','三圍皆 ≤ 5 cm']) }}
+{% for group,x in raw.groups.items() %}{% for key,method in methods %}{% set p=x.primary_cm[key] %}
+<tr><td>{{ group }}</td><td>{{ x.matched }}</td><td>{{ method }}</td>{% for part in x['keys'] %}<td>{{ x.cm[part][key].mae|cm }}</td>{% endfor %}<td><strong>{{ p.mae|cm }}</strong></td><td>{{ ci(p.ci95) }}</td><td>{{ p.all_three_within_5cm_pct|pct }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">female 以胸部最豐滿處、最細腰、臀圍比較，male 使用胸圍、參考腰與臀圍。分組只用於評分。預設模型分別有 {{ raw.groups.female.with_warnings }} 和 {{ raw.groups.male.with_warnings }} 人觸發警告，全部納入。兩組純幾何的三圍誤差都較低，這項結果只適用於這批掃描投影。</p>
+<h3>同一個網格，改在掃描器標示的高度量腰</h3>
+{{ table(['標註組','預設位置','人數','原 MAE','同高 MAE','減少 cm','減少量 95% CI','變準人數']) }}
+{% for group,x in raw.groups.items() %}{% set w=x.waist_cm %}{% set delta=w.named_minus_at_label_height %}
+<tr><td>{{ group }}</td><td>{{ labels[x['keys'][1]] }}</td><td>{{ w.people }}</td><td>{{ w.named.mae|cm }}</td><td>{{ w.at_label_height.mae|cm }}</td><td>{{ delta.reduction|cm }}</td><td>{{ ci(delta.ci95) }}</td><td>{{ delta.improved }}</td></tr>
+{% endfor %}{{ end() }}
+<div class="callout"><strong>量在同一高度有助於複核。</strong> 建模完成才讀取掃描器的腰圍離地高度，在預設網格上重新量一次。這個比較額外知道腰線在哪裡，無法當成兩張照片就能達到的精度。</div>
+<h3>直接比較掃描與模型的水平截面</h3>
+{{ table(['區域','人數','有效截面','方法','周長 cm','正面寬 cm','側面深 cm','斜向寬 mm']) }}
+{% for kind,label in [('torso','軀幹'),('leg','雙腿')] %}{% set t=raw.sections[kind].all %}
+{% for mode,name in methods %}<tr><td>{{ label }}</td><td>{{ t.people }}</td><td>{{ t.sections|countfmt }}</td><td>{{ name }}</td>{% for field in ('girth_cm','width_cm','depth_cm','other_directions_mm') %}<td>{{ t[field][mode].mae|cm }}</td>{% endfor %}</tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">軀幹取站高 50、55、60、65、67.5%，雙臂必須與軀幹各自成環，各有 {{ raw.sections.torso.levels.values()|map(attribute='matched')|join('、') }} 人。雙腿取 15、20、25、30、35%，要求兩個閉合環，先平均兩腿，各有 {{ raw.sections.leg.levels.values()|map(attribute='matched')|join('、') }} 人。每隔 15° 量一次，斜向寬採正側面以外十個方向。每項 MAE 先平均每個人的有效高度，再按人等權。</p>
+</section>
+<section class="panel" id="coverage"><h2><span class="kicker">11</span>去背後少了頭頂或腳底，能發現嗎？</h2>
+{% set cov=d.coverage %}{% set rgb=d.coverage_photos %}{% set ctrl=d.coverage_controls %}
+<p>即使畫面上下都留白，剪影也可能缺了一截。身高固定時，程式會把剩下的輪廓放大。新增的提醒只請人對照原圖，沒有補畫、修正尺寸或排除樣本。站高低於 {{ cov.min_height_px }} px 或已碰上下邊界時，沿用既有檢查。</p>
+<h3>真人剪影人工截短，每人只改一張</h3>
+{{ table(['BodyM','刪除位置','人數','提醒人數','僅身高原圖','截短後','加體重原圖','截短後']) }}
+{% for split,label in [('testA','A'),('testB','B')] %}{% set group=cov[split] %}
+{% for key,site in [('front_head','正面頭頂'),('side_head','側面頭頂'),('front_feet','正面腳底'),('side_feet','側面腳底')] %}
+{% set percent=cov.comparison_percent[key.split('_')[1]] %}{% set both=group.ends[key].by_percent[percent|string] %}
+{% set flat=both.straight %}{% set wave=both.irregular %}
+<tr><td>Test-{{ label }}</td><td>{{ site }} {{ percent }}%</td><td>{{ group.selected_people }}</td><td><strong>{{ flat.alerted }} / {{ wave.alerted }}</strong></td>
+{% for mode in modes %}<td>{{ flat[mode].original_mae_cm|cm }}</td><td>{{ flat[mode].truncated_mae_cm|cm }} / {{ wave[mode].truncated_mae_cm|cm }}</td>{% endfor %}</tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">斜線左為平切，右為不規則邊界。後四欄為胸、腰、臀平均絕對誤差 MAE（cm），分別比較僅身高與加體重的結果。各人取第一對正側均未碰上下緣的剪影，與原圖配對評分。完整測試集未編輯時，Test-A 有 {{ cov.testA.original_alert_pairs }} / {{ cov.testA.pairs|countfmt }} 對出現新提醒，Test-B 有 {{ cov.testB.original_alert_pairs }} / {{ cov.testB.pairs|countfmt }} 對。原圖缺漏情況未知。</p>
+<h3>COMFI 真人實拍，局部處理後重新去背</h3>
+{{ table(['處理方式','張數','端點縮短 ≥ 4%','其中有提醒','僅身高變化 cm','加體重變化 cm']) }}
+{% for key,label in [('interior_blur','頭部內側模糊'),('head','灰色遮上方 14%'),('feet','灰色遮下方 8%')] %}{% set item=rgb.edits[key].both %}
+<tr><td>{{ label }}</td><td>{{ item.views }}</td><td>{{ item.at_least_4pct }}</td><td>{{ item.detected }}</td>{% for mode in modes %}<td>{{ item.mean_absolute_change_cm[mode]|cm }}</td>{% endfor %}</tr>
+{% endfor %}{{ end() }}
+<p class="note">{{ rgb.people }} 人各一張正面與行走近側面，原圖共 {{ rgb.unedited_alerts }} 張出現新提醒。縮短量用原剪影站高當分母。尺寸欄是全部 {{ rgb.people * 2 }} 次修改前後的三圍平均絕對變化。沒有實測三圍，人工遮擋的命中數無法代表自然錯誤的偵測率。</p>
+<h3>完整身形的誤報，NOMO 配準網格投影</h3>
+{{ table(['鏡位','站高 px','組數','正面頭頂','側面頭頂','正面腳底','側面腳底','誤報組數']) }}
+{% for key,label in [('reference','標準 3.5 m'),('near','近拍 2 m'),('low','低角度、偏 3°'),('turned','偏轉 10°'),('small','小圖 3.5 m')] %}{% set r=ctrl.alerts[key] %}
+<tr><td>{{ label }}</td><td>{{ ctrl.views[key][3] }}</td><td>{{ ctrl.people }}</td><td>{{ r.front_head }}</td><td>{{ r.side_head }}</td><td>{{ r.front_feet }}</td><td>{{ r.side_feet }}</td><td><strong>{{ r.pairs }}</strong></td></tr>
+{% endfor %}{{ end() }}
+<p class="note">固定規則後再用這 {{ ctrl.people }} 個身形比較五種鏡位，每組正側照有任一提醒只算一次。這批投影不含真實去背誤差。開發時看過部分資料的觸發情況，詳見驗證文件。</p>
+<div class="callout"><strong>沒出現提醒，也要看頭頂和腳底。</strong> 在「修正剪影」選「看部位」，只補回照片裡看得見的區域。若原圖本身缺了一截，請重拍。</div>
+</section>
+<section class="panel" id="photo-value"><h2><span class="kicker">12</span>雙照能反映個人的身形差異嗎？</h2>
+{% with v=d.photo_value, photo_groups=[('testA','Test-A'),('testB','Test-B')] %}
+{% macro errors(r) %}{% for x in [r.baseline_cm,r.images_cm] %}<td>{% if x == [r.baseline_cm,r.images_cm]|min %}<strong>{{ x|cm }}</strong>{% else %}{{ x|cm }}{% endif %}</td>{% endfor %}{% endmacro %}
+{% macro interval(r) %}[{{ r.ci95[0]|cm }}, {{ r.ci95[1]|cm }}]{% endmacro %}
+<p>用 BodyM train 的 {{ v.train_people|countfmt }} 人訓練一個只讀身高或身高體重的三次迴歸，直接估計圍度。再與同一批測試者用相同數字和正側面影像建出的 3D 模型比較。兩者的估計方法不同，皆未取得測試者的三圍。表內粗體表示同一列較小的平均絕對誤差（cm）。</p>
+<h3>用本人的身高與選填體重</h3>
+{{ table(['來源','數字輸入','人數','只用數字','數字＋雙照','減少量','95% CI','變準人數']) }}
+{% for split,label in photo_groups+[('rgb','真人彩照')] %}{% for mode,title in modes.items() %}{% set p=v[split][mode].primary %}
+<tr><td>{{ label }}</td><td>{{ title }}</td><td>{{ p.people }}</td>{{ errors(p) }}<td>{{ p.reduction_cm|signed }}</td><td>{{ interval(p) }}</td><td>{{ p.improved }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">減少量為正表示雙照三圍 MAE 較小，按未四捨五入的值計算。Test-A、B 使用真人剪影。彩照組限成功且三圍標註完整者，常有衣物、角度或手臂遮擋問題，按參考腰對照。各人先平均重拍，再按人等權。信賴區間（CI）以人為單位重抽。</p>
+<h3>已有體重時，依姿勢或輪廓提醒分組</h3>
+{{ table(['來源','該類提醒','人數','影像對數','只用數字','數字＋雙照','減少量','95% CI']) }}
+{% for split,label in photo_groups %}{% for group,title in [('other','無'),('pose_or_shape','有')] %}{% set p=v[split].height_weight.alerts[group] %}
+<tr><td>{{ label }}</td><td>{{ title }}</td><td>{{ p.people }}</td><td>{{ p.pairs|countfmt }}</td>{{ errors(p) }}<td>{{ p.reduction_cm|signed }}</td><td>{{ interval(p) }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">沿用重拍研究的姿勢、輪廓分布與校正分歧提醒。單純碰邊、額外的頭腳和側面提醒不影響分組。同一人可在兩列都有照片。這是事後分組，無法預測個人誤差。</p>
+<h3>兩人共用相同數字，只讓影像不同</h3>
+{% set a=v.testA.matched %}{% set b=v.testB.matched %}
+<p>同組兩人身高差 ≤ 2 cm、體重差 ≤ 2 kg，各限一組。輸入改為兩人的平均身高及選填的平均體重，保留各自的正側面。分別用本人與同組另一人的標註評分。後者減前者為正，表示模型較貼近本人。</p>
+{{ table(['來源','共用數字','組數','對另一人','對本人','差值','較近本人組數','相對圍度差值']) }}
+{% for split,label in photo_groups %}{% for mode,title in modes.items() %}{% set group=v[split].matched %}{% set r=group.girth[mode] %}{% set c=group.centered[mode] %}
+<tr><td>{{ label }}</td><td>{{ title }}</td><td>{{ group.complete_blocks }}</td>{{ errors(r) }}<td>{{ r.reduction_cm|signed }}</td><td>{{ r.improved }}</td><td>{{ c.reduction_cm|signed }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">每組先平均兩人的誤差。最後一欄將模型和標註各自減去三圍均值後再比較，檢查胸腰臀的相對大小。加體重時，原三圍差值的 95% CI 為 Test-A {{ interval(a.girth.height_weight) }}、Test-B {{ interval(b.girth.height_weight) }} cm。以兩人組為單位重抽。Test-B 另有一種同分配法，改配 {{ v.testB.alternate.replaced_blocks }} 組後，對本人與對另一人的誤差差距為 {{ v.testB.alternate.girth.height_weight.reduction_cm|cm }} cm。</p>
+<div class="callout"><strong>先檢查雙照能否清楚呈現外輪廓。</strong> 兩組真人剪影平均受益，這批非標準彩照則出現反效果。數值對照只用於驗證。另可<a class="interactive-profiles" href="profiles.html" target="_blank" rel="noopener">並排查看三組身高體重完全相同的真人剪影、3D 模型與截面</a><span class="print-profiles">開啟同資料夾中的 profiles.html，並排查看三組身高體重完全相同的 3D 模型</span>。</div>
+{% endwith %}
+</section>
+<section class="panel" id="boundary"><h2><span class="kicker">13</span>去背後，先放大哪一段輪廓？</h2>
+{% with raw=d.boundary.nhr, n=d.boundary.nomo %}
+{% macro location(label,r) %}
+<tr><td>{{ label }}</td><td>{{ r.with_errors }} / {{ r.images }}</td><td>{{ r.waist_pct|pct2 }}</td><td>{{ r.focus_pct|pct2 }}</td><td>{{ r.more }}</td><td>{{ r.less }}</td><td>{{ r.equal }}</td></tr>
+{% endmacro %}
+{% macro scores(label,r) %}
+{% set e=r.mae_cm %}{% set delta=r.original_minus_focus %}
+<tr><td>{{ label }}</td><td>{{ r.people }}</td><td>{{ e.original|cm }}</td><td>{{ e.waist|cm }}</td><td>{{ e.focus|cm }}</td><td>{{ delta.mean_cm|signed }}</td><td>[{{ delta.ci95_cm[0]|cm }}, {{ delta.ci95_cm[1]|cm }}]</td><td>{{ delta.smaller }}</td></tr>
+{% endmacro %}
+<p>用「修正剪影」裡的「查邊界」，可放大自動去背較模糊的一段。兩張照片各選一個框，寬、高分別為畫面中人像高度的 30%、12.5%。對照組把同樣大小的框固定在從頭頂往下約 39% 的位置。</p>
+<h3>能框到多少去背差異？</h3>
+<p>先找出整張剪影與參考前景不同的像素，算出落在框內的比例，再逐張平均。涵蓋比例越高，能在同一處查看的差異越多。最後三欄按「查邊界」與固定框的差異像素數比較，單位為張。</p>
+{{ table(['影像','可比 / 全部','固定框','查邊界','更多','較少','相同']) }}
+{{ location('NHR 運動 2',raw.sport_2) }}{{ location('NHR 運動 3',raw.sport_3) }}{{ location('NHR 合計',raw.all) }}
+{% for key,label in backgrounds.items() %}{{ location('NOMO ' ~ label,n[key].location) }}{% endfor %}{{ end() }}
+<p class="note">NHR 取兩段實拍首幀的多個相機視角，{{ raw.all.rejected }} 張無法完成前景檢查。畫面邊緣有裁切，沒有三圍標註。NOMO 是相同 {{ n.people }} 個掃描身形的正側面渲染。兩組資料皆排除開發樣本。</p>
+<h3>若能把框內全修對，模型會更接近參考剪影嗎？</h3>
+<p>兩種框都只在研究中用參考前景替換框內像素，再照常清理剪影、建模。固定身高 170 cm、體重留白，比較三圍與完整參考剪影建模的平均絕對差（cm）。同一人的兩種背景先平均，再計算合計。</p>
+{% set headers=['人數','原去背','固定框','查邊界','減少量','95% CI','差距縮小'] %}
+{{ table(['NOMO']+headers) }}
+{% for key,label in backgrounds.items() %}{{ scores(label,n[key].normalized) }}{% endfor %}{{ scores('合計',n.combined) }}{{ end() }}
+<p class="note">減少量為原去背減「查邊界」。用固定框減「查邊界」，合計為 {{ n.combined.waist_minus_focus.mean_cm|signed }} cm，95% CI 為 [{{ '%.4f'|format(n.combined.waist_minus_focus.ci95_cm[0]) }}, {{ '%.4f'|format(n.combined.waist_minus_focus.ci95_cm[1]) }}]。以人為單位重抽 2,000 次。末欄為相對原去背的改善人數。</p>
+<h3>與原掃描標註相比，三圍真的變準了嗎？</h3>
+<p>改用紀錄身高，不加體重。按原量法使用女性組最細腰、男性組參考腰，分組僅供評分。下表是對掃描標註的三圍 MAE（cm）。僅供對照的完整參考剪影也有誤差，兩組各為 {{ n.source_mae_cm.female|cm }}、{{ n.source_mae_cm.male|cm }} cm。</p>
+{{ table(['組別與背景']+headers) }}
+{% for group,name in [('female','女'),('male','男')] %}{% for key,label in backgrounds.items() %}{{ scores(name ~ ' · ' ~ label,n[key].scan[group]) }}{% endfor %}{% endfor %}{{ end() }}
+<div class="callout"><strong>先對照原圖，再決定是否動筆。</strong> 理想的局部修正讓模型更接近參考剪影。對照掃描，女性組平均誤差減少，男性組卻增加，兩組的腰圍量法也不同。這裡沒有測試一般人手修的成效。白框只供檢查，程式不會自動補畫。</div>
+{% endwith %}
+</section>
+<section class="panel" id="photo-changes"><h2><span class="kicker">14</span>同一張照片轉檔後，尺寸會變多少？</h2>
+{% with r=d.photo_changes.rgb, c=d.photo_changes.comfi %}
+{% macro delta(x) -%}{{ '0.00' if x|abs < 1e-9 else x|signed }}{%- endmacro %}
+{% set edits=[('mirror_mask','只翻剪影'),('mirror','左右翻轉彩照'),('jpeg90','JPEG 90'),('jpeg70','JPEG 70'),('jpeg640','JPEG 70 · 640 px'),('jpeg480','JPEG 70 · 480 px'),('heif85','HEIF 85')] %}
+<p>每次對正側面實拍做相同改動，再去背、建模。「只翻剪影」直接翻轉原去背結果。</p>
+<p class="note">原圖依 EXIF 轉正，長邊上限 1,800 px。格式後標出儲存品質，帶 px 時會先將長邊縮至指定上限。</p>
+<h3>與原圖模型的三圍平均絕對差（cm）</h3>
+<p>原圖成功建模的有 COMFI {{ c.success.original }} / {{ c.pairs }} 人、一般彩照 {{ r.success.original }} / {{ r.pairs }} 人。下表列出每個版本成功的人數。尺寸比較只使用所有版本都成功的同一批人，兩組各 {{ c.common }}、{{ r.common }} 人。每人先算胸、參考腰、臀的變化絕對值再平均。P90 為這個平均值的第 90 百分位。</p>
+{{ table(['實拍','改動','成功','僅身高','加體重','加體重 95% CI','P90','任一處 > 2 cm']) }}
+{% for name,item in [('COMFI',c),('一般',r)] %}{% for key,title in edits %}
+{% set m=item.changes[key] %}{% set w=m.height_weight %}
+<tr><td>{{ name }}</td><td>{{ title }}</td><td>{{ item.success[key] }}</td><td>{{ m.height.mean_cm|cm }}</td><td><strong>{{ w.mean_cm|cm }}</strong></td><td>[{{ w.ci95_cm[0]|cm }}, {{ w.ci95_cm[1]|cm }}]</td><td>{{ w.p90_cm|cm }}</td><td>{{ w.any_over_2_cm }} / {{ item.common }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">末三欄皆加體重。COMFI 取靜止正面與行走近側面，一般彩照含不同衣著與姿勢。</p>
+<h3>同一批人對實測三圍的誤差（cm）</h3>
+{% set first=r.changes.mirror_mask.height_weight.against_labels %}
+<p>一般彩照中有 {{ first.people }} 人同時具備完整三圍且各版皆成功。原圖三圍 MAE 僅身高為 {{ r.changes.mirror_mask.height.against_labels.original_mae_cm|cm }}，加體重為 {{ first.original_mae_cm|cm }}。以下列出改動後的 MAE。改善量為原圖減去改動後的誤差，正值表示改善。COMFI 缺乏實測三圍。</p>
+{{ table(['改動','僅身高','加體重','加體重改善量','改善量 95% CI','改善人數','變差人數']) }}
+{% for key,title in edits %}{% set m=r.changes[key] %}{% set q=m.height_weight.against_labels %}
+<tr><td>{{ title }}</td><td>{{ m.height.against_labels.changed_mae_cm|cm }}</td><td>{{ q.changed_mae_cm|cm }}</td><td>{{ delta(q.improvement_cm) }}</td><td>[{{ delta(q.ci95_cm[0]) }}, {{ delta(q.ci95_cm[1]) }}]</td><td>{{ q.better }}</td><td>{{ q.worse }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">末四欄有加體重。兩表 95% CI 皆按人重抽 2,000 次。每種格式只測一種編碼器。</p>
+<div class="callout"><strong>保留相機原圖，先檢查去背輪廓。</strong> 只翻剪影時變動接近零，翻轉彩照後重新去背的差異較大。轉檔前後的數值即使很接近，兩次建模仍可能有相同偏差。</div>
+{% endwith %}
+</section>
+<section class="panel" id="landscape"><h2><span class="kicker">15</span>橫拍時，減少左右背景有幫助嗎？</h2>
+{% with m=d.mads.all, c=d.landscape.comfi, n=d.landscape.nomo %}
+{% macro matte(label,r) %}
+{% set a=r.per_frame.original %}{% set b=r.per_frame.reframed %}
+<tr><td>{{ label }}</td><td>{{ r.frames|countfmt }}</td><td>{{ r.status.get('available',0)|countfmt }}</td><td>{{ a.iou_pct|pct2 }}</td><td>{{ b.iou_pct|pct2 }}</td><td>{{ a.row_mae_px|cm }}</td><td>{{ b.row_mae_px|cm }}</td><td>{{ r.iou_higher }} / {{ r.iou_lower }}</td></tr>
+{% endmacro %}
+{% macro row(label,r) %}
+<tr><td>{{ label }}</td><td>{{ r.people }}</td><td>{{ r.mean_cm.original|cm }}</td><td>{{ r.mean_cm.reframed|cm }}</td><td>{{ r.reduction_cm|signed }}</td><td>[{{ r.ci95_cm[0]|signed }}, {{ r.ci95_cm[1]|signed }}]</td><td>{{ r.smaller }} / {{ r.larger }}</td></tr>
+{% endmacro %}
+{% set headers=['人數','全圖','重算','減少量','95% CI','縮小 / 增大'] %}
+<p>先用全圖找人，保留全高，只縮小去背程式看見的左右範圍。將新剪影放回原圖，檢查重疊率和頭腳位移。以下重算欄一律採用通過檢查的第二版，沒有第二版時沿用全圖結果。</p>
+<h3>自動去背與人工標註有多接近？</h3>
+<p>MADS 有 {{ m.sequences }} 段運動序列、{{ m.frames|countfmt }} 個影格。{% if m.status.get('no_view') %}全圖無法辨識的 {{ m.status.no_view }} 張以空白計分。{% else %}全圖皆能辨識前景。{% endif %}IoU 為剪影與人工標註的交集除以聯集，越高越好。寬度誤差為人像所在各列之前景像素數平均絕對差（px）。</p>
+{{ table(['動作','影格','有第二版','全圖 IoU','重算 IoU','全圖寬差','重算寬差','IoU 升 / 降']) }}
+{% for k,group in d.mads.motions.items() %}{{ matte(k,group) }}{% endfor %}{{ matte('逐張平均',m) }}{{ end() }}
+<p class="note">末欄單位為張。同一人與鏡位可以重複出現。各序列等權時，全圖與重算 IoU 為 {{ m.per_sequence.original.iou_pct|pct2 }}、{{ m.per_sequence.reframed.iou_pct|pct2 }}。MADS 無三圍資料。</p>
+<h3>實拍雙照的四肢長度與轉檔穩定度</h3>
+<p>COMFI 共 {{ c.people }} 人，其中 {{ c.common }} 人每版都能建模。前兩列為原圖四肢四段對 Vicon 的 MAE。後四列為加體重時，三圍相對各自原圖的平均絕對變動，無實測三圍。單位 cm。</p>
+{{ table(['比較項目']+headers) }}
+{{ row('四段 · 僅身高',c.segments.height) }}{{ row('四段 · 加體重',c.segments.height_weight) }}
+{% for k,label in [('mirror','三圍 · 翻轉'),('jpeg90','三圍 · JPEG 90'),('jpeg640','三圍 · 640 px'),('jpeg480','三圍 · 480 px')] %}{{ row(label,c.differences[k].height_weight) }}{% endfor %}{{ end() }}
+<h3>掃描身形的三圍差距及誤差（cm）</h3>
+<p>延長 NOMO 彩色投影的左右邊緣至 16:9，不縮放人像。兩種背景、兩種方法均成功建模 {{ n.common }} / {{ n.people }} 人。前三列固定 170 cm，與參考剪影建模比較。後四列使用紀錄身高，對照掃描標註，女性組採最細腰，男性組採參考腰。皆無體重。</p>
+{{ table(['對照與背景']+headers) }}
+{% for key,label in backgrounds.items() %}{{ row('剪影 · ' ~ label,n[key].normalized) }}{% endfor %}{{ row('剪影 · 合計',n.combined) }}
+{% for group,title in [('female','女'),('male','男')] %}{% for key,label in backgrounds.items() %}{{ row('掃描 ' ~ title ~ ' · ' ~ label,n[key].scan[group]) }}{% endfor %}{% endfor %}{{ end() }}
+<p class="note">後兩表的減少量為全圖減重算，正值代表差距縮小。95% CI 依人重抽 2,000 次，末欄為人數。合計先在每人內平均兩種背景。</p>
+<div class="callout"><strong>先看原圖，確認輪廓再套用。</strong> 重算讓 {{ n.combined.smaller }} / {{ n.common }} 個身形更接近參考剪影。與掃描的差距未必縮小，COMFI 縮圖後三圍也較不穩定。請保留原圖。</div>
+{% endwith %}
+</section>
+<section class="panel" id="perspective"><h2><span class="kicker">16</span>相機往下或往上拍，試算校正有用嗎？</h2>
+{% with a=d.perspective_gnm, b=d.perspective_nomo, f=d.perspective_photos.splits, s=d.perspective_studio %}
+{% macro paired(t) -%}{{ t.original_mae_cm|cm }} → {{ t.optional_mae_cm|cm }}{%- endmacro %}
+<p>一般建模一律保留原尺寸。當正側面輪廓出現較強的俯仰訊號，可另外試算一版，重新擬合 3D 網格。這個訊號也會受姿勢和衣著影響，不能用來量相機角度。</p>
+<h3>同一身形改變相機，三圍平均絕對誤差怎麼變？</h3>
+<p>左為原模型，右為遇到提醒就試算的結果（cm）。沒套用時沿用原值。每個機位均對準半身高，距離取水平距離。單張傾斜的兩組，其餘一張在 3.5 m 水平拍攝。</p>
+{{ table(['機位','GNM 套用','僅身高','加體重','NOMO 套用','女性 · 身高','男性 · 身高']) }}
+{% for key,name in [('level','水平 3.5 m'),('near','水平 2 m'),('mild','俯拍 10° · 3.5 m'),('above18','俯拍 18° · 3.5 m'),('above_near','俯拍 18° · 2 m'),('above27','俯拍 27° · 3.5 m'),('above36','俯拍 36° · 2.5 m'),('front_only','只俯拍正面 27°'),('side_only','只俯拍側面 27°'),('below','仰拍 18° · 2 m')] %}
+{% set h=a.results[key].height %}{% set k=a.results[key].height_weight %}{% set n=b.results[key].height %}
+<tr><td>{{ name }}</td><td>{{ h.status.get('applied',0) }} / {{ h.requested }}</td><td>{{ paired(h.girths) }}</td><td>{{ paired(k.girths) }}</td><td>{{ n.status.get('applied',0) }} / {{ n.requested }}</td><td>{{ paired(n.female) }}</td><td>{{ paired(n.male) }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">GNM 為 {{ a.bodies }} 個新模擬身形，體重由體積估算。NOMO 為 {{ b.bodies }} 個真人掃描的配準網格投影，男女各半，只填身高。三圍齊全的女性 {{ b.results.level.height.female.people }} 人對照最細腰，男性 {{ b.results.level.height.male.people }} 人對照參考腰。兩組均非手機實拍。</p>
+{% set example=a.results.above27.height_weight %}
+<p>三圍與四肢可能往不同方向變化。GNM 加體重、兩張俯拍 27° 時，{{ example.girths.better }} 人的三圍誤差縮小，{{ example.girths.worse }} 人增大。大腿、小腿、上臂與前臂圍平均誤差為 {{ paired(example.limbs) }} cm。</p>
+<h3>真人影像中，有提醒才試算會如何？</h3>
+<p>沒有實測角度。Test-A 有 {{ f.testA.alert_pairs }} / {{ f.testA.pairs|countfmt }} 對觸發提醒，Test-B 有 {{ f.testB.alert_pairs }} / {{ f.testB.pairs|countfmt }} 對，一般實拍有 {{ f.rgb.alert_pairs }} / {{ f.rgb.pairs }} 對，COMFI 有 {{ f.comfi.alert_pairs }} / {{ f.comfi.pairs }} 對。低於 {{ d.perspective_photos.min_height_px }} px 或偵測到裁切、多人等問題的剪影會跳過。</p>
+{{ table(['有提醒且標註齊全','人 / 對','原模型','校正版','減少量','95% CI','縮小 / 增大']) }}
+{% for name,g in [('Test-B',f.testB),('一般實拍',f.rgb)] %}{% for mode,label in modes.items() %}
+{% set r=g[mode].scored %}
+<tr><td>{{ name }} · {{ label }}</td><td>{{ r.people }} / {{ r.pairs }}</td><td>{{ r.original_mae_cm|cm }}</td><td>{{ r.optional_mae_cm|cm }}</td><td>{{ r.gain_cm|signed }}</td><td>[{{ r.ci95_cm[0]|signed }}, {{ r.ci95_cm[1]|signed }}]</td><td>{{ r.better }} / {{ r.worse }}</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">只計兩版都建模成功、三圍標註完整且確實套用的人。每人等權，95% CI 依人重抽 2,000 次。Test-A 受影響的人數過少。COMFI 沒有三圍標註。</p>
+{% set groups=f.testB.height_weight.by_direction %}
+<p>Test-B 加體重時，提示俯拍的 {{ groups.high.people }} 人為 {{ paired(groups.high) }} cm，提示仰拍的 {{ groups.low.people }} 人為 {{ paired(groups.low) }} cm。兩組結果相反，請先確認實際拍攝方式。</p>
+<h3>攝影棚實拍與獨立掃描的壓力測試</h3>
+<p>AMA 有 {{ s.people }} 位穿日常服裝的表演者，每人 1 張正面搭配 2 張側面。{{ s.images }} 張實拍去背與資料集剪影的平均 IoU 為 {{ (s.mask_iou*100)|pct }}。用掃描站高建模，在 {{ s.sections }} 處手臂與軀幹分離的相對高度對照截面周長，實拍為 {{ paired(s.photos) }} cm，原剪影為 {{ paired(s.masks) }} cm。改用同一掃描的水平投影，原模型差 {{ s.level_render.original_mae_cm|cm }} cm。</p>
+<p class="note">這是開發時看過的案例。相機、衣著、動作與掃描時不同，差距無法單獨歸因於俯仰，也無法當成緊身衣三圍精度。</p>
+<div class="callout"><strong>能重拍就先重拍。</strong> 優先用腰部高度、水平、相距 3–4 m 的原圖。無法重拍且確定相機傾斜時，才試算另一版並用皮尺複核。兩版差值本身無法判斷哪個更準。</div>
+{% endwith %}
+</section>
+<section class="panel" id="envelope"><h2><span class="kicker">17</span>側面細修讓腹部和背部更接近掃描嗎？</h2>
+{% set scans=[('NOMO 原始', d.envelope_raw), ('NOMO 配準', d.envelope_registered), ('Texel', d.envelope_texel)] %}
+{% macro both(row,key) %}{{ row.mae_mm.calibrated[key]|cm }} → {{ row.mae_mm.refined[key]|cm }}{% endmacro %}
+<p><strong>能縮小腹背外廓的平均偏差，深度與周長有時反而變差。</strong> 這是「輪廓」頁的選用試算。三組都只給身高與雙剪影。NOMO 使用掃描投影，Texel 用 Free Fusion 真人前景建模，再用同一人的 Portal MX 掃描評分。</p>
+<h3>前後邊界的平均絕對距離（mm）</h3>
+{{ table(['資料','可評 / 全部人數','等高模板','純幾何','原版 → 試算','減少量 95% CI','改善 / 變差']) }}
+{% for name,s in scans %}{% set g=s.calibrated_minus_refined.profile %}
+<tr><td>{{ name }}</td><td>{{ s.scored_people }} / {{ s.people }}</td><td>{{ s.mae_mm.template.profile|cm }}</td><td>{{ s.mae_mm.geometry.profile|cm }}</td><td><strong>{{ both(s,'profile') }}</strong></td><td>{{ ci(g.ci95_mm) }}</td><td>{{ g.improved }} / {{ g.worse }}</td></tr>
+{% endfor %}{{ end() }}
+<p class="note">每人等權，配對重抽 2,000 次。比較的是高度 50–72.5% 的軀幹凸包，整段只平移一次。19 層中至少要有 10 層可分離雙臂、軀幹閉合且涵蓋下中上三段。沒有細修的人也保留在平均中。NOMO 兩組可能重疊，Texel 每人兩對。</p>
+<h3>其他方向與同高度截面（mm，原版 → 試算）</h3>
+{{ table(['資料','套用 / 可評對數','24 方向外廓','正面寬度','側面深度','周長']) }}
+{% for name,s in scans %}
+<tr><td>{{ name }}</td><td>{{ s.applied_pairs }} / {{ s.scored_pairs }}</td>{% for key in ('support','width','depth','perimeter') %}<td>{{ both(s,key) }}</td>{% endfor %}</tr>
+{% endfor %}{{ end() }}
+{% set h=d.envelope_hsrd.results.height_weight %}
+<h3>彩色投影範例的三種差距</h3>
+<p>同一位 HSRD-100 受試者，填體重。左起為影像貼合度、原掃描 {{ d.envelope_hsrd.used_ratios|length }} 個可比截面的前後邊界誤差和深度誤差。<a class="interactive-profiles" href="envelope.html" target="_blank" rel="noopener">逐層比較腹背曲線</a></p>
+{% set a,b=h.mae_mm.calibrated,h.mae_mm.refined %}
+<div class="case-metric">
+{% for label,x,y in [('影像中心線',h.midpoint_residual_mm[0],h.midpoint_residual_mm[1]),('掃描腹背外廓',a.profile,b.profile),('掃描深度',a.depth,b.depth)] %}
+<div><strong>{{ label }} · mm</strong>
+{% for name,v in [('原版',x),('細修',y)] %}
+<div><span>{{ name }}</span><i><b style="width:{{ (100*v/14)|pct2 }}"></b></i><span>{{ v|cm }}</span></div>
+{% endfor %}
+</div>
+{% endfor %}
+</div>
+{% set t=d.envelope_turns.part2.tight %}
+<p><strong>真人重拍。</strong> Texel {{ t.people }} 位貼身衣成人各轉身五次，用另外四次的深度檢查曲線。{{ t.scored_turns }} / {{ t.turns }} 對可比，{{ t.applied_turns }} 對套用。依 170 cm 換算，前後分別扣除平移後，原版 → 試算 {{ both(t,'profile') }} mm，模板 {{ t.mae_mm.template.profile|cm }} mm。另 10 人的深度觀測與 Portal MX 相差 {{ d.envelope_turns.part1.mae_mm.profile|cm }} mm。</p>
+<h3>保留量測值後，水平皮尺會移動多少？</h3>
+{{ table(['BodyM 真人剪影','套用 / 全部對數','縮小步幅','等高周長平均變動','最大變動','選位最大移動']) }}
+{% for tag,split in [('A',d.envelope_sizes.splits.testA),('B',d.envelope_sizes.splits.testB)] %}{% for key,mode in [('height','身高'),('height_weight','加體重')] %}{% set r=split[key] %}
+<tr><td>Test-{{ tag }} · {{ mode }}</td><td>{{ r.applied }} / {{ split.pairs|countfmt }}</td><td>{{ r.reduced_step }}</td><td>{{ r.mean_ruler_change_mm|cm }} mm</td><td>{{ r.max_ruler_change_mm|cm }} mm</td><td>{{ r.max_site_height_change_mm|cm }} mm</td></tr>
+{% endfor %}{% endfor %}{{ end() }}
+<p class="note">上表只統計套用者的變動。同一對照片量 17 個相同高度的周長。曾從 Test-B 初版結果發現自動選位大幅移動，新增限制後重跑。這是網格穩定性檢查，沒有以實測三圍調參。</p>
+{% set sim=d.envelope_simulation.scenes.guided.height_weight %}
+{% set near=d.envelope_simulation.scenes.near.height_weight %}
+<p>另用 {{ sim.bodies }} 個 GNM 數值身形，以體積換算體重。標準拍法的軀幹平均頂點距離 {{ sim.calibrated_mm.torso|cm }} → {{ sim.refined_mm.torso|cm }} mm，全身 {{ sim.calibrated_mm.all_skin|cm }} → {{ sim.refined_mm.all_skin|cm }} mm，手臂 {{ sim.calibrated_mm.arms|cm }} → {{ sim.refined_mm.arms|cm }} mm，腿部 {{ sim.calibrated_mm.legs|cm }} → {{ sim.refined_mm.legs|cm }} mm。距離 1.85 m 時，腿部誤差由 {{ near.calibrated_mm.legs|cm }} 增至 {{ near.refined_mm.legs|cm }} mm，建議退到 3–4 m 重拍。</p>
+<div class="callout"><strong>細修只改外形。</strong> 19 項尺寸的數值變化上限為 0.002 mm。五條自動水平量測線最多移動 10 mm，17 處等高周長變動各限 5 mm。這些限制只比較兩版模型，不能保證真人誤差。</div>
+</section>
+<footer>資料來源　<a href="https://registry.opendata.aws/bodym/">BodyM</a> · <a href="https://arxiv.org/abs/2210.05667">Ruiz 等人</a> · <a href="https://huggingface.co/datasets/UniqueData/body-measurements-dataset">UniqueData</a> · <a href="https://huggingface.co/datasets/ud-biometrics/body-measurements-image-dataset">ud-biometrics</a> · <a href="https://github.com/m-krivov/Texel-BodyScan-Dataset">Texel 與莫斯科國立大學</a> · <a href="https://doi.org/10.5281/zenodo.5172126">NOMO / Yan 等人</a> · <a href="https://doi.org/10.5281/zenodo.3735905">NOMO-3d-400</a> · <a href="https://doi.org/10.1007/s00138-019-01054-4">Yan、Wirta 與 Kämäräinen（2020）</a> · <a href="https://doi.org/10.82923/h5fd-s294">SINTEF / Kirkhus 等人</a> · <a href="https://wuminye.github.io/NHR/datasets.html">NHR / Wu 等人</a> · <a href="https://doi.org/10.5281/zenodo.17223909">COMFI / Chalabi 等人</a> · <a href="https://www.kaggle.com/datasets/tapakah68/segmentation-full-body-mads-dataset">MADS / KUCEV ROMAN</a> · <a href="https://visal.cs.cityu.edu.hk/research/mads">CityU VISAL</a> · <a href="https://huggingface.co/datasets/digitalrealitylab/HSRD-100">HSRD-100 / Digital Reality Lab</a> · <a href="{{ d.perspective_studio.source }}">MIT / Adobe AMA · Vlasic 等人</a>
+<p class="note">BodyM 校正僅供非商業研究，遵循 CC BY-NC 4.0。網格採 Google GNM Body V4。此報告提供彙總數據和 HSRD-100 單例，開啟時無需連網。完整研究設計、執行指令與限制見專案 docs/validation.md。</p>
+<code>{{ model_name }} · SHA-256 {{ digest }}</code></footer></main>
+</body></html>

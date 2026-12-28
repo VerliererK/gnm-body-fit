@@ -1,0 +1,11 @@
+{
+  "source": "https://doi.org/10.5281/zenodo.17223909",
+  "subject": "2112",
+  "measure": "Vicon Static joint-center distances, cm, subject left, frame median.",
+  "reference_cm": {
+    "upper_arm_length": 33.3493,
+    "forearm_length": 25.5122,
+    "thigh_length": 44.7331,
+    "shin_length": 44.027
+  }
+}

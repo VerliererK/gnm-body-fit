@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>角度、體重和重拍會影響多少？ · GNM Body Fit</title>
+  <style>{{ style|safe }}</style>
+</head>
+<body>
+<header><div class="wrap">
+  <strong><svg viewBox="0 0 36 36" width="32" height="32" fill="none" aria-hidden="true">
+    <rect width="36" height="36" rx="10" fill="#006f63"/>
+    <path stroke="white" stroke-width="1.6" stroke-linecap="round" d="M7 13V8h6m10 0h6v5M7 23v5h6m10 0h6v-5M12 15l6 2 6-2m-9 1 1 5-2 5m7-10-1 5 2 5"/>
+    <circle cx="18" cy="11" r="1.9" stroke="white" stroke-width="1.6"/>
+  </svg>GNM <span>Body Fit</span></strong>
+  <nav aria-label="段落"><a href="#camera">拍照</a><a href="#weight">體重</a><a href="#retake">重拍</a><a href="#selection">選照</a><a href="#methods">方法</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <p>雙照建模　／　實驗指南</p>
+    <h1>怎麼拍，尺寸會更穩？</h1>
+    <p>相機放在腰部附近，距離約 3–4 m，鏡頭保持水平。正面讓雙臂離開腰線，側面讓肩膀和骨盆一起轉滿 90°。體重以當天量到的為準。</p>
+  </div>
+  <section class="card" id="camera">
+    <div class="title">
+      <h2><i>01</i> 改變拍法，三圍會變多少？</h2>
+      <small>NOMO · 256 個真人掃描身形</small>
+    </div>
+    <p>固定同一身形與身高，每次只改一個條件。基準相機距離 3.5 m，高度為全高的 50%，正面 0°，側面 90°。</p>
+    <div class="options" id="factors" role="group" aria-label="改變的條件"></div>
+    <div class="camera-grid">
+      <div class="visual">
+        <div class="captions"><span>正面</span><span>側面</span></div>
+        <div class="poses"><img id="front" alt="正面投影剪影比較"><img id="side" alt="側面投影剪影比較"></div>
+        <div class="key"><span>基準</span><span>改變後</span><span>重疊</span></div>
+        <p id="pictured"></p>
+      </div>
+      <div class="effect">
+        <div class="options" id="conditions" role="group" aria-label="測試設定"></div>
+        <div aria-live="polite">
+          <h3 id="condition"></h3>
+          <div class="pair">
+            <div><span>三圍平均改變</span><b id="change"></b> cm</div>
+            <div><span>第 90 百分位</span><b id="p90"></b> cm</div>
+          </div>
+          <div class="bars" id="camera-bars"></div>
+          <p id="camera-explain"></p>
+        </div>
+      </div>
+    </div>
+    <p class="note">數值是改變拍法後，同一人兩次模型輸出的差距。下方另列對照原始量測的誤差。示意圖以 GNM 平均身形繪製，兩次投影的輪廓按全高對齊。</p>
+    <details id="tape">
+      <summary>這個拍法和實測尺寸相差多少？</summary>
+      <p>同一條件下分別比對兩組量法。表格單位為 cm，數值越低越接近原始量測。兩組腰圍的定義不同，分開閱讀。</p>
+      <table aria-label="選定拍法對原始量測的三圍 MAE，單位為公分">
+        <thead><tr><th scope="col">標註與樣本</th><th scope="col">基準</th><th scope="col">改變後</th><th scope="col">增減</th></tr></thead>
+        <tbody id="camera-reference"></tbody>
+      </table>
+      <p id="camera-count"></p>
+      <p>相機角度可能放大或抵消模型原有的偏差。請維持標準拍攝角度，避免以刻意歪斜來調整尺寸。</p>
+    </details>
+    <details id="camera-all">
+      <summary>比較所有拍法的三圍變化量（cm）</summary>
+      <div class="compare-tables">
+        {% for g in range(2) %}
+        <table aria-label="三圍變化量，第 {{ g + 1 }} 組">
+          <thead><tr><th scope="col">拍法</th><th scope="col">平均</th><th scope="col">P90</th></tr></thead>
+          <tbody id="camera-list-{{ g }}"></tbody>
+        </table>
+        {% endfor %}
+      </div>
+    </details>
+  </section>
+  <section class="card" id="weight">
+    <div class="title"><h2><i>02</i> 體重不確定，該填嗎？</h2>
+      <div class="options switch" id="split" role="group" aria-label="BodyM 測試組"><button data-value="testB">Test-B</button><button data-value="testA">Test-A</button></div>
+    </div>
+    <p>如果只差約 1–2 kg，兩組的平均誤差仍小於留白。若可能差到 5 kg，建議先重秤或留白。</p>
+    <div class="weight-grid">
+      <div>
+        <h3>體重與紀錄相差多少？</h3>
+        <div class="options" id="kg" role="group" aria-label="與紀錄體重相差的公斤數"></div>
+        <div class="options switch" id="sign" role="group" aria-label="誤填方向">
+          <button data-value="both_signs">兩方向平均</button><button data-value="under">少填</button><button data-value="over">多填</button>
+        </div>
+        <p id="weight-population"></p>
+        <div class="bars weight-bars" id="weight-bars"></div>
+      </div>
+      <div class="readout" aria-live="polite">
+        <h3 id="weight-setting"></h3>
+        <div class="pair">
+          <div><span>三圍平均誤差</span><b id="mae"></b> cm</div>
+          <div><span>比留白準的人</span><b id="improved"></b> %</div>
+        </div>
+        <p id="weight-explain"></p>
+        <div id="weight-parts"></div>
+      </div>
+    </div>
+    <p class="note">這裡用有掃描標註的真人剪影評分。每對固定兩張剪影與身高，改填不同的體重。正、負方向各自先算絕對誤差，再取平均，兩個方向不會互相抵銷。</p>
+    <details id="grid">
+      <summary>比較兩組的全部體重設定</summary>
+      <p>三圍平均絕對誤差，單位 cm。0 kg 表示填寫紀錄體重。</p>
+      <div class="compare-tables">
+        {% for id, group in [('testB', 'Test-B'), ('testA', 'Test-A')] %}
+        <table aria-label="{{ group }} 各種體重偏移的三圍平均絕對誤差">
+          <thead><tr><th scope="col">{{ group }}</th><th scope="col">少填</th><th scope="col">多填</th><th scope="col">平均</th></tr></thead>
+          <tbody id="weight-{{ id }}"></tbody>
+        </table>
+        {% endfor %}
+      </div>
+    </details>
+  </section>
+  <section class="card checklist" aria-labelledby="checklist">
+    <h2 id="checklist">重拍前，先檢查這四件事</h2>
+    <div class="howto">
+      <div class="positions" aria-hidden="true">
+        <div>{% include 'static/front.svg' %} 正面</div>
+        <div>{% include 'static/side.svg' %} 側面</div>
+      </div>
+      <ol>
+        <li><strong>固定相機。</strong>使用一般鏡頭，光線均勻，背景和衣著有反差。全身占畫面約八成，頭頂到腳底都留白。</li>
+        <li><strong>正面露出腰線。</strong>穿貼身衣物，赤腳站立，雙腳與髖同寬，手臂向外約 25–35°。保持自然呼吸。</li>
+        <li><strong>側面轉滿 90°。</strong>肩膀、骨盆一起轉，雙腳站齊，從側面看腳踝幾乎重疊。手臂自然垂放，不要縮腹。</li>
+        <li><strong>比對照片與剪影。</strong>頭髮、腰臀或腳底黏到背景時，可修正看得到的邊界。遮住腰線、歪斜或裁掉頭腳時，請重拍。</li>
+      </ol>
+    </div>
+  </section>
+  <section class="card" id="retake">
+    <div class="title">
+      <h2><i>03</i> 換照片，誤差會變小嗎？</h2>
+      <div class="options switch" id="repeat-split" role="group" aria-label="重拍測試組">
+        <button data-value="testB">Test-B</button><button data-value="testA">Test-A</button>
+      </div>
+    </div>
+    <p>同一人拍了兩組正側面照，每次仍用兩張建模。選擇原本看到的提醒，查看改用另一組的正面、側面或兩張都換的差別。</p>
+    <div class="repeat-options">
+      <div class="options switch" id="repeat-input" role="group" aria-label="重拍時的輸入">
+        <button data-value="height">只填身高</button><button data-value="height_weight">加填體重</button>
+      </div>
+      <div class="options" id="repeat-warnings" role="group" aria-label="原本的提醒"></div>
+    </div>
+    <p id="repeat-count"></p>
+    <div class="weight-grid repeat-grid" aria-live="polite">
+      <div>
+        <h3>兩個模型相差多少？</h3>
+        <div class="bars weight-bars" id="repeat-bars"></div>
+        <p id="repeat-change"></p>
+      </div>
+      <div class="readout">
+        <h3>與掃描標註相差多少？</h3>
+        <table aria-label="重拍前後三圍平均絕對誤差，單位公分">
+          <thead><tr><th scope="col">換照片</th><th scope="col">誤差 cm</th><th scope="col">減少 cm</th></tr></thead>
+          <tbody id="repeat-errors"></tbody>
+        </table>
+        <p id="repeat-result"></p>
+      </div>
+    </div>
+    <p class="note">兩次拍攝交替當起點，所以看「全部」時，兩張都換的平均誤差一定和原來相同。選有提醒的起點則可看出差別。換用的照片也可能有問題，這些人沒有收到指示再重拍。</p>
+    <details id="repeat-detail">
+      <summary>查看各部位及換照後的誤差減少量</summary>
+      <p>胸、參考腰、臀對掃描標註的平均絕對誤差（cm）。三圍誤差減少量為原本減去換照後，負值表示換了反而較差。</p>
+      <div class="compare-tables">
+        <table aria-label="當前組別的各部位誤差，單位公分">
+          <thead><tr><th scope="col">換照片</th><th scope="col">胸</th><th scope="col">腰</th><th scope="col">臀</th></tr></thead>
+          <tbody id="repeat-parts"></tbody>
+        </table>
+        <table aria-label="當前組別的三圍誤差改善統計">
+          <thead><tr><th scope="col">換照片</th><th scope="col">減少量 95% CI</th><th scope="col">改善人數占比</th></tr></thead>
+          <tbody id="repeat-confidence"></tbody>
+        </table>
+      </div>
+      <p>每人先平均自己在這組中的所有起點，再計算改善人數占比。每組至少有 10 人才顯示。若減少量的信賴區間含 0，無法確認哪種結果較準。</p>
+    </details>
+  </section>
+  <section class="card" id="advisories">
+    <h2>哪些提醒值得回頭檢查？</h2>
+    <div class="compare-tables">
+      <div>
+        <h3>雙腿偏寬，先檢查是否轉正</h3>
+        <p>正側面的小腿到膝蓋輪廓差異大時，請核對雙腳、肩膀與骨盆。下表為各角度觸發提醒的比例。</p>
+        <table aria-label="不同側面角度在投影實驗中觸發站姿提醒的比例">
+          <thead><tr><th scope="col">側面偏角</th><th scope="col">NOMO</th><th scope="col">GNM</th></tr></thead>
+          <tbody id="alignment-table"></tbody>
+        </table>
+        <p>兩組各 512 個身形。左欄為另外一批真人掃描投影，右欄為 GNM 模擬。手機照片的角度與站姿較多變，無法由這個提示判斷實際偏角。</p>
+      </div>
+      <div>
+        <h3>體重影響大，先核對單位</h3>
+        <p>加填體重後，三圍平均變動超過 5 cm 會提醒複核。下表為同一批照片在不同填法下的提醒比例。</p>
+        <table aria-label="各種體重填法觸發複核的比例">
+          <thead><tr><th scope="col">填入值</th><th scope="col">Test-B</th><th scope="col">Test-A</th></tr></thead>
+          <tbody id="weight-review-table"></tbody>
+        </table>
+        <p id="weight-review-note"></p>
+      </div>
+    </div>
+  </section>
+  <section class="card" id="selection">
+    <div class="title">
+      <h2><i>04</i> 重拍後，怎麼選照片？</h2>
+      <div class="options switch" id="selection-input" role="group" aria-label="選照的輸入">
+        <button data-value="height">只填身高</button><button data-value="recorded">加填體重</button>
+      </div>
+    </div>
+    <p>每次只用一張正面和一張側面。若有重拍，可以比較兩次模型的分歧與輪廓偏差。指標較低的那組仍可能較不準，請先核對取景與站姿。</p>
+    <div class="case-grid">
+      <div>
+        <h3>同一位真人，兩次拍攝</h3>
+        <div class="case-images"><div>原本<img id="case-start" alt="第一組正側面剪影與模型疊圖"></div>
+          <div><span id="case-label"></span><img id="case-next" alt="換照後正側面剪影與模型疊圖"></div>
+        </div>
+        <p>灰色為真人剪影，綠線為網格軀幹投影。採用 BodyM Test-B 的前兩筆，身高 174 cm、體重 56.7 kg。</p>
+      </div>
+      <div>
+        <div class="options" id="swap-view" role="group" aria-label="示範者換哪張照片">
+          <button data-value="front">換正面</button><button data-value="side">換側面</button><button data-value="both">兩張都換</button>
+        </div>
+        <table aria-label="示範者換照前後模型與掃描標註的三圍，單位公分">
+          <thead><tr><th scope="col">部位 cm</th><th scope="col">原本</th><th scope="col">換照後</th><th scope="col">掃描</th></tr></thead>
+          <tbody id="case-table"></tbody>
+        </table>
+        <p id="case-answer" aria-live="polite"></p>
+        <p>掃描標註只用於事後評分。單一示範的結果與下方整組統計請分開閱讀。</p>
+      </div>
+    </div>
+    <h3>和隨機選一組相比，平均差多少？</h3>
+    <p>下表列出對掃描標註的三圍平均絕對誤差（cm）。「按指標」取指標較低的一組。減少量的 95% 信賴區間若含 0，無法確認有改善。</p>
+    <div class="compare-tables" id="selection-tables">
+      {% for key, title in [('testB', 'Test-B'), ('testA', 'Test-A')] %}
+      <div>
+        <h3>{{ title }} · {{ data.quality[key].selection.both.recorded.people }} 人</h3>
+        <table aria-label="{{ title }} 選照前後誤差與改善範圍，單位公分">
+          <thead><tr><th scope="col">換照</th><th scope="col">隨機</th><th scope="col">按指標</th><th scope="col">減少量 95% CI</th></tr></thead>
+          <tbody id="selection-{{ key }}"></tbody>
+        </table>
+      </div>
+      {% endfor %}
+    </div>
+    <p id="selection-note" aria-live="polite"></p>
+    <p class="note">在建模頁按「暫存這次，和重拍比較」，更換同一人的照片再建模，即可查看變動和兩次的疊圖。改身高或體重會清除暫存。平常只要一組正側面照就能直接下載。</p>
+  </section>
+  <section class="methods" id="methods">
+    <h2>資料與限制</h2>
+    <p><strong>相機實驗</strong>使用 <a href="https://doi.org/10.5281/zenodo.5172126" rel="noreferrer">NOMO</a> 的 CAESAR NICP 配準網格，排除去背實驗的 320 個身形，從兩組各隨機取 128 個。共 25 種設定，6,400 次建模。投影為 800 px 高的理想二值輪廓，只輸入紀錄身高。鏡頭高低改變時仍對準全高中心，距離保持水平計算。正側面偏轉或畫面歪斜各取正負兩次。先在每個人內平均，再跨人計算平均或百分位。實拍還會受背景、衣物、姿勢與去背品質影響。</p>
+    <p><strong>體重實驗</strong>使用 <a href="https://registry.opendata.aws/bodym/" rel="noreferrer">BodyM</a> 的兩個測試組，2,844 對剪影各建模 14 次，共 39,816 次。每次均量取完成網格的胸圍、參考腰圍與臀圍。先對三圍的絕對誤差取平均，再平均同一人的多次拍攝，每人等權。輸入誤填實驗固定原始身形，不能推算本人增重或減重後的圍度。</p>
+    <p><strong>重拍實驗</strong>也使用 BodyM。排除重複剪影後按檔案順序，每人每兩對組成一次實驗，每張只用於一次。Test-A 共 86 人、506 次，Test-B 共 389 人、489 次。保留兩個原配對，再交換正面和側面，分別用身高及加填體重建模。合計 7,960 次建模。起點只依原本的系統提醒分組，沒有按尺寸誤差挑照片。</p>
+    <p><strong>選照比較</strong>沿用上述重拍配對。只換一張時，兩次拍攝各當一次起點。隨機選擇的期望誤差為兩次誤差的平均。選照指標取三個模型的三圍分歧和輪廓投影殘差各除以原提醒門檻後的較大值。這是相對比較，不能換算個人的誤差或正確機率。</p>
+    <p><strong>解讀數字</strong>時請留意，群體平均不代表個人上限。信賴區間以受試者為單位，bootstrap 重抽 2,000 次。BodyM 由 Ruiz 等人與 Amazon Science 提供，採用 <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noreferrer">CC BY-NC 4.0</a>。重拍範例的四張剪影經縮放、配對並加上模型投影線。</p>
+  </section>
+  <footer>GNM Body V4　·　BodyM v3　·　非商業研究用</footer>
+</main>
+<script type="application/json" id="study">{{ data|tojson }}</script>
+<script>{{ script|safe }}</script>
+</body>
+</html>

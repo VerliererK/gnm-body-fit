@@ -1,0 +1,81 @@
+/* Studio and standalone demo share the same controls and model surface. */
+:root{
+  --ink:#152e35;--accent:#006b5d;--sub:#49626b;--muted:#556f78;
+  --edge:#d5e2e2;--paper:#fff;--pale:#dbf3ec;
+  --shadow:0 1px 2px #193b3905,0 6px 20px #183d3b06;
+  background:#f4f7f7;
+}
+#language{border:1px solid #cadbd9;padding:6px 12px;border-radius:9px;font-size:13px;color:var(--accent)}
+#language:hover{background:var(--pale)}
+h1{letter-spacing:-.035em}
+.nav-right{gap:16px}
+.step{display:inline-grid;place-items:center;vertical-align:2px;width:27px;height:24px;margin-right:9px;
+  background:#eef3f3;color:#46626b;font:600 12px/1 system-ui;border-radius:7px}
+.step.done{background:var(--pale);color:var(--accent)}
+.next-step{padding:16px;text-align:center;font-size:14px;color:#47686a;
+  background:#f7fbfa;border-top:1px solid var(--edge)}
+.preview{background:radial-gradient(ellipse at 50% 40%,#fbfdfc,#e4efee 78%)}
+#model:before{mask-image:radial-gradient(ellipse,#0005,#000 55%,transparent 88%);background-size:32px 32px}
+#scale{opacity:1}
+#scale span,.drag{color:#48666d}
+#tapes,#state{color:#36545e}
+#selected{box-shadow:var(--shadow)}
+.controls .number{background:#fbfcfc}
+.controls .number:focus-within{background:white}
+#submit:not(:disabled){box-shadow:0 4px 10px #00635421}
+#submit:disabled{color:#516f6b}
+.drop{background:#f8fbfa}
+:lang(en) #all-values button{white-space:normal;text-align:left}
+:lang(en) #edit-title{font-size:17px;line-height:1.2}
+:lang(en) #results .download{flex-shrink:0}
+:lang(en) #selected{max-width:90%;text-align:right}
+:lang(en) .controls h2{white-space:nowrap}
+:lang(en) #formats{font-size:11px;text-align:right;max-width:115px;line-height:1.35}
+:lang(en) #pose-tip br{display:block}
+:lang(en) #state{white-space:nowrap}
+:lang(en) #editor .edit-footer{flex-wrap:wrap}
+@media(min-width:901px) and (max-width:1120px){
+  :lang(en) .examples span{display:none}
+  :lang(en) .summary button{flex-wrap:wrap}
+  :lang(en) .summary span{width:100%}
+  :lang(en) .drag{font-size:0;min-width:auto}
+}
+@media(max-width:900px){
+  .next-step{padding:11px;font-size:13px}
+  .local{display:none}
+}
+@media(max-width:600px){
+  .nav-right{gap:10px;font-size:13px}
+  #language{font-size:12px;padding:5px 8px}
+  :lang(en) .summary span{font-size:12px}
+  :lang(en) .heading>div p{line-height:1.45}
+  :lang(en) #formats{font-size:10px}
+  :lang(en) .tabs button{padding:6px}
+  :lang(en) #state{font-size:10px}
+  :lang(en) #ruler summary span{display:none}
+  :lang(en) .project-sites{flex-wrap:wrap}
+  :lang(en) .project-sites button{font-size:11px}
+  :lang(en) .edit-scale{flex-wrap:wrap}
+  :lang(en) #editor .between{gap:5px}
+  :lang(en) #boundary{padding:5px}
+  :lang(en) .edit-tools{gap:3px;font-size:12px}
+  :lang(en) .edit-tools button{padding:5px 4px}
+  :lang(en) #comparison table{font-size:12px}
+  :lang(en) #retake .retake-actions{flex-wrap:wrap}
+  :lang(en) #tapes{min-width:auto}
+}
+@media(max-width:395px){
+  .brand{font-size:16px;gap:3px}
+  .brand img{width:24px;height:24px;margin-right:3px}
+  .nav-right{gap:8px}
+  #guide svg{display:none}
+  .step{width:21px;font-size:11px;height:21px;margin-right:5px}
+  :lang(en) #formats{display:none}
+  :lang(en) #all-values{grid-template-columns:1fr}
+  :lang(en) #all-values button{padding:5px;font-size:13px}
+  :lang(en) .preview-head{flex-wrap:wrap}
+  :lang(en) .angles button{padding:5px 7px}
+  :lang(en) .edit-tools input{width:38px}
+  :lang(en) #editor .edit-footer{gap:4px}
+  :lang(en) #apply{padding:6px 10px;height:36px}
+}

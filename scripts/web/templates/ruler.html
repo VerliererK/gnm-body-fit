@@ -1,0 +1,31 @@
+<details id="ruler" hidden>
+  <summary>水平皮尺 <span>調整離地高度，查看不同位置的圍度</span></summary>
+  <div class="ruler-row">
+    <svg id="cross-section" viewBox="0 0 120 91" role="img" aria-label="水平皮尺俯視圖，上方為身體正面">
+      <path d="M60 0V91M0 46H120" stroke="#c4d8d7" stroke-dasharray="3 3" fill="none"/>
+      <polygon fill="#1488791c" stroke="#007467" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <div class="readings">
+        <label for="ruler-height">離地 <b id="ruler-level"></b></label>
+        <span>圍度 <b id="ruler-girth"></b></span>
+      </div>
+      <input type="range" id="ruler-height" step="0.1" aria-label="皮尺離地高度，公分">
+      <div class="readings small">
+        <span>寬 <b id="ruler-width"></b></span>
+        <span>深 <b id="ruler-depth"></b></span>
+      </div>
+    </div>
+  </div>
+  <div class="ruler-jump">
+    <label for="ruler-target">指定離地高度</label>
+    <div class="ruler-input">
+      <input id="ruler-target" type="number" inputmode="decimal" step="0.1" autocomplete="off" aria-describedby="ruler-hint ruler-message">
+      <span>cm</span>
+    </div>
+    <button id="ruler-set" type="button">跳至</button>
+    <button id="ruler-photo" type="button" hidden>對照輪廓</button>
+    <span id="ruler-hint"></span>
+  </div>
+  <div id="ruler-message" role="status"></div>
+</details>

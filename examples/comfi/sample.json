@@ -1,0 +1,11 @@
+{
+  "source": "https://doi.org/10.5281/zenodo.17223909",
+  "credit": "COMFI, Chalabi et al. (2025)",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "changes": "Two full-size frames from camera 2. Additional Gaussian blur over face, lossless PNG.",
+  "subject": "2112",
+  "static_frame": 43,
+  "walking_frame": 636,
+  "height_cm": 177.0,
+  "weight_kg": 62.0
+}

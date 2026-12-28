@@ -1,0 +1,35 @@
+#ruler{flex:none;background:#f7fbfa;border-top:1px solid #dbe5e3;color:#27434d;font-variant-numeric:tabular-nums}
+#ruler[hidden]{display:none}
+#ruler summary{padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;color:#006f62}
+#ruler summary span{font-weight:400;font-size:12px;color:#58717a;margin-left:6px}
+.ruler-row,.readings{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ruler-row{padding:0 20px 13px;gap:20px;font-size:14px;line-height:1.4}
+.ruler-row>div{flex:1;min-width:182px}
+.ruler-row svg{width:clamp(74px,18%,112px);display:block}
+.readings b{font-weight:600;color:#006f62}
+.readings.small,.readings.small b{font-size:12px;color:#506872;font-weight:400}
+#ruler-height{display:block;width:100%;height:28px;margin:4px 0;padding:0;cursor:ew-resize;accent-color:#007467}
+#ruler :focus-visible{outline:2px solid #148879;outline-offset:1px}
+.ruler-jump{font-size:13px;padding:0 20px 13px;display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.ruler-jump label{font:inherit}
+.ruler-input{background:#fff;display:flex;align-items:center;gap:2px;padding:0 8px;color:#58717a;border:1px solid #bcd4cf;border-radius:8px}
+.ruler-input:focus-within{outline:2px solid #148879;outline-offset:1px}
+#ruler-target::-webkit-inner-spin-button,#ruler-target::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#ruler-target{appearance:textfield;padding:0;width:65px;font:inherit;height:32px;color:#163d3e;border:0;background:none;outline:none}
+#ruler-target[aria-invalid=true]{color:#993a17}
+.ruler-jump button{font:inherit;padding:5px 12px;min-height:34px;border-radius:8px;color:#05685b;background:#fff;border:1px solid #b9d6d0}
+.ruler-jump button:hover{background:#e2f4ef}
+.ruler-jump button[hidden]{display:none}
+#ruler-hint{font-size:12px;color:#58717a}
+#ruler-message:not(:empty){font-size:13px;padding:0 20px 12px;color:#914019}
+@media(max-width:600px){
+  #ruler summary{padding:9px 12px;font-size:13px}
+  #ruler summary span{font-size:11px;margin-left:2px}
+  .ruler-row{padding:0 12px 10px;gap:9px;font-size:12px}
+  .ruler-row svg{width:20%}
+  .readings.small,.readings.small b{font-size:11px}
+  .ruler-jump{padding:0 12px 12px;gap:6px;font-size:12px}
+  .ruler-jump button{padding:5px 8px}
+  #ruler-target{font-size:16px;width:64px}
+  #ruler-message:not(:empty){padding:0 12px 12px}
+}

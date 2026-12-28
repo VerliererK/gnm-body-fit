@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>GNM Body Fit · 3D 量測報告</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f4;color:#1e343e;font:15px/1.55 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1080px;margin:24px auto;padding:0 24px}
+header,.actions,.row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+header{margin-bottom:20px}header strong{font-size:20px;letter-spacing:-.6px}header span{color:#698088;font-size:13px}
+h1{font-size:22px;margin:0 0 12px}h2{font-size:13px;font-weight:500;color:#65797e;margin:18px 0 6px}
+article{display:grid;grid-template-columns:minmax(0,1fr) 300px;background:#fff;border:1px solid #dae2e2;border-radius:24px;overflow:hidden}
+section{position:relative;min-height:600px;background:radial-gradient(ellipse at 53% 40%,#fff,#e5ecec 85%);isolation:isolate}
+section:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#6980810c 1px,transparent 1px),linear-gradient(90deg,#6980810c 1px,transparent 1px);background-size:32px 32px}
+section{display:flex;flex-direction:column}
+.scene{position:relative;flex:1}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+aside{padding:24px}.actions{margin:4px 12px 14px;justify-content:center;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:inherit;border:1px solid #dbe2e2;border-radius:10px;cursor:pointer;background:#fff;padding:6px 11px;transition:.12s}
+button:hover,.selected{background:#e0f6ee;color:#086357;border-color:#94d7c5}
+#section-info{position:absolute;top:14px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff;border:1px solid #d5e6e3;color:#096b60;border-radius:10px;padding:6px 10px;font-size:13px;pointer-events:none}
+#section-info:empty{display:none}
+.row{width:100%;padding:7px 10px;border-color:transparent;text-align:left}.row b{font-variant-numeric:tabular-nums}
+#primary .row{border:1px solid #d2ebe4;color:#006758;margin-top:5px;font-size:17px}
+p{margin:6px 0;color:#576d74;font-size:13px}#warnings:not(:empty){border-radius:12px;background:#fff4db;padding:10px 16px;margin-top:16px;color:#88531c}
+a{color:#0a716b}.foot{margin-top:16px}#scale{font-weight:600;color:#00705f}
+@media(max-width:720px){main{padding:0 12px;margin:12px auto}article{grid-template-columns:1fr}section{height:70vh;min-height:445px}.actions button{font-size:13px;padding:5px 8px}aside{padding:18px}header span{font-size:11px}}
+/*RULER_CSS*/
+/*COMPARISON_CSS*/
+.viewer-panel{display:flex;flex-direction:column;min-width:0}.viewer-panel section{flex:1}
+</style>
+</head>
+<body>
+<main>
+<header><strong>GNM Body Fit</strong><span>V4 &nbsp; / &nbsp; 3D 量測報告</span></header>
+<!--COMPARISON-->
+<article>
+<div class="viewer-panel">
+<section><div class="scene"><canvas tabindex="0" aria-label="拖曳旋轉模型或使用方向鍵"></canvas>
+<div id="section-info" aria-live="polite"></div></div>
+<div class="actions">
+<button data-view="front">正面</button><button data-view="side">側面</button><button data-view="back">背面</button>
+<button id="out" aria-label="縮小">−</button><button id="in" aria-label="放大">＋</button>
+<button id="reset">重設</button><button id="toggle">隱藏量測線</button></div>
+</section>
+<!--RULER-->
+</div>
+<aside><h1>身形尺寸</h1><div id="scale"></div><p>單位為公分。點選圍度查看量測位置。</p>
+<div id="primary"></div><h2>其他圍度</h2><div id="others"></div><h2>身體比例</h2><div id="lengths"></div></aside>
+</article><!--WEIGHT_CHECK-->
+<div id="warnings"></div>
+<div class="foot"><p>拖曳可旋轉模型。選取圍度再放大，可近看量測位置。腰圍取下腹部參考截面，最細腰圍另列。身高由輸入值決定，四肢取左側。肢段長度和肩寬取關節中心距離。請用皮尺複核重要尺寸。</p>
+<p id="credit">GNM Body V4 · <a href="https://registry.opendata.aws/bodym/">BodyM</a> · Ruiz et al. / Amazon Science · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · 非商業研究用</p></div>
+</main>
+<script>/*VIEWER*/</script>
+<script>
+const payload = /*PAYLOAD*/;
+const get=id=>document.getElementById(id);
+const viewer=new BodyViewer(document.querySelector('canvas'));
+viewer.bindRuler(get('ruler'),select);
+let data,metrics;
+function select(key){
+  viewer.select(key);
+  document.querySelectorAll('[data-section]').forEach(b=>{
+    b.classList.toggle('selected',b.dataset.section===key);
+    b.setAttribute('aria-pressed',b.dataset.section===key);
+  });
+  const level=data.section_heights_cm[key];
+  get('section-info').textContent=level==null?'':payload.labels[key]+'  '+metrics[key].toFixed(1)+' cm　離地約 '+level.toFixed(1)+' cm';
+  get('toggle').textContent=key==='none'?'顯示量測線':'隱藏量測線';
+}
+function display(output){
+  const {active,zoom,yaw,pitch}=viewer;
+  const level=viewer.slider.value;
+  viewer.load(BodyViewer.decode(output.glb),output.paths,output.torso,payload.torso_edges,output.data.ruler_range_cm);
+  data=output.data;
+  metrics=data.measurements_cm;
+  get('scale').textContent='身高 '+metrics.height.toFixed(1)+' cm'+(data.inputs.weight_kg?'　體重 '+data.inputs.weight_kg+' kg':'');
+  for(const id of ['primary','others','lengths'])get(id).replaceChildren();
+  for(const [k,label] of Object.entries(payload.labels)){
+    if(k==='height') continue;
+    const isTape=!!output.paths[k];
+    const item=document.createElement(isTape?'button':'div');
+    item.className='row';
+    const n=document.createElement('b');n.textContent=metrics[k].toFixed(1);
+    item.append(label,n);
+    if(isTape){
+      item.dataset.section=k;
+      item.onclick=()=>select(viewer.active===k?'main':k);
+    }
+    get(!isTape?'lengths':['chest','waist','hip'].includes(k)?'primary':'others').appendChild(item);
+  }
+  get('warnings').textContent=[...data.diagnostics.warnings,...(data.diagnostics.capture_advice||[])].join(' ');
+  if(data.calibration==='geometry') get('credit').textContent='GNM Body V4 · 幾何擬合';
+  Object.assign(viewer,{zoom,yaw,pitch});
+  if(active==='slice'){
+    viewer.slider.value=level;
+    viewer.ruler.open=true;
+    viewer.slider.oninput();
+  }else select(active);
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewer.view(b.dataset.view));
+get('reset').onclick=()=>{viewer.view('angle');select('main');};
+get('in').onclick=()=>viewer.zoomBy(1.25);
+get('out').onclick=()=>viewer.zoomBy(.8);
+get('toggle').onclick=()=>select(viewer.active==='none'?'main':'none');
+display(payload);
+/*COMPARISON_JS*/
+</script>
+</body>
+</html>

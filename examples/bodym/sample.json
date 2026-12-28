@@ -1,0 +1,10 @@
+{
+  "height_cm": 174.0,
+  "weight_kg": 56.7,
+  "photo_id": "d151534ec2286935a58485f594f95464",
+  "source": "BodyM Test-B, Ruiz et al. / Amazon Science",
+  "url": "https://registry.opendata.aws/bodym/",
+  "license": "CC BY-NC 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "changes": "PNG masks copied unchanged. Input metadata limited to stature, weight and photo ID. Separate reference.csv uses a local subject code, renamed columns and selected original labels rounded to six decimal places for evaluation only."
+}

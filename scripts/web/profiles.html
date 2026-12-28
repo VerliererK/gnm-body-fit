@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同身高體重的雙人比較 · GNM Body Fit</title>
+<style>
+:root{--ink:#172f40;--muted:#516876;--line:#d9e4e6;--accent:#007668;--b:#9b4a1c;--pale:#edf7f5;color:var(--ink);font:15px/1.6 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;background:#f5f8f8}
+*{box-sizing:border-box}body,h1,h2,h3,p,figure{margin:0}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}button:focus-visible,canvas:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #157bb7;outline-offset:-3px}button:hover{color:var(--accent);background:var(--pale)}[hidden]{display:none!important}
+main,header>div{width:min(1140px,92%);margin:auto}header{border-bottom:1px solid var(--line);background:#fff}
+header>div,.intro,.bar,.control,.pair-head,.line,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{min-height:65px;color:var(--muted);font-size:13px}header b{display:flex;align-items:center;color:var(--ink);font-size:18px;letter-spacing:-.4px;gap:8px}
+header svg{width:31px;height:31px}.intro{margin:30px 0 22px;gap:16px}h1{font-size:clamp(24px,2.45vw,31px);letter-spacing:-.6px;line-height:1.3}h2{font-size:19px;line-height:1.45}h3{font-size:16px}p,.muted,small,footer{color:var(--muted)}p{font-size:14px}.intro p{margin-top:6px}
+.group{background:#fff;display:flex;align-items:stretch;border:1px solid #cedcde;border-radius:11px;overflow:hidden}
+.group button{padding:8px 14px;font-size:14px;min-height:38px;flex:auto;white-space:nowrap}
+.group button+button{border-left:1px solid var(--line)}.group button[aria-pressed=true]{color:var(--accent);background:var(--pale);font-weight:650}
+#cohort button{padding:8px 17px;text-align:left;font-size:15px}#cohort small{display:block;font-size:12px;letter-spacing:.06em;margin-bottom:1px}#cohort button[aria-pressed=true]{background:#006e62;color:#fff}#cohort button[aria-pressed=true] small{color:#d7f2ed}
+.panel{border:1px solid var(--line);border-radius:19px;background:white;overflow:hidden;min-width:0;box-shadow:0 2px 3px #19394104}
+.compare{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(330px,1fr);gap:17px}
+.model-panel{display:flex;flex-direction:column}.bar{padding:14px 19px;gap:9px}.bar p{font-size:13px}#modes,.subbar{display:flex;align-items:center;gap:8px}
+.control{padding:13px 18px;color:var(--muted);font-size:13px}.control button{padding:7px 13px;min-height:35px}
+#source-bar{justify-content:center;color:var(--muted);font-size:14px;padding:15px}
+#models{display:grid;grid-template-columns:1fr 1fr;flex:1;background:radial-gradient(ellipse at center,#fdfefe,#e6eeee);border-block:1px solid var(--line)}
+.person{--hue:var(--accent);position:relative;min-width:0;display:flex;flex-direction:column;gap:1px}
+.second{--hue:var(--b)}#models .person+.person{border-left:1px solid #d3dfe0}.pair-head{padding:11px 16px;gap:5px;font-size:14px;background:#f6fafaeb;border-bottom:1px solid #d9e4e6}
+.tag{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--hue);color:white;font:650 15px system-ui;flex-shrink:0}
+.owner{display:flex;align-items:center;gap:8px}.owner strong{font-size:15px}.value{font-size:19px;letter-spacing:-.2px;font-weight:680}.value small{font:13px system-ui;letter-spacing:0}
+.scene{position:relative;min-height:399px;flex:1;isolation:isolate}.scene:before{content:"";position:absolute;bottom:3%;left:22%;height:3%;width:56%;background:radial-gradient(ellipse,#3d5a6724,transparent 70%);z-index:-1}
+.scene canvas,.source{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}.scene canvas:active{cursor:grabbing}
+.source{cursor:auto;touch-action:auto;background:#f3f7f7;display:flex;align-items:center;justify-content:center;gap:4%;padding:7% 5%;user-select:none}
+.source img{background:none;filter:invert(1);mix-blend-mode:multiply;display:block;object-fit:contain;width:auto;height:100%}
+.source>div{height:var(--mask-height,0px);flex:none}
+.compact{display:none}
+.profiles{padding:20px 22px}.profiles h2{margin:0 0 12px}.profiles .group button{padding:8px 6px}
+.chart{margin:12px 0 5px;background:#f7fafa;border-radius:12px;padding:9px 10px}.legend{justify-content:center;gap:20px;font-size:13px;font-weight:640;line-height:1.3}
+.legend span{display:inline-flex;align-items:center;gap:6px;color:var(--accent)}.legend span+span{color:var(--b)}
+.legend span:before{content:"";width:24px;border-top:2px solid currentColor}.legend span+span:before{border-top-style:dashed}
+#rings{width:100%;height:auto;display:block;max-height:205px}.profiles p,.data p{font-size:13px;line-height:1.55}
+#difference{color:var(--ink);font-weight:550;font-size:14px;padding:10px 0 9px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px}
+th,td{padding:7px 3px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{font-size:13px;color:var(--muted);font-weight:500}th:first-child,td:first-child{text-align:left}tbody th{font-weight:460}tbody tr:last-child>*{border:0}.profiles p:last-child{margin-top:9px}
+.data{margin-top:18px;padding:19px 23px}.data>.line{margin-bottom:12px}.refrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}
+.score{display:flex;gap:8px;align-items:center;font-size:14px}.score small{font-size:13px;margin-left:auto}
+.refrow tr.current{background:#edf7f5;color:#005f56}.refrow th,.refrow td{padding:7px 9px}
+.refrow th button{text-decoration:underline;text-decoration-color:#92a4ab;text-underline-offset:4px;text-align:left;font-weight:530;min-height:26px}
+.refrow strong{font-weight:640}.attention{background:#fff5e7;color:#85521a;padding:9px 12px;margin-top:11px;line-height:1.6;font-size:13px;border-radius:8px}
+#finding{margin-top:13px;border-radius:10px;padding:12px 14px;background:#eef5f6;color:#203c48;font-size:14px}.attention:empty{display:none}
+footer{margin:16px 5px 27px;font-size:13px;line-height:1.7}summary{cursor:pointer}footer p{margin:8px 0;font-size:13px}a{color:#006b61;text-underline-offset:3px}#credits{overflow-wrap:anywhere}footer details{padding-top:7px}
+@media(max-width:1030px){.compare{grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr)}.profiles{padding:17px}.intro{align-items:stretch}.bar p{display:none}.bar{justify-content:center}.control{justify-content:center;gap:7px}.scene{min-height:345px}.pair-head{padding:10px}.control button{padding-inline:11px}.data{padding:18px}}
+@media(max-width:850px){main,header>div{width:94%}header>div{min-height:55px}.compare{grid-template-columns:1fr}.profiles{display:grid;grid-template-columns:1fr 1fr;column-gap:19px;align-items:start}.profiles h2,.profiles>.group,.profiles>p{grid-column:1/-1}.profiles .chart{grid-column:1;grid-row:3}.profiles table{grid-column:2;grid-row:3;align-self:center}.bar p{display:inline}.bar,.control{justify-content:space-between}.scene{min-height:clamp(290px,56vw,385px)}.refrow{gap:17px}.refrow th,.refrow td{padding-inline:5px}}
+@media(max-width:680px){.intro{margin:18px 2px 14px;gap:13px}.intro h1{font-size:23px}.intro p{font-size:13px}.panel{border-radius:14px}.compare{gap:12px}#cohort{width:100%}#cohort button{padding:8px 0;text-align:center;font-size:13px}#cohort small{font-size:11px}#cohort button span{display:block}header>div{font-size:12px}header b{font-size:16px}header svg{height:26px;width:26px}
+.bar,.control{justify-content:center;gap:8px;padding:9px}.bar p{display:none}.control small{display:none}.control button{font-size:13px;padding:7px 10px;min-height:36px}.bar .group{width:100%}.bar button{font-size:13px;padding:6px}
+.scene{min-height:clamp(209px,63vw,329px)}.pair-head{padding:8px 7px;gap:3px;justify-content:space-around}.owner{gap:5px}.owner strong{font-size:13px}.value{font-size:16px}.value small{font-size:11px}.tag{width:21px;height:21px;font-size:13px;border-radius:6px}
+.profiles{display:block;padding:15px}.profiles h2{margin-bottom:9px}.chart{margin-block:10px}.refrow{grid-template-columns:1fr;gap:20px}.data{margin-top:12px;padding:14px}.refrow th,.refrow td{padding:6px 5px}.refrow th button{font-size:14px}.data>.line{gap:5px}h2{font-size:17px}table{font-size:13px}thead th,.score small{font-size:12px}}
+@media(max-width:410px){.owner strong{display:none}.compact{display:inline;font-size:11px;font-weight:600}.pair-head{justify-content:space-between}.intro h1{font-size:21px}.scene{min-height:225px}.control button{font-size:12px;padding:6px 8px}#cohort button{font-size:12px}header>div{font-size:11px}.refrow th,.refrow td{padding-inline:3px}.score{gap:6px}.profiles,.data{padding:12px}}
+@media(max-width:360px){header b{font-size:14px}header>div{gap:5px}.control{gap:4px;padding:7px 3px}.control button{padding:6px}.value{font-size:14px}.owner{gap:3px}.compact{font-size:10px}.score{font-size:12px}.refrow th,.refrow td,.refrow th button{font-size:12px}#cohort button{font-size:11px}}
+</style>
+</head>
+<body>
+<header><div><b><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#006f61"/><g stroke="white" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M6 11V7h4m12 0h4v4M6 21v4h4m12 0h4v-4"/><circle r="2.2" cx="16" cy="9"/><path d="m9 15 4-2h6l4 2m-10-2 1 6-2 5m7-11-1 6 2 5"/></g></svg>GNM Body Fit</b><span>BodyM Test-B　/　研究對照</span></div></header>
+<main>
+<div class="intro"><div><h1>身高體重相同，身形差多少？</h1>
+<p>三組真人剪影，每人只用第一對正側面照。切換組別，比較模型與掃描標註。</p></div>
+<div id="cohort" class="group" role="group" aria-label="選擇相同身高體重的兩人"></div></div>
+<noscript>請以支援 JavaScript 的瀏覽器離線開啟此檔。</noscript>
+<div class="compare">
+<section class="panel model-panel" aria-label="並排模型和剪影">
+  <div class="bar"><div class="group" id="modes" role="group" aria-label="模型或來源影像">
+    <button aria-pressed="true" data-key="mesh">並排 3D</button><button aria-pressed="false" data-key="images">真人剪影</button>
+  </div><p>拖曳任一模型，兩邊同步旋轉</p></div>
+  <div id="models">
+    <figure class="person">
+      <figcaption class="pair-head"><span class="owner"><b class="tag">A</b><strong></strong><span class="compact"></span></span><span class="value"></span></figcaption>
+      <div class="scene"><canvas tabindex="0" role="img" aria-label="模型 A，方向鍵旋轉或縮放，Home 回到正面"></canvas>
+      <div class="source" hidden><div class="front"><img alt="A 正面剪影"></div><div class="side"><img alt="A 側面剪影"></div></div></div>
+    </figure>
+    <figure class="person second">
+      <figcaption class="pair-head"><span class="owner"><b class="tag">B</b><strong></strong><span class="compact"></span></span><span class="value"></span></figcaption>
+      <div class="scene"><canvas tabindex="0" role="img" aria-label="模型 B，方向鍵旋轉或縮放，Home 回到正面"></canvas>
+      <div class="source" hidden><div class="front"><img alt="B 正面剪影"></div><div class="side"><img alt="B 側面剪影"></div></div></div>
+    </figure>
+  </div>
+  <div class="control" id="mesh-bar">
+    <div id="views" class="group" role="group" aria-label="觀看方向"><button data-key="front">正面</button><button data-key="side">側面</button><button data-key="back">背面</button><button data-key="angle">斜前</button></div>
+    <small>同尺度</small>
+    <div id="scale" class="group" role="group" aria-label="放大比例"><button data-key="full">全身</button><button data-key="torso">放大軀幹</button></div>
+  </div>
+  <p id="source-bar" hidden>左為正面，右為側面。四張剪影等高，上方數字取自 3D 模型。</p>
+</section>
+<section class="panel profiles" aria-labelledby="partitle">
+  <h2 id="partitle">模型截面</h2>
+  <div id="sites" class="group" role="group" aria-label="量測位置">
+    <button data-key="chest">胸圍</button><button data-key="waist">參考腰圍</button><button data-key="hip">臀圍</button>
+  </div>
+  <figure class="chart">
+    <svg id="rings" viewBox="0 0 328 212" role="img" aria-label="從上方看兩個模型的量測輪廓，圖上方為身體前側">
+      <g fill="#526871" font-size="12"><text x="164" y="14" text-anchor="middle">前</text><text x="164" y="208" text-anchor="middle">後</text></g>
+      <g stroke="#c5d1d5" stroke-dasharray="3 4"><path d="M12 106H316M164 21V190"/></g>
+      <path id="ring-a" fill="#007668" fill-opacity=".07" stroke="#007668" stroke-width="2.2" stroke-linejoin="round"/>
+      <path id="ring-b" fill="#bd6123" fill-opacity=".05" stroke="#a25019" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round"/>
+      <path id="scale-bar" stroke="#536871" stroke-width="1.2" fill="none"/><text x="13" y="194" font-size="11" fill="#526871">5 cm</text>
+    </svg>
+    <figcaption class="legend"><span>模型 A</span><span>模型 B</span></figcaption>
+  </figure>
+  <p id="difference" aria-live="polite"></p>
+  <table aria-label="截面的周長、位置和寬深"><thead><tr><th>尺寸 cm</th><th>A</th><th>B</th><th>B − A</th></tr></thead><tbody id="geometry"></tbody></table>
+  <p>同一部位可能位於不同高度。俯視圖對齊兩條皮尺的中心，兩邊共用同一比例尺。</p>
+</section>
+</div>
+<section class="panel data" aria-labelledby="data-title">
+  <div class="line"><h2 id="data-title">與本人掃描標註核對</h2><p>單位 cm　·　模型減掃描，正值為高估。先算差值再四捨五入。</p></div>
+  <div class="refrow" id="references"></div>
+  <p id="finding"></p>
+</section>
+<footer>
+<p>這六人都包含在原本的 400 位 Test-B 受試者中。依公開紀錄的首張照片順序列出所有同身高、同體重的兩人組。這裡是個案展示，不能用來估計群體準確度。</p>
+<details><summary>量測方式、資料來源與授權</summary>
+<p>每人各自以正面、側面、紀錄身高與體重建立 GNM Body V4 標準 A 姿勢網格。六人全部完成後才載入胸圍、腰圍與臀圍的掃描標註。量測線只在模型上顯示。參考腰偏下腹部，與最細腰不同。截面中心取寬、深兩方向的極值中點。放大時以各自的量測位置置中。剪影是本次使用的二值前景，各自裁去外圍留白，等比例縮放至相同的顯示站高。頭髮、姿勢、相機位置和影像邊界都會影響縮放後的寬度。</p>
+<p>每個部位的差值與三圍平均絕對差都先計算再四捨五入。身高體重完全相同是指資料表中的數字相同，仍會受到記錄精度影響。邊界提醒不代表必然裁切。</p>
+<p id="credits"></p></details>
+<p><a href="https://registry.opendata.aws/bodym/" target="_blank" rel="noopener noreferrer">Amazon Science · BodyM</a>　/　<a href="https://arxiv.org/abs/2210.05667" target="_blank" rel="noopener noreferrer">Ruiz 等人</a>　/　<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>　·　限非商業研究。模型、剪影縮圖與截面均由本專案處理。</p>
+</footer>
+</main>
+<script>/*VIEWER*/</script>
+<script>
+'use strict';
+const cases=/*CASES*/;
+const get=k=>document.getElementById(k);
+const keys=['chest','waist','hip'];
+const labels={chest:'胸圍',waist:'參考腰圍',hip:'臀圍'};
+const peopleNames=['A','B'];
+const cameras=['front','side','back','angle'];
+const two=x=>x.toFixed(2);
+const signed=x=>(x>=.005?'+':x<=-.005?'−':'')+two(Math.abs(x));
+const selected=(parent,key)=>{
+  for(const b of get(parent).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.key===String(key)));
+};
+const layer=document.querySelectorAll('.person');
+const viewers=[...layer].map(item=>new BodyViewer(item.querySelector('canvas')));
+const topology=BodyViewer.decode(cases.topology);
+let group=0,site='waist',mode='mesh',span;
+const members=()=>cases.groups[group].people;
+function unpack(person){
+  const head=BodyViewer.decode(person.head),tail=BodyViewer.decode(person.tail);
+  const data=new Uint8Array(head.byteLength+topology.byteLength+tail.byteLength);
+  let offset=0;
+  for(const bytes of [head,topology,tail]){data.set(new Uint8Array(bytes),offset);offset+=bytes.byteLength;}
+  return data.buffer;
+}
+function sizeMasks(){
+  const sizes=[];
+  if(mode!=='images')return;
+  for(const source of document.querySelectorAll('.source')){
+    const images=source.querySelectorAll('img');
+    if([...images].some(img=>!img.naturalHeight))return;
+    const style=getComputedStyle(source);
+    const w=source.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    const h=source.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+    const ratio=[...images].reduce((acc,img)=>acc+img.naturalWidth/img.naturalHeight,0);
+    sizes.push(h,w*.95/ratio);
+  }
+  get('models').style.setProperty('--mask-height',Math.floor(Math.min(...sizes))+'px');
+}
+function framing(){
+  if(mode==='images'){sizeMasks();return;}
+  const width=viewers.map(v=>Math.round(v.canvas.clientWidth*Math.min(v.dpr,Math.max(devicePixelRatio,1.45))));
+  if(!span||!Math.min(...width))return;
+  viewers.forEach((v,i)=>{v.width=span*width[i]/Math.min(...width);v.request();});
+}
+const layout=new ResizeObserver(framing);
+viewers.forEach(v=>layout.observe(v.canvas));
+layout.observe(get('models'));
+for(const img of document.querySelectorAll('.source img'))img.addEventListener('load',sizeMasks);
+function setView(view){
+  for(const v of viewers){
+    const zoom=v.zoom;
+    v.view(view);v.zoom=zoom;v.request();
+  }
+  selected('views',view);
+}
+function magnify(level){
+  for(const v of viewers){v.zoom=level==='full'?1:2.28;v.request();}
+  selected('scale',level);
+}
+for(const [i,v] of viewers.entries()){
+  const partner=viewers[1-i];
+  function mirror(event){
+    if(v.yaw!==partner.yaw||v.pitch!==partner.pitch||event.key==='Home')selected('views',event.key==='Home'?'front':null);
+    if(v.zoom!==partner.zoom)selected('scale',v.zoom===1?'full':v.zoom===2.28?'torso':null);
+    if(partner.yaw===v.yaw && partner.pitch===v.pitch && partner.zoom===v.zoom) return;
+    partner.yaw=v.yaw;partner.pitch=v.pitch;partner.zoom=v.zoom;
+    partner.request();
+  }
+  for(const name of ['pointermove','keydown','wheel'])v.canvas.addEventListener(name,mirror);
+}
+function display(which){
+  mode=which;selected('modes',mode);
+  for(const el of layer){
+    el.querySelector('.source').hidden=mode!=='images';
+    el.querySelector('canvas').hidden=mode==='images';
+  }
+  get('mesh-bar').hidden=mode==='images';
+  get('source-bar').hidden=mode!=='images';
+  document.querySelector('.bar p').hidden=mode==='images';
+  framing();
+}
+function section(person){
+  const pts=person.paths[site];
+  const xx=pts.map(p=>100*p[0]),zz=pts.map(p=>100*p[2]);
+  const cx=(Math.max(...xx)+Math.min(...xx))/2,cz=(Math.max(...zz)+Math.min(...zz))/2;
+  return {width:Math.max(...xx)-Math.min(...xx),depth:Math.max(...zz)-Math.min(...zz),
+    level:pts[0][1]*100,girth:person.cm[site],shape:xx.map((x,i)=>[x-cx,cz-zz[i]])};
+}
+function detail(){
+  const [a,b]=members().map(section);
+  const scale=Math.min(288/Math.max(a.width,b.width),157/Math.max(a.depth,b.depth));
+  [a,b].forEach((row,i)=>{
+    const path=row.shape.map(([x,y])=>[164+x*scale,106+y*scale].map(two).join(',')).join('L');
+    get(i?'ring-b':'ring-a').setAttribute('d','M'+path+'Z');
+  });
+  const tick=5*scale;
+  get('scale-bar').setAttribute('d','M13 198v7m0-3.5h'+tick+'m0-3.5v7');
+  get('geometry').replaceChildren();
+  for(const [k,name] of [['girth','周長'],['level','離地高度'],['width','寬度'],['depth','深度']]){
+    const tr=get('geometry').insertRow(),th=document.createElement('th');
+    th.scope='row';th.textContent=name;tr.append(th);
+    for(const value of [two(a[k]),two(b[k]),signed(b[k]-a[k])])tr.insertCell().textContent=value;
+  }
+  const name=labels[site];
+  function relation(delta){
+    return Math.abs(delta)<.005?'A 與 B 相近':(delta>0?'B 比 A 大 ':'A 比 B 大 ')+two(Math.abs(delta))+' cm';
+  }
+  const delta=b.girth-a.girth,scan=members()[1].scan[site]-members()[0].scan[site];
+  get('difference').textContent='模型'+name+'，'+relation(delta)+'。';
+  get('finding').textContent=name+'的掃描標註中，'+relation(scan)+'。模型中，'+relation(delta)+'。'+
+    (delta*scan<0?'這個部位的大小順序判反了。':'兩人的差距仍有 '+two(Math.abs(delta-scan))+' cm 的估計誤差。');
+}
+function choose(part){
+  site=part;selected('sites',part);
+  for(const [i,v] of viewers.entries()){
+    v.select(site);
+    layer[i].querySelector('strong').textContent=labels[site];
+    layer[i].querySelector('.compact').textContent=site==='waist'?'參考腰':labels[site];
+    const value=layer[i].querySelector('.value');
+    value.textContent=two(members()[i].cm[site])+' ';
+    const unit=document.createElement('small');unit.textContent='cm';value.append(unit);
+  }
+  for(const row of document.querySelectorAll('#references tbody tr')){
+    const current=row.dataset.key===part;
+    row.classList.toggle('current',current);
+    row.querySelector('button').setAttribute('aria-pressed',String(current));
+  }
+  detail();
+}
+function references(){
+  const box=get('references');
+  box.replaceChildren();
+  members().forEach((person,i)=>{
+    const card=document.createElement('div');
+    card.className='person'+(i?' second':'');
+    const mean=keys.reduce((total,k)=>total+Math.abs(person.cm[k]-person.scan[k]),0)/3;
+    card.innerHTML='<div class="score"><b class="tag">'+peopleNames[i]+'</b>三圍平均絕對差 <strong>'+two(mean)+' cm</strong></div>'+
+      '<table aria-label="'+peopleNames[i]+' 模型與掃描"><thead><tr><th>部位</th><th>模型</th><th>掃描</th><th>差值</th></tr></thead><tbody></tbody></table><p class="attention"></p>';
+    for(const k of keys){
+      const row=card.querySelector('tbody').insertRow();
+      row.dataset.key=k;
+      const th=document.createElement('th'),btn=document.createElement('button');
+      btn.textContent=labels[k];btn.setAttribute('aria-label','查看 A 與 B 的'+labels[k]+'截面');
+      btn.onclick=()=>{
+        choose(k);display('mesh');
+        document.querySelector('.compare').scrollIntoView({block:'start'});
+      };
+      th.scope='row';th.append(btn);row.append(th);
+      for(const value of [two(person.cm[k]),two(person.scan[k]),signed(person.cm[k]-person.scan[k])])row.insertCell().textContent=value;
+    }
+    card.querySelector('.attention').textContent=person.warnings.join(' ');
+    box.append(card);
+  });
+}
+function selectGroup(index){
+  group=index;selected('cohort',index);
+  get('models').style.removeProperty('--mask-height');
+  const {yaw,pitch,zoom}=viewers[0];
+  members().forEach((person,i)=>{
+    const v=viewers[i];
+    v.load(unpack(person),person.paths);
+    v.yaw=yaw;v.pitch=pitch;v.zoom=zoom;
+    layer[i].querySelectorAll('.source img').forEach((img,j)=>{img.src='data:image/png;base64,'+person.masks[j];});
+  });
+  span=Math.max(...viewers.map(v=>v.width));framing();
+  references();choose(site);
+  get('credits').textContent='本組 BodyM Test-B photo ID　'+members().map((p,i)=>peopleNames[i]+'　'+p.photo).join('　/　');
+}
+cases.groups.forEach((info,i)=>{
+  const b=document.createElement('button');
+  b.innerHTML='<small>組別 0'+(i+1)+'</small>'+info.height+' cm <span>'+info.weight+' kg</span>';
+  b.dataset.key=String(i);b.onclick=()=>selectGroup(i);
+  get('cohort').append(b);
+});
+for(const [id,handler] of [['modes',display],['sites',choose],['views',setView],['scale',magnify]]){
+  for(const btn of get(id).querySelectorAll('button'))btn.onclick=()=>handler(btn.dataset.key);
+}
+selectGroup(0);setView('angle');magnify('full');
+</script>
+</body>
+</html>

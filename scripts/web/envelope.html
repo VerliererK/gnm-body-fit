@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>側面細修與真人掃描 · GNM Body Fit</title>
+<style>
+:root{--ink:#162f40;--slate:#4c6473;--base:#a14d16;--fine:#006e61;--line:#d8e3e5;color:var(--ink);background:#f3f7f7;font:15px/1.55 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}header{background:white;border-bottom:1px solid var(--line)}
+main,header div{width:min(1080px,92%);margin:auto}
+.row,header div,.legend,.controls,.levels{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header div{min-height:58px;color:var(--slate);font-size:13px}header b{color:var(--ink);font-size:18px}header b:before{content:'3D';display:inline-block;border-radius:8px;color:white;background:var(--fine);padding:5px;margin-right:8px;font-size:14px;letter-spacing:-.4px}
+h1{font-size:clamp(22px,2.7vw,30px);line-height:1.4;letter-spacing:-.6px}h2{font-size:18px}p,small,footer{color:var(--slate)}p,footer{font-size:14px}
+.intro{margin:23px 0 18px;gap:13px}.intro p{margin-top:4px}
+button,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--fine);min-width:0}button{border:1px solid #c6d6d8;border-radius:9px;background:white;padding:7px 12px;font-size:14px;min-height:37px}button:disabled{opacity:.42;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #196fba;outline-offset:2px}button:hover:enabled{border-color:var(--fine)}
+button[aria-pressed=true]{font-weight:650;background:#e3f4f0;border-color:#aacfc9;color:var(--fine)}
+.controls{gap:6px}.grid,.stats{display:grid;grid-template-columns:1.05fr 1fr;gap:16px}
+section,.stat{padding:20px;border-radius:17px;background:white;border:1px solid var(--line);min-width:0}
+.stats{grid-template-columns:repeat(3,1fr);margin-bottom:16px}.stat{padding:13px 19px;color:var(--slate);font-size:14px}
+.stat div{margin-top:2px;display:flex;gap:12px;align-items:baseline}.stat b,.stat strong{font-size:24px;letter-spacing:-.55px}.stat b{color:var(--base);font-weight:540}.stat strong{color:var(--fine)}.stat span{font-size:12px}
+.legend{justify-content:center;gap:18px;font-size:13px;font-weight:550;margin-top:12px}
+.legend span:before{content:'';display:inline-block;vertical-align:middle;width:25px;border-top:3px solid currentColor;margin-right:6px}
+.legend .base:before{border-top-style:dashed}.base{color:var(--base)}.fine{color:var(--fine)}
+svg{display:block;width:100%;height:auto;max-height:391px;margin:4px auto;cursor:crosshair;user-select:none}
+svg text{font-size:15px;fill:var(--slate)}svg .active{font-weight:670;font-size:17px;fill:#0b534d}
+#hint{font-size:13px;text-align:center;line-height:1.45}
+#ratio{font-size:23px;font-weight:650;color:var(--fine)}.levels{margin:12px 0 9px}
+.levels button{padding:4px;width:40px;font-size:18px}.levels input{flex:1}
+#heights{font-size:14px}table{width:100%;border-collapse:collapse;text-align:right;margin:15px 0 10px;font-size:15px}
+th,td{padding:8px 5px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:540}thead{font-size:13px;color:var(--slate)}
+tr>*:first-child{text-align:left}tr>*:nth-child(3){color:var(--base)}tr>*:nth-child(4){color:var(--fine);font-weight:620}
+#finding{border-radius:10px;background:#eef5f5;color:var(--ink);padding:12px 14px;font-size:14px;margin:14px 0}
+#average{padding:13px 18px;border-left:3px solid var(--fine);margin:16px 0;background:#e5f3f0;color:#173c3a;border-radius:0 10px 10px 0}
+footer{margin:15px 4px 28px;font-size:13px}footer p{font-size:13px;margin:6px 0}summary{cursor:pointer}a{color:var(--fine);text-underline-offset:3px}
+@media(max-width:885px){.grid{grid-template-columns:1fr}.stats,.grid{gap:10px}.stat{padding:10px 13px}.stat div{gap:7px}.stat b,.stat strong{font-size:20px}section{padding:16px}.intro{margin:17px 0 12px}}
+@media(max-width:660px){main,header div{width:94%}header b{font-size:16px}header div{min-height:51px;font-size:12px}.stats{display:block;background:white;border-radius:13px;border:1px solid var(--line);padding:5px 11px;margin-bottom:10px}
+.stat{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border:0;border-radius:0;font-size:13px}.stat+.stat{border-top:1px solid #e8eeee}.stat b,.stat strong{font-size:16px}.stat div{margin:0}
+.intro p{font-size:13px}.intro .controls{width:100%}.intro button{flex:auto}.legend{font-size:12px;gap:11px}.legend span:before{width:19px}
+section{padding:13px;border-radius:14px}h2{font-size:16px}p,#heights,#finding{font-size:13px}button{padding:6px 9px;font-size:13px}
+svg text{font-size:19px}svg .active{font-size:20px}#ratio{font-size:19px}table{font-size:14px}td,th{padding:7px 2px}#average{padding:11px 13px}#hint{font-size:12px}}
+@media(max-width:355px){header div span{font-size:11px}header b{font-size:14px}section{padding:10px}.stat{font-size:12px}.stat b,.stat strong{font-size:15px}h1{font-size:20px}button{font-size:12px;padding:6px 7px}table,thead{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div><b>GNM Body Fit</b><span>真人掃描　/　HSRD-100</span></div></header>
+<main>
+<div class="row intro"><div><h1>側面細修後，哪裡更接近原掃描？</h1>
+<p>同一位成人的正側面彩色投影。比較原版和細修版在 16 個高度的平均絕對誤差。</p></div>
+<div class="controls" role="group" aria-label="輸入資料"><button id="height" aria-pressed="false">只填 179 cm</button><button id="weight" aria-pressed="true">加填 112 kg</button></div></div>
+<noscript>請在啟用 JavaScript 的瀏覽器開啟，無需連網。</noscript>
+<div id="stats" class="stats" aria-label="原版到細修版的平均絕對誤差"></div>
+<div class="grid">
+<section><div class="row"><h2>軀幹側面</h2><button type="button" id="zoom" aria-pressed="false">偏差放大 5 倍</button></div>
+<div class="legend"><span>原掃描</span><span class="base">原版</span><span class="fine">細修版</span></div>
+<svg viewBox="0 0 500 408" id="chart" role="img" aria-label="腹側在左，背側在右。可按下方滑桿或方向鍵選擇高度"></svg>
+<p id="hint"></p></section>
+<section><div class="row"><h2><label for="range">離地高度占站高的比例</label></h2><output id="ratio" for="range"></output></div>
+<div class="levels"><button id="lower" aria-label="往下一層">−</button><input type="range" id="range" value="8" min="0" max="15" step="1"><button id="higher" aria-label="往上一層">＋</button></div>
+<p id="heights"></p>
+<table><thead><tr><th>截面</th><th>原掃描</th><th>原版</th><th>細修版</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="finding" aria-live="polite"></p>
+<p>前、後偏差分開量。正值代表超出掃描邊界，負值代表內縮。偏差只在整段軀幹共用一個水平平移後計算。</p>
+</section></div>
+<p id="average" aria-live="polite"></p>
+<footer><details><summary>高度、單位與這個案例的限制</summary>
+<p>兩張 JPEG 由原掃描投影而來，經自動去背取得剪影。模型只使用剪影、身高和選填體重。完成後才用同一份掃描的截面核對。這是流程示範，無法代表手機實拍準確度。</p>
+<p>掃描含泳帽，站高約 181.75 cm，模型使用受試者紀錄的 179 cm。兩者各按本站高的相同比例切面。19 個候選高度之中，16 層有分離的軀幹和雙臂閉合截面。圖中相鄰採樣點以直線相連。</p>
+<p>每層計算水平截面凸包的 24 方向邊界。各版套用同一套對齊程序，允許一次整體平移。腹背邊界誤差是前、後兩面的平均絕對差。厚度為前後跨度，周長取截面凸包邊長總和。這些位置與自動選位的胸腰臀圍不同。</p></details>
+<p>來源為 Digital Reality Lab 的 <a href="https://huggingface.co/datasets/digitalrealitylab/HSRD-100">HSRD-100</a>，HSR0042-Body-045（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。經投影、去背、GNM 擬合與截面比對。BodyM 校正僅供非商業研究。</p></footer>
+</main>
+<script>
+'use strict';
+const data=/*STUDY*/;
+const $=key=>document.getElementById(key);
+const ratios=data.study.used_ratios,keys=['scan','calibrated','refined'];
+let mode='height_weight',zoom=1;
+const chart=$('chart'),range=$('range'),height=data.study.height;
+const count=ratios.length;
+const pct=x=>Number((100*x).toFixed(2))+'%';
+const signed=x=>(x>0?'+':'')+x.toFixed(2);
+function svg(tag,attrs,text){
+ const obj=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [key,value] of Object.entries(attrs))obj.setAttribute(key,value);
+ if(text!=null)obj.textContent=text;
+ chart.append(obj);
+}
+function draw(curves,i){
+ chart.replaceChildren();
+ const y=j=>37+(ratios[count-1]-ratios[j])*height*10;
+ const x=(k,j,t)=>250-curves.scan[j][t]-zoom*(curves[k][j][t]-curves.scan[j][t]);
+ for(const [cx,label] of [[98,'腹側'],[402,'背側']])svg('text',{x:cx,y:22,'text-anchor':'middle'},label);
+ const pts=(k,t)=>ratios.map((_,j)=>x(k,j,t)+','+y(j));
+ const outline=[...pts('scan',0),...pts('scan',1).reverse()];
+ svg('polygon',{points:outline.join(' '),fill:'#eff4f4'});
+ for(let j=0;j<count;j++){
+  const active=j===i;
+  svg('line',{x1:22,x2:478,y1:y(j),y2:y(j),stroke:active?'#50887e':'#dae5e6','stroke-width':active?1.8:1});
+  if(active || ((j===count-1||j===0||j%4===0)&&Math.abs(j-i)>1)){
+   svg('rect',{x:198,y:y(j)-11,width:104,height:22,rx:6,fill:active?'#d0ebe5':'#eff4f4'});
+   svg('text',{x:250,y:y(j)+6,'text-anchor':'middle',class:active?'active':''},pct(ratios[j]));
+  }
+ }
+ for(const [index,k] of keys.entries()){
+  const color=['#183444','#ac541d','#007466'][index];
+  for(let t=0;t<2;t++){
+   svg('polyline',{points:pts(k,t).join(' '),stroke:color,fill:'none','stroke-width':index===0?2.4:3,'stroke-dasharray':index===1?'7 5':'none','stroke-linejoin':'round'});
+   svg('circle',{cx:x(k,i,t),cy:y(i),r:6-index*1.3,fill:color,stroke:'white','stroke-width':1.1});
+  }
+ }
+ svg('text',{x:250,y:404,'text-anchor':'middle'},zoom>1?'相對原掃描的偏差 × 5':'模型站高比例 · 偏差 × 1');
+}
+function select(j){
+ const i=Math.min(count-1,Math.max(0,j));
+ range.value=i;
+ const r=ratios[i],curves=data.curves[mode];
+ const [ref,base,fine]=keys.map(k=>curves[k][i]);
+ $('lower').disabled=i===0;$('higher').disabled=i===count-1;
+ $('ratio').textContent=pct(r);
+ range.setAttribute('aria-valuetext',pct(r)+'，模型離地 '+(height*r).toFixed(2)+' cm');
+ $('heights').textContent='模型離地 '+(height*r).toFixed(2)+' cm　掃描離地 '+(data.study.scan_height_cm*r).toFixed(2)+' cm';
+ $('rows').replaceChildren();
+ for(const [n,unit,k] of [['厚度','cm',2],['寬度','cm',3],['周長','cm',4],['腹側偏差','mm',0],['背側偏差','mm',1]]){
+  const row=$('rows').insertRow(),th=document.createElement('th');
+  th.scope='row';th.textContent=n+' '+unit;row.append(th);
+  for(const item of [ref,base,fine])row.insertCell().textContent=k>1?(item[k]/10).toFixed(2):item===ref?'基準':signed((item[k]-ref[k])*(k? -1:1));
+ }
+ const local=a=>(Math.abs(a[0]-ref[0])+Math.abs(a[1]-ref[1]))/2;
+ const depth=a=>Math.abs(a[2]-ref[2]);
+ $('finding').textContent='此處的腹背邊界誤差從 '+local(base).toFixed(2)+' 變為 '+local(fine).toFixed(2)+' mm。厚度誤差從 '+depth(base).toFixed(2)+' 變為 '+depth(fine).toFixed(2)+' mm。';
+ $('hint').textContent=zoom===1?'點選圖上的高度，或拖動滑桿。圖中僅顯示有共同截面的軀幹。':'只放大模型相對原掃描的水平偏差。數值仍為實際量測。';
+ draw(curves,i);
+}
+function setMode(next){
+ mode=next;
+ $('height').setAttribute('aria-pressed',mode==='height');
+ $('weight').setAttribute('aria-pressed',mode==='height_weight');
+ const pair=data.study.results[mode].mae_mm;
+ $('stats').replaceChildren();
+ for(const [key,label] of [['profile','腹背邊界'],['depth','前後厚度'],['perimeter','周長']]){
+  const col=document.createElement('div');col.className='stat';col.textContent=label+'誤差';
+  const row=document.createElement('div');
+  const from=document.createElement('b'),to=document.createElement('strong'),unit=document.createElement('span');
+  from.textContent=pair.calibrated[key].toFixed(2);to.textContent=pair.refined[key].toFixed(2);unit.textContent='mm';
+  row.append(from,'→',to,unit);col.append(row);$('stats').append(col);
+ }
+ $('average').textContent=(mode==='height_weight'?'填入體重時，平均腹背邊界誤差減少，厚度誤差卻增加。':'這個案例只填身高時，腹背、厚度和周長的平均誤差都略為降低。')+'細修保留模型的 19 項尺寸，無法從一個人的結果推論整體三圍精度。';
+ select(+range.value);
+}
+range.max=count-1;range.oninput=()=>select(+range.value);
+$('higher').onclick=()=>select(+range.value+1);$('lower').onclick=()=>select(+range.value-1);
+$('weight').onclick=()=>setMode('height_weight');$('height').onclick=()=>setMode('height');
+$('zoom').onclick=()=>{zoom=zoom===1?5:1;$('zoom').setAttribute('aria-pressed',zoom===5);select(+range.value);};
+chart.onclick=e=>{
+ const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(chart.getScreenCTM().inverse());
+ const r=ratios[count-1]-(p.y-37)/(height*10);
+ select(ratios.reduce((a,x,j)=>Math.abs(x-r)<Math.abs(ratios[a]-r)?j:a,0));
+};
+setMode(mode);
+</script>
+</body>
+</html>

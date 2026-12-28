@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>GNM Body Fit · 互動示範</title>
+<style>
+{{ asset('studio.css')|safe }}
+{{ asset('workspace.css')|safe }}
+{{ asset('ruler.css')|safe }}
+{{ asset('demo.css')|safe }}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+  <div class="brand">{{ asset('mark.svg')|safe }} GNM <span>Body Fit</span></div>
+  <div class="nav-right"><span class="local">互動示範</span><button id="language">English</button></div>
+</div></header>
+<main class="wrap">
+  <div class="heading">
+    <div><h1>從兩張剪影到 3D 身形</h1>
+    <p>拖曳旋轉模型，點選圍度查看量測位置，或打開水平皮尺自由量測。</p></div>
+  </div>
+  <div class="layout">
+    <section class="card preview">
+      <div class="stage" id="model">
+        <div id="scale" aria-hidden="true"><span>{{ readings.height }} cm</span></div>
+        <div id="ground"></div>
+        <canvas id="mesh" tabindex="0" aria-label="拖曳旋轉，方向鍵旋轉或變焦，Home 回正面"></canvas>
+        <div id="selected" aria-live="polite" hidden></div>
+        <div class="zoom">
+          <button id="zoomin" aria-label="放大">+</button>
+          <button id="zoomout" aria-label="縮小">−</button>
+          <button id="reset" aria-label="重設角度">↺</button>
+        </div>
+        <div class="viewport-tools">
+          <span class="drag">拖曳旋轉</span>
+          <div class="angles"><button data-pose="front">正面</button><button data-pose="side">側面</button><button data-pose="back">背面</button></div>
+          <button id="tapes" aria-pressed="true">量測線</button>
+        </div>
+      </div>
+      {% include 'templates/ruler.html' %}
+    </section>
+    <aside class="card">
+      <div class="inputs">
+        <div><h2>BodyM · Test-B</h2><p>身高 {{ readings.height }} cm</p><p>體重 {{ weight }} kg</p></div>
+        <img src="data:image/png;base64,{{ masks[0] }}" alt="正面剪影">
+        <img src="data:image/png;base64,{{ masks[1] }}" alt="側面剪影">
+      </div>
+      <div class="between"><h2>網格量測</h2><small>cm</small></div>
+      {% macro reading(key) %}
+        {% if key in levels %}
+        <button class="reading" data-site="{{ key }}" data-level="{{ '%.1f'|format(levels[key]) }}">
+          <span>{{ labels[key] }}</span><b>{{ '%.1f'|format(readings[key]) }}</b>
+        </button>
+        {% else %}
+        <div class="reading"><span>{{ labels[key] }}</span><b>{{ '%.1f'|format(readings[key]) }}</b></div>
+        {% endif %}
+      {% endmacro %}
+      {% set primary = ['chest','waist','hip','natural_waist'] %}
+      <div class="primary-sites">{% for key in primary %}{{ reading(key) }}{% endfor %}</div>
+      <details><summary>其他尺寸</summary>
+        {% for key in labels if key not in primary and key != 'height' %}{{ reading(key) }}{% endfor %}
+      </details>
+      <p>參考腰圍位於下腹部。四肢取左側，肢段長度和肩寬取關節中心距離。重要尺寸請用皮尺複核。</p>
+    </aside>
+  </div>
+  <footer>
+    <p>Google GNM Body V4 · <a href="https://registry.opendata.aws/bodym/">BodyM</a> ·
+      <a href="https://arxiv.org/abs/2210.05667">Ruiz et al.</a> / Amazon Science ·
+      <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · 非商業研究用</p>
+    <p>示範使用公開剪影建立模型與估算尺寸，縮圖已裁切並調色。</p>
+  </footer>
+</main>
+<script>{{ asset('english.js')|safe }}</script>
+<script>{{ asset('language.js')|safe }}</script>
+<script>{{ asset('viewer.js')|safe }}</script>
+<script>
+const payload={{ payload|tojson }};
+{{ asset('demo.js')|safe }}
+</script>
+</body>
+</html>

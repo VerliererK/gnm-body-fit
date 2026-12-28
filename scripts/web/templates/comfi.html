@@ -1,0 +1,74 @@
+<div class="motion">
+  <div class="motion-title">
+    <div>
+      <h1>真人實拍與四肢長度</h1>
+      <p id="motion-intro"></p>
+    </div>
+    <div class="choice" role="group" aria-label="建模資料">
+      <button data-fit="height">只填身高</button>
+      <button data-fit="height_weight">加填體重</button>
+    </div>
+  </div>
+  <div class="motion-grid">
+    <div>
+      <div class="frames" id="frames">
+        <div><img alt="COMFI 靜止正面，臉部已遮蔽"><img alt="正面自動剪影"></div>
+        <div><img alt="同一人行走中的近側面，臉部已遮蔽"><img alt="近側面自動剪影"></div>
+      </div>
+      <div id="layers" class="choice" role="group" aria-label="實拍圖層">
+        <button data-image="photo">實拍</button><button data-image="overlay">疊合</button><button data-image="mask">剪影</button>
+      </div>
+    </div>
+    <div class="motion-values">
+      <h2>這位參與者的關節距離</h2>
+      <table aria-label="此人模型減去動作捕捉參考值，單位為公分">
+        <thead><tr><th>cm</th><th id="ref-name">原始標註</th><th>模型</th><th>差值</th></tr></thead>
+        <tbody id="length-table"></tbody>
+      </table>
+      <p id="length-note">前四項為左側的關節中心距離。手臂與腿全長各為兩段之和，軀幹取肩中點至髖中點。</p>
+    </div>
+    <div class="motion-summary" aria-live="polite">
+      <h2>四肢各段平均絕對差</h2>
+      <div><p>此人 · 四個肢段</p><b id="individual"></b> cm</div>
+      <div><p id="group-name"></p><b id="cohort"></b> cm</div>
+      <p id="cohort-ci"></p>
+      <p class="limit">側面取自行走影片。動作捕捉與 GNM 的關節中心定義可能有差。這批資料沒有胸腰臀量測值。</p>
+    </div>
+  </div>
+  <p id="motion-credit">COMFI · Chalabi et al. · CC BY 4.0　展示圖已裁切、遮臉。建模使用兩張完整影格。</p>
+  <div class="conventions">
+    <div class="choice" role="group" aria-label="評分用的肩關節位置">
+      <button data-ref="supplied">原始標註</button><button data-ref="markers">重算肩點</button>
+    </div>
+    <p id="shoulder-text"></p>
+  </div>
+  <details id="motion-details">
+    <summary>比較所有人的結果、量測方法與限制</summary>
+    <div class="motion-grid more">
+      <div>
+        <h2 id="group-caption"></h2>
+        <table aria-label="全組各部位的平均絕對誤差，平均偏差與第 90 百分位，單位公分">
+          <thead><tr><th>cm</th><th>MAE</th><th>偏差</th><th>P90</th></tr></thead>
+          <tbody id="group-table"></tbody>
+        </table>
+        <p>MAE 和 P90 取絕對差。偏差保留正負號，正值表示模型較長。</p>
+      </div>
+      <div>
+        <h2>不同方法的四段平均絕對差</h2>
+        <table aria-label="以相同人員比較不同建模方法，單位為公分">
+          <thead><tr><th>cm</th><th>此人</th><th>全組</th></tr></thead>
+          <tbody id="method-table"></tbody>
+        </table>
+        <p id="paired"></p>
+        <p id="template-check"></p>
+        <p>等比縮放只調整 GNM 平均身形的身高。幾何擬合與預設模式都使用相同的兩張照片，預設模式另用 BodyM 校正。</p>
+      </div>
+    </div>
+    <p id="motion-methods"></p>
+    <p>依 <a id="shoulder-code" rel="noreferrer">COMFI 作者程式</a>，沿軀幹向下移動左右肩標記，距離為兩標記間距的 17%。這裡保留資料集的肘、腕、髖、膝、踝位置，只改肩點來比較。兩種量法都從皮膚表面的標記估計關節中心，仍可能與實際骨骼位置有差距。</p>
+    <p id="motion-provenance"></p>
+    <p>資料來源為 <a href="https://doi.org/10.5281/zenodo.17223909" rel="noreferrer">COMFI</a>，Chalabi、Sabbah、Gouget、Adjel、Saurel、Wojciechowski、Watier 與 Bonnet（2025），
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>。
+      本頁擷取並重新編碼實拍影格，另加自動剪影、關節距離統計與 GNM 模型。<a href="https://doi.org/10.1177/02783649261468361" rel="noreferrer">資料集論文</a></p>
+  </details>
+</div>

@@ -1,0 +1,39 @@
+<details id="tape-check">
+  <summary><strong>核對實測三圍</strong> <span>選用 · 離線比較</span></summary>
+  <div class="tape-body">
+    <div>
+      <p>請先穿著拍照時的衣物，自然站立，將皮尺水平繞在衣物外。胸和臀取最豐滿處，腰部請選擇當時的量法。</p>
+      <p>每列可單獨核對。若同時量了從地面到皮尺的垂直高度，可以加填，比較同一模型在該高度的周長。</p>
+      <p id="tape-limits"></p>
+      <p>輸入只供本頁核對，不會上傳或改動模型。離開頁面會清空。</p>
+    </div>
+    <div id="tape-fields">
+      <div class="tape-inputs">
+        <span>部位</span><span>實測圍度</span><span>離地高度</span>
+        <label for="tape-chest">胸圍</label>
+        <input id="tape-chest" aria-label="實測胸圍，公分" inputmode="decimal" autocomplete="off" maxlength="12">
+        <input id="level-chest" aria-label="胸圍離地高度，公分" inputmode="decimal" autocomplete="off" placeholder="選填" maxlength="9">
+        <select id="tape-waist-kind" aria-label="腰圍量法" autocomplete="off">
+          <option value="natural_waist">最細腰圍</option>
+          <option value="waist">參考腰圍</option>
+        </select>
+        <input id="tape-waist" aria-label="實測腰圍，公分" inputmode="decimal" autocomplete="off" maxlength="12">
+        <input id="level-waist" aria-label="腰圍離地高度，公分" inputmode="decimal" autocomplete="off" placeholder="選填" maxlength="9">
+        <label for="tape-hip">臀圍</label>
+        <input id="tape-hip" aria-label="實測臀圍，公分" inputmode="decimal" autocomplete="off" maxlength="12">
+        <input id="level-hip" aria-label="臀圍離地高度，公分" inputmode="decimal" autocomplete="off" placeholder="選填" maxlength="9">
+      </div>
+      <div class="tape-actions">
+        <span>單位 cm</span>
+        <button type="button" id="tape-reset">清空</button>
+        <button type="button" id="tape-run">核對</button>
+      </div>
+    </div>
+    <p id="tape-error" role="alert"></p>
+    <div id="tape-result" hidden>
+      <p id="tape-mean" aria-live="polite"></p>
+      <p>差值為模型減去實測，正值代表模型較大。點選位置可在 3D 上查看量測線。</p>
+      <div id="tape-rows"></div>
+    </div>
+  </div>
+</details>

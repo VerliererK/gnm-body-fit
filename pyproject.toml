@@ -1,0 +1,53 @@
+[project]
+name = "gnm-body-fit"
+version = "0.1.0"
+description = "GNM Body V4 reconstruction and anthropometric evaluation from two full-body photos"
+requires-python = ">=3.12"
+dependencies = [
+    "google-gnm",
+    "numpy",
+    "scipy",
+    "trimesh",
+    "networkx",
+    "matplotlib",
+    "absl-py",
+    "etils",
+    "immutabledict",
+    "importlib_resources",
+    "jaxtyping",
+    "opt-einsum",
+    "tqdm",
+    "rtree",
+    "typing_extensions",
+    "typeguard==2.13.3",
+    "pillow>=11",
+    "onnxruntime>=1.21",
+    "threadpoolctl>=3.5",
+    "urllib3>=2.2.3",
+    "flask>=3.1",
+    "pillow-heif>=1.1",
+    "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+research = [
+    "libarchive-c>=5.1",
+]
+
+[tool.uv]
+# 只把 google-gnm 當套件使用，不把本資料夾當套件打包
+package = false
+
+[tool.uv.sources]
+google-gnm = { git = "https://github.com/google/GNM.git" }
+
+# 覆寫 google-gnm 的依賴宣告：避免 tensorflow、notebook、ipywidgets、opencv 等
+# 本專案用不到的必要依賴被強制安裝。
+[[tool.uv.dependency-metadata]]
+name = "google-gnm"
+version = "3.0.0"
+requires-dist = []
+
+[tool.ruff]
+src = ["scripts", "tests"]
+line-length = 100
