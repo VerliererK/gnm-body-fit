@@ -15,7 +15,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from gnm_example import SAMPLE, public_file
-from gnm_measure import measure, torso_bounds
+from gnm_measure import measure, torso_bounds, torso_profile
 from gnm_model import body
 from gnm_paths import output_dir
 from gnm_photos import read_view
@@ -132,6 +132,19 @@ def check_tapes(b, coords, measured):
         raise ValueError("WASM 尺寸或量測線欄位不符。")
     delta = {key: float(abs(measured["values"][key] - val) * 1000) for key, val in values.items()}
     np.testing.assert_allclose(measured["bounds"], bounds, rtol=0, atol=LIMIT_MM / 1000)
+    for row, baseline in zip(
+        measured["torso"], torso_profile(b, coords[:v], coords[v:], values, tapes), strict=True
+    ):
+        if row["height_cm"] != baseline["height_cm"]:
+            raise ValueError("水平皮尺高度不符。")
+        for k in ("girth_cm", "width_cm", "depth_cm"):
+            np.testing.assert_allclose(row[k], baseline[k], atol=LIMIT_MM / 10, rtol=0)
+        # The exported Python XZ paths are quantized to one micrometre.
+        actual_xz = np.asarray(row["path_xz_m"])
+        expected_xz = np.asarray(baseline["path_xz_m"])
+        distance = 1000 * max(path_error(actual_xz, expected_xz), path_error(expected_xz, actual_xz))
+        if not np.isfinite(distance) or distance > LIMIT_MM:
+            raise ValueError(f"水平皮尺路徑偏差 {distance:.6g} mm。")
     if not all(np.isfinite(d) and d <= LIMIT_MM for d in delta.values()):
         raise ValueError(f"WASM 尺寸不符，差值 (mm) {delta}")
     for key, tape in tapes.items():

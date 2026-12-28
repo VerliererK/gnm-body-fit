@@ -163,6 +163,19 @@ function bodyInterface(api, offset) {
         get torsoEdges() { return new Uint16Array(api.memory.buffer, api.torso_ptr(), torso * 2); },
         get memoryBytes() { return api.memory.buffer.byteLength; },
         measure() { return measurements(read(api, api.measure_mesh())); },
+        torsoProfile([bottom, top]) {
+            const r = read(api, api.torso_profile(bottom, top));
+            const rows = [];
+            let i = 0;
+            while (i < r.length) {
+                const height_cm = r[i++], girth_cm = r[i++], width_cm = r[i++], depth_cm = r[i++];
+                const count = r[i++];
+                const path_xz_m = Array.from({length: count}, () => [r[i++],r[i++]]);
+                rows.push({height_cm, girth_cm, width_cm, depth_cm, path_xz_m});
+            }
+            if (i !== r.length) throw Error('Invalid torso data');
+            return rows;
+        },
         fit(heightCm, weightKg = null, geometryOnly = false) {
             const r = read(api, api.fit_body(stature(heightCm), weightInput(weightKg), geometryOnly));
             const end = r[9] < 0 ? 10 : 10 + targetKeys.length;

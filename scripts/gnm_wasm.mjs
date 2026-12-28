@@ -36,6 +36,7 @@ async function run({ engine, inputs, folder, warmup, repeats }) {
         const t = performance.now();
         measured[name] = body.measure();
         measured[name].time_ms = performance.now() - t;
+        measured[name].torso = body.torsoProfile(measured[name].bounds);
     }
     // Independently solve for the shape using the silhouettes and stature.
     const pairs = {};

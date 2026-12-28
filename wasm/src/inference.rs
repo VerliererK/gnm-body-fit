@@ -85,6 +85,19 @@ pub extern "C" fn observe() -> i32 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn torso_profile(bottom: f64, top: f64) -> i32 {
+    use super::{MODEL, OUTPUT, V, measure};
+    report(|out| {
+        MODEL.with_borrow(|model| {
+            OUTPUT.with_borrow(|coords| {
+                let v = &coords.as_chunks::<3>().0[..V];
+                measure::torso_profile(v, &model.torso, bottom, top, out).ok_or(Failure::Section)
+            })
+        })
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn descriptors() -> i32 {
     with_pair(|obs, out| {
         let (full, compact) = crate::features::descriptors(obs);

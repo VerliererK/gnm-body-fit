@@ -7,9 +7,35 @@ const urls = new Set();
 const primary = ['chest', 'waist', 'hip'];
 const cm = m => (m * 100).toFixed(1);
 
+function encodedEdges(array) {
+    const bytes = new Uint8Array(array.buffer,array.byteOffset,array.byteLength);
+    let data = '';
+    for (let i=0;i<bytes.length;i+=8192) data += String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(data);
+}
+
+// Keep the standalone viewer identical to the copy in published Python
+// studies. The browser app handles language changes for its own controls.
+function rulerText() {
+    if (!viewer?.limits) return;
+    const {slider, target, message, hint, slice} = viewer;
+    hint.textContent = slider.min+'–'+slider.max+say(' cm，每格 ',' cm · ')+slider.step+say(' cm',' cm steps');
+    if (target.hasAttribute('aria-invalid')) {
+        message.textContent = say('請輸入 '+slider.min+' 到 '+slider.max+' cm 之間的高度，間隔 '+slider.step+' cm。',
+            'Enter '+slider.min+'–'+slider.max+' cm in '+slider.step+' cm steps.');
+    } else if (message.textContent) {
+        message.textContent = say('這個高度無法取得完整截面，請改選附近的位置。','No closed section here. Try a nearby height.');
+    }
+    if (slice) slider.setAttribute('aria-valuetext',say(
+        '離地 '+slice.height_cm+' 公分，圍度 '+slice.girth_cm.toFixed(1)+' 公分',
+        slice.height_cm+' cm above floor, circumference '+slice.girth_cm.toFixed(1)+' cm'));
+}
+for (const type of ['click','keydown','input']) $('ruler').addEventListener(type,rulerText);
+
 function select(key) {
     if (!current) return;
     viewer?.select(key);
+    if (key === 'slice') rulerText();
     for (const el of $('results').querySelectorAll('[data-select]'))
         el.setAttribute('aria-pressed', String(el.dataset.select === key));
     const path = current.paths[key];
@@ -38,9 +64,8 @@ export function resultText() {
         $('warnings').hidden = false;
         $('warnings').append(say('這次依可見輪廓進行純幾何擬合，沒有套用 BodyM 校正。', 'This fit uses visible geometry without BodyM calibration.'));
     }
-    viewer?.updateRulerHint();
-    if ($('ruler').open && viewer) viewer.slider.oninput();
-    else select(viewer?.active || 'main');
+    rulerText();
+    select(viewer?.active || 'main');
     if (!viewer) $('tape-info').textContent = '';
 }
 
@@ -51,9 +76,9 @@ export function display(fit) {
     $('start').hidden = true;
     $('results').hidden = false;
     try {
-        viewer ??= new window.BodyViewer($('model'), say);
+        viewer ??= new window.BodyViewer($('model'));
         if (!viewer.ruler) viewer.bindRuler($('ruler'), select);
-        viewer.load(buffer, fit.paths, null, fit.edges, limits(fit));
+        viewer.load(buffer, fit.paths, fit.torso, encodedEdges(fit.edges), limits(fit));
         $('render-error').hidden = true;
     } catch {
         viewer?.clear();

@@ -42,5 +42,8 @@ serve(async (command, data, progress) => {
         calibrated: fit.score !== null, vertices: Float32Array.from(fit.vertices),
         faces: body.faces.slice(), edges: body.torsoEdges.slice(),
     };
+    // Read after copying the typed arrays above. A full set of 5 mm
+    // sections may grow the linear memory and detach previous views.
+    result.torso = body.torsoProfile(fit.bounds);
     return [result, [result.vertices.buffer, result.faces.buffer, result.edges.buffer]];
 });

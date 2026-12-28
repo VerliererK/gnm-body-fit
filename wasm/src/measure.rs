@@ -321,9 +321,71 @@ pub fn measure(m: &Model, v: &[Point], j: &[Point], out: &mut Vec<f64>) -> Optio
     Some(())
 }
 
+/// Torso-only, horizontal tapes on the Python viewer's 5 mm grid.
+/// This is a read-only scan of the finished mesh, outside the optimizer.
+pub fn torso_profile(
+    v: &[Point],
+    edges: &[Edge],
+    bottom: f64,
+    top: f64,
+    out: &mut Vec<f64>,
+) -> Option<()> {
+    if !(0.0..=3.0).contains(&bottom) || !(bottom..=3.0).contains(&top) {
+        return None;
+    }
+    let first = (bottom * 200.).ceil() as u32;
+    let last = (top * 200.).floor() as u32;
+    for step in first..=last {
+        let plane = Plane {
+            origin: [0., f64::from(step) / 200., 0.],
+            normal: UP,
+            anchor: (0, 0, 0.),
+            oblique: false,
+        };
+        let section = cut(v, edges, plane)?;
+        let span = |axis: usize| {
+            let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+            for hit in &section.path {
+                lo = lo.min(hit.p[axis]);
+                hi = hi.max(hit.p[axis]);
+            }
+            (hi - lo) * 100.
+        };
+        out.extend([
+            f64::from(step) * 0.5,
+            section.perimeter * 100.,
+            span(0),
+            span(2),
+            section.path.len() as f64,
+        ]);
+        for hit in section.path {
+            out.extend([hit.p[0], hit.p[2]]);
+        }
+    }
+    Some(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn torso_samples_only_full_steps_inside_the_bounds() {
+        let mut v = vec![];
+        for x in [-0.2, 0.2] {
+            for z in [-0.1, 0.1] {
+                v.extend([[x, 0., z], [x, 2., z]]);
+            }
+        }
+        let edges = [[0, 1], [2, 3], [4, 5], [6, 7]];
+        let mut rows = vec![];
+        torso_profile(&v, &edges, 0.801, 0.812, &mut rows).unwrap();
+        assert_eq!(rows.len(), 26);
+        assert!((rows[1] - 120.).abs() < 1e-10);
+        assert_eq!(rows[0], 80.5);
+        assert_eq!(rows[13], 81.);
+        assert_eq!(&rows[2..5], &[40., 20., 4.]);
+        assert!(torso_profile(&v, &edges, 0.3, f64::INFINITY, &mut rows).is_none());
+    }
     #[test]
     fn tilted_tape_excludes_interior_and_duplicate_hits() {
         let v = [

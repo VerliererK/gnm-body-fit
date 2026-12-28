@@ -230,8 +230,7 @@
   }
 
   class BodyViewer {
-    constructor(canvas, text=zh=>zh) {
-      this.text=text;
+    constructor(canvas) {
       this.canvas=canvas;
       const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true});
       this.renderer=gl ? webRenderer(gl) : softwareRenderer(canvas);
@@ -271,27 +270,19 @@
       this.clear();
       const obj=parse(buffer);
       this.height=obj.height; this.width=obj.width; this.paths={...paths};
-      // In-browser fits only need to transfer the mesh and torso edges.
-      if(torso===null && edges instanceof Uint16Array && bounds){
-        torso=[];
-        for(let i=Math.ceil(bounds[0]*2);i<=Math.floor(bounds[1]*2);i++){
-          const row=torsoSlice(obj.positions,edges,i/2);
-          if(row)torso.push(row);
-        }
-      }
       this.torso=torso;
       if(this.ruler) {
         this.ruler.hidden=!torso.length;
         this.ruler.open=false;
         if(torso.length) {
           this.positions=obj.positions;
-          this.edges=edges instanceof Uint16Array?edges:edges?new Uint16Array(decode(edges)):null;
+          this.edges=edges?new Uint16Array(decode(edges)):null;
           this.slider.step=this.edges?'0.1':'0.5';
           this.target.step=this.slider.step;
           this.limits=this.edges && bounds?bounds:[torso[0].height_cm,torso[torso.length-1].height_cm];
           this.target.min=this.slider.min=this.limits[0];
           this.target.max=this.slider.max=this.limits[1];
-          this.updateRulerHint();
+          this.hint.textContent=this.slider.min+'–'+this.slider.max+' cm，每格 '+this.slider.step+' cm';
           this.slider.value=paths.waist[0][1]*100;
         }
       }
@@ -299,12 +290,6 @@
       for(const [key,points] of Object.entries(paths))
         this.assets[key]=this.renderer.prepare(ribbon(points,.0029*this.height));
       this.view('angle');this.select('main');this.render();
-    }
-    updateRulerHint(){
-      if(this.ruler && this.torso.length){
-        const s=this.slider;
-        this.hint.textContent=s.min+'–'+s.max+this.text(' cm，每格 ',' cm · ')+s.step+this.text(' cm',' cm steps');
-      }
     }
     clear(){
       Object.values(this.assets).forEach(x=>x.clear());
@@ -352,8 +337,7 @@
         const value=target.valueAsNumber;
         if(!Number.isFinite(value) || value<+slider.min || value>+slider.max || target.validity.stepMismatch){
           target.setAttribute('aria-invalid','true');
-          message.textContent=this.text('請輸入 '+slider.min+' 到 '+slider.max+' cm 之間的高度，間隔 '+slider.step+' cm。',
-              'Enter '+slider.min+'–'+slider.max+' cm in '+slider.step+' cm steps.');
+          message.textContent='請輸入 '+slider.min+' 到 '+slider.max+' cm 之間的高度，間隔 '+slider.step+' cm。';
           target.focus();
           return;
         }
@@ -378,7 +362,7 @@
         if(!this.torso.length)return;
         const row=this.sectionAt(slider.valueAsNumber);
         if(!row){
-          message.textContent=this.text('這個高度無法取得完整截面，請改選附近的位置。','No closed section here. Try a nearby height.');
+          message.textContent='這個高度無法取得完整截面，請改選附近的位置。';
           return;
         }
         this.slice=row;
@@ -401,8 +385,7 @@
           const cm=row[name==='level'?'height_cm':name+'_cm'];
           panel.querySelector('#ruler-'+name).textContent=cm.toFixed(1)+' cm';
         }
-        slider.setAttribute('aria-valuetext',this.text('離地 '+row.height_cm+' 公分，圍度 '+row.girth_cm.toFixed(1)+' 公分',
-            row.height_cm+' cm above floor, circumference '+row.girth_cm.toFixed(1)+' cm'));
+        slider.setAttribute('aria-valuetext','離地 '+row.height_cm+' 公分，圍度 '+row.girth_cm.toFixed(1)+' 公分');
         select('slice');
       };
       panel.ontoggle=()=>{
