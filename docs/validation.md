@@ -17,6 +17,8 @@ PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -v
 
 `gnm_example.py` 產生 `outputs/samples/bodym/comparison.html`，可用瀏覽器離線比較兩版模型與標註。`gnm_retake_case.py` 產生 `outputs/evaluation/photo/retake_case.json`。對應研究成果不存在時，網站隱藏相關連結，Python 測試略過依賴該成果的比對。
 
+若要比對相同 `fit.x` 在 Python 與 WebAssembly 產生的網格，請見[本機 WASM 驗證](../wasm/README.md)。這項檢查使用公開範例，與下方的真人尺寸誤差評估分開。
+
 ## 如何解讀
 
 ### 真人剪影與掃描標註

@@ -1,0 +1,17 @@
+[package]
+name = "gnm_mesh"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Avoid caching the zero-filled 50 MiB workspace in each incremental build.
+[profile.dev]
+incremental = false
+
+[profile.release]
+panic = "abort"
+strip = true

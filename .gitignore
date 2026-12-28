@@ -19,6 +19,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 node_modules/
+/wasm/target/
 
 # Private inputs, generated fits, evaluation reports and upstream downloads
 /outputs/
