@@ -1,12 +1,10 @@
-"""以經驗證的公開 BodyM 範例，在本機比對 Python 與 WASM 的固定姿勢網格。"""
+"""以公開剪影比較 Python 與 WASM 的網格生成、量測及完整擬合。"""
 
 import argparse
-import hashlib
 import io
 import json
 import platform
 import shutil
-import struct
 import subprocess
 import time
 from datetime import datetime
@@ -17,45 +15,18 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from gnm_example import SAMPLE, public_file
-from gnm_measure import measure
+from gnm_measure import measure, torso_bounds
 from gnm_model import body
-from gnm_paths import ROOT, output_dir
+from gnm_paths import output_dir
 from gnm_photos import read_view
 from gnm_pipeline import reconstruct
+from gnm_wasm_assets import TARGET, WASM, build, sha256, write_calibration, write_json, write_model
+from gnm_wasm_parity import OTHER_CM, PRIMARY_CM, check_pairs, references, write_pairs
 from gnm_weights import BODY
 
-WASM = ROOT / "wasm"
-TARGET = "wasm32-unknown-unknown"
 LIMIT_MM = 0.003  # Pointwise 3D displacement, derived from test_identity_map's 3e-6 m.
 WARMUP = 5
 REPEATS = 30
-
-
-def sha256(path):
-    with path.open("rb") as src:
-        return hashlib.file_digest(src, "sha256").hexdigest()
-
-
-def write_json(path, data):
-    path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-
-
-def write_model(path, b):
-    """Pack the projected basis once. No example parameters or fitted geometry."""
-    if not np.array_equal(b.base, b.base.astype("<f4")):
-        raise ValueError("GNM 模板頂點無法無損轉為 float32。")
-    if not 0 <= b.faces.min() <= b.faces.max() < len(b.base) <= 65536:
-        raise ValueError("GNM 三角形頂點索引超出範圍。")
-    with path.open("wb") as dst:
-        dst.write(struct.pack("<4s5I", b"GNM4", 1, b.n, len(b.base), len(b.joints), len(b.faces)))
-        for array, dtype in (
-            (b.base, "<f4"),
-            (b.jac_v, "<f4"),
-            (b.joints, "<f8"),
-            (b.jac_j, "<f8"),
-            (b.faces, "<u2"),
-        ):
-            np.ascontiguousarray(array, dtype=dtype).tofile(dst)
 
 
 def project(b, x):
@@ -66,7 +37,7 @@ def project(b, x):
     return vertices, joints
 
 
-def fixtures(b, folder):
+def fixtures(b, folder, *, extended=False):
     info = json.loads(public_file(SAMPLE, "sample.json"))
     views = [read_view(io.BytesIO(public_file(SAMPLE, f))) for f in ("front.png", "side.png")]
     parameters, reference = {}, {"faces": b.faces}
@@ -84,8 +55,11 @@ def fixtures(b, folder):
         reference[name] = np.vstack(project(b, x))
     model = folder / "model.bin"
     write_model(model, b)
+    calibration = folder / "calibration.bin"
+    write_calibration(calibration)
     inputs = {
-        "schema": 1,
+        "schema": 2,
+        "coefficients_sha256": sha256(calibration),
         "model_sha256": sha256(model),
         "gnm_sha256": BODY.sha256,
         "calibration_sha256": result.calibration_sha256,
@@ -102,6 +76,7 @@ def fixtures(b, folder):
         "skeletal_modes": b.n_skel,
         "joint_names": list(b.g.joint_names),
         "parameters": parameters,
+        "pairs": write_pairs(folder, views, info, extended=extended),
     }
     write_json(folder / "parameters.json", inputs)
     np.savez(folder / "reference.npz", **reference)
@@ -139,7 +114,45 @@ def errors(actual, expected):
     }
 
 
-def compare(b, reference, actual):
+def path_error(points, path):
+    """Largest distance from a vertex of one tape to the other closed polygon."""
+    segment = np.roll(path, -1, axis=0) - path
+    diff = points[:, None, :] - path
+    length2 = np.sum(segment**2, axis=-1)
+    along = np.sum(diff * segment, axis=-1) / np.maximum(length2, 1e-24)
+    distance = np.linalg.norm(diff - segment * np.clip(along, 0, 1)[..., None], axis=-1)
+    return float(distance.min(axis=1).max())
+
+
+def check_tapes(b, coords, measured):
+    v = len(b.base)
+    values, tapes = measure(b, coords[:v], coords[v:])
+    bounds = torso_bounds(b, coords[v:], values["crotch_height"], tapes["hip"].path[0, 1])
+    if measured["values"].keys() != values.keys() or measured["paths"].keys() != tapes.keys():
+        raise ValueError("WASM 尺寸或量測線欄位不符。")
+    delta = {key: float(abs(measured["values"][key] - val) * 1000) for key, val in values.items()}
+    np.testing.assert_allclose(measured["bounds"], bounds, rtol=0, atol=LIMIT_MM / 1000)
+    if not all(np.isfinite(d) and d <= LIMIT_MM for d in delta.values()):
+        raise ValueError(f"WASM 尺寸不符，差值 (mm) {delta}")
+    for key, tape in tapes.items():
+        points = np.asarray(measured["paths"][key])
+        # Hulls can start at different vertices and omit collinear points.
+        if (
+            points.ndim != 2
+            or points.shape[1] != 3
+            or len(points) < 3
+            or not np.isfinite(points).all()
+        ):
+            raise ValueError(f"{key} 量測線無效。")
+        length = np.linalg.norm(points - np.roll(points, 1, axis=0), axis=1).sum()
+        np.testing.assert_allclose(length, values[key], atol=LIMIT_MM / 1000, rtol=0)
+        distance = 1000 * max(path_error(points, tape.path), path_error(tape.path, points))
+        if distance > LIMIT_MM:
+            raise ValueError(f"{key} 量測路徑最大偏差 {distance:.6g} mm。")
+    return delta
+
+
+def compare(b, reference, actual, measured=None):
     if not np.array_equal(reference["faces"], actual["faces"]):
         raise ValueError("三角形的索引或順序不同。")
     cases = {}
@@ -168,32 +181,10 @@ def compare(b, reference, actual):
                 k: abs(after[k] - val) * 1000 for k, val in before.items()
             },
         }
+        if measured is not None:
+            cases[name]["wasm_measurement_abs_mm"] = check_tapes(b, expected, measured[name])
+            cases[name]["measure_ms"] = measured[name]["time_ms"]
     return cases
-
-
-def build(folder, *, simd):
-    target = WASM / "target"
-    if simd:
-        target /= "simd128"
-    feature = "+simd128" if simd else "-simd128"
-    subprocess.run(
-        [
-            "cargo",
-            "rustc",
-            "--locked",
-            "--offline",
-            "--release",
-            "--target",
-            TARGET,
-            "--target-dir",
-            target,
-            "--",
-            f"-Ctarget-feature={feature}",
-        ],
-        cwd=WASM,
-        check=True,
-    )
-    shutil.copyfile(target / TARGET / "release" / "gnm_mesh.wasm", folder / "gnm_mesh.wasm")
 
 
 def read_mesh(path, reference):
@@ -209,7 +200,7 @@ def read_mesh(path, reference):
     return actual
 
 
-def evaluate(engine, folder, b, reference):
+def evaluate(engine, folder, b, reference, pair_refs):
     path = folder / "mesh.bin"
     runner = Path(__file__).with_suffix(".mjs")
     process = subprocess.run(
@@ -219,8 +210,9 @@ def evaluate(engine, folder, b, reference):
     )
     stats = json.loads(process.stdout)
     stats.update(summarize(stats.pop("times_ms")))
-    actual = read_mesh(path, reference)
-    stats["cases"] = compare(b, reference, actual)
+    actual = read_mesh(path, {**reference, **pair_refs[1]})
+    stats["cases"] = compare(b, reference, actual, stats.pop("measured"))
+    stats["fits"] = check_pairs(b, pair_refs, actual, stats.pop("pairs"))
     stats["faces_equal"] = True
     stats["mesh_sha256"] = sha256(path)
     np.savez(folder / f"{engine}.npz", **actual)
@@ -231,6 +223,17 @@ def evaluate(engine, folder, b, reference):
             f"  {name:14} 最大位移 (mm)  頂點 {case['vertices']['max_mm']:.6g}"
             f"  關節 {case['joints']['max_mm']:.6g}  身高差 {case['height_delta_mm']:.6g}"
         )
+    fits = list(stats["fits"].values())
+    stats["fit"] = {
+        **summarize([fit["fit_ms"] for fit in fits]),
+        "max_primary_cm": max(fit["max_primary_cm"] for fit in fits),
+        "max_all_cm": max(fit["max_all_cm"] for fit in fits),
+    }
+    print(
+        f"  {len(fits)} 次擬合   median {stats['fit']['median_ms']:.3f} ms"
+        f"   三圍最大差 {stats['fit']['max_primary_cm']:.6g} cm"
+        f"   全部最大差 {stats['fit']['max_all_cm']:.6g} cm"
+    )
     return stats
 
 
@@ -238,6 +241,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", action="store_true", help="另以現有 Chromium 執行同一份 WASM")
     parser.add_argument("--simd", action="store_true", help="啟用 WASM simd128，預設使用純量版")
+    parser.add_argument(
+        "--extended", action="store_true", help="另驗證第二組剪影、鏡像、模擬拍攝及純幾何模式"
+    )
     args = parser.parse_args()
     missing = [tool for tool in ("cargo", "rustc", "node") if shutil.which(tool) is None]
     if missing:
@@ -250,7 +256,8 @@ def main():
         folder.mkdir()
         build(folder, simd=args.simd)
         b = body()
-        inputs, reference = fixtures(b, folder)
+        inputs, reference = fixtures(b, folder, extended=args.extended)
+        pair_refs = references(folder, inputs["pairs"])
         timings = summarize(python_timing(b, inputs["parameters"]))
         sizes = {p.name: p.stat().st_size for p in folder.iterdir()}
         sizes["mesh.mjs"] = (WASM / "mesh.mjs").stat().st_size
@@ -260,7 +267,8 @@ def main():
             f"WASM {variant} {sizes['gnm_mesh.wasm']:,} bytes   model {sizes['model.bin']:,} bytes"
         )
         report = {
-            "schema": 1,
+            "schema": 2,
+            "extended": args.extended,
             "target": TARGET,
             "simd128": args.simd,
             "machine": platform.machine(),
@@ -270,6 +278,9 @@ def main():
             "model_sha256": inputs["model_sha256"],
             "parameters_sha256": sha256(folder / "parameters.json"),
             "reference_sha256": sha256(folder / "reference.npz"),
+            "fit_reference_sha256": sha256(folder / "fit_reference.npz"),
+            "coefficients_sha256": inputs["coefficients_sha256"],
+            "masks_sha256": sha256(folder / "masks.bin"),
             "wasm_sha256": sha256(folder / "gnm_mesh.wasm"),
             "sizes_bytes": sizes,
             "parameters": b.n,
@@ -277,13 +288,15 @@ def main():
             "joints": len(b.joints),
             "triangles": len(b.faces),
             "limit_mm": LIMIT_MM,
+            "primary_limit_cm": PRIMARY_CM,
+            "other_limit_cm": OTHER_CM,
             "warmup": WARMUP,
             "repeats": REPEATS,
             "python_projection": timings,
-            "node": evaluate("node", folder, b, reference),
+            "node": evaluate("node", folder, b, reference, pair_refs),
         }
         if args.browser:
-            report["chromium"] = evaluate("chromium", folder, b, reference)
+            report["chromium"] = evaluate("chromium", folder, b, reference, pair_refs)
             report["same_mesh_bytes"] = (
                 report["node"]["mesh_sha256"] == report["chromium"]["mesh_sha256"]
             )

@@ -11,6 +11,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 import gnm_wasm as wasm
+import gnm_wasm_parity as parity
 from gnm_model import body
 
 
@@ -28,10 +29,22 @@ class WasmTest(unittest.TestCase):
             model = folder / "model.bin"
             inputs = json.loads((folder / "parameters.json").read_text())
             self.assertEqual(inputs["model_sha256"], wasm.sha256(model))
+            self.assertEqual(inputs["coefficients_sha256"], wasm.sha256(folder / "calibration.bin"))
+            self.assertEqual(inputs["schema"], 2)
+            (pair,) = inputs["pairs"]
+            self.assertEqual(pair["key"], "bodym")
+            self.assertEqual([job["weight_kg"] for job in pair["jobs"]], [56.7, None])
+            regions = [pair["front"], pair["side"]]
+            sizes = [spec["width"] * spec["height"] for spec in regions]
+            self.assertEqual([spec["offset"] for spec in regions], [0, sizes[0]])
+            masks = np.fromfile(folder / "masks.bin", dtype="u1")
+            self.assertEqual(masks.size, sum(sizes))
+            np.testing.assert_array_equal(np.unique(masks), [0, 1])
             self.assertEqual(inputs["joint_names"], list(b.g.joint_names))
             with model.open("rb") as src:
                 self.assertEqual(
-                    struct.unpack("<4s5I", src.read(24)), (b"GNM4", 1, 115, 37105, 64, 74000)
+                    struct.unpack("<4s11I", src.read(48)),
+                    (b"GNM4", 2, 115, 37105, 64, 74000, 31750, 21, 14884, 23610, 7698, 8174),
                 )
                 src.seek(-b.faces.size * 2, 2)
                 np.testing.assert_array_equal(np.fromfile(src, "<u2"), b.faces.ravel())
@@ -46,6 +59,26 @@ class WasmTest(unittest.TestCase):
                     np.testing.assert_allclose(reference[name], coords, atol=1e-9, rtol=0)
                     if name.startswith("bodym"):
                         self.assertAlmostEqual(float(np.ptp(coords[: len(b.base), 1])), 1.74, 6)
+
+    def test_fit_limits_in_centimetres_for_each_dimension(self):
+        values = {key: 0.9 for key in (*parity.PRIMARY, *range(16))}
+        for key in values:
+            limit = 0.1 if key in parity.PRIMARY else 0.2
+            at_limit = {**values, key: 0.9 + limit / 100}
+            self.assertAlmostEqual(parity.measurement_errors(at_limit, values)[key], limit)
+            for delta in ((limit + 0.0001) / 100, np.nan):
+                with self.assertRaises(ValueError):
+                    parity.measurement_errors({**values, key: 0.9 - delta}, values)
+        with self.assertRaises(ValueError):
+            parity.measurement_errors({"chest": 0.9}, values)
+
+    def test_tape_distance_independent_of_polygon_origin_and_sampling(self):
+        square = np.array([[0.0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]])
+        path = np.vstack((square, [[0, 0.5, 0]]))[::-1]
+        self.assertEqual(wasm.path_error(path, square), 0)
+        self.assertEqual(wasm.path_error(square, np.roll(path, 2, axis=0)), 0)
+        path[0, 2] = 0.15
+        self.assertAlmostEqual(wasm.path_error(path, square), 0.15)
 
     def test_error_is_3d_distance_in_mm(self):
         expected = np.zeros((2, 3))

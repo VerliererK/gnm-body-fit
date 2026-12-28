@@ -3,20 +3,65 @@
 
 use std::cell::RefCell;
 
+mod features;
+mod inference;
+mod measure;
+mod normal;
+mod predict;
+mod profile;
+mod projection;
+mod solver;
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[repr(i32)]
+enum Failure {
+    Mask = 1,
+    Empty,
+    Area,
+    Small,
+    Missing,
+    Torso,
+    Duplicate,
+    TwoFront,
+    TwoSide,
+    Swapped,
+    NoPair,
+    Height,
+    Weight,
+    Calibration,
+    Prediction,
+    Section,
+    Fit,
+}
+
 const P: usize = 115;
 const V: usize = 37_105;
 const J: usize = 64;
 const F: usize = 74_000;
+const SKIN: usize = 31_750;
+const TORSO: usize = 14_884;
+const NECK: usize = 23_610;
+const LEG: usize = 7_698;
+const ARM: usize = 8_174;
+type Edge = [u16; 2];
+type Point = [f64; 3];
 
 // Little-endian layout written by scripts/gnm_wasm.py. Each basis row describes
 // one coordinate in XYZ order. The template vertices fit exactly in f32.
 #[repr(C)]
 struct Model {
-    header: [u32; 6],
+    header: [u32; 12],
     base: [f32; V * 3],
     jac_v: [[f32; P]; V * 3],
     joints: [f64; J * 3],
     jac_j: [[f64; P]; J * 3],
+    joint_ids: [u16; 12],
+    crotch: [u16; 21],
+    padding: [u16; 3],
+    torso: [Edge; TORSO],
+    neck: [Edge; NECK],
+    leg: [Edge; LEG],
+    arm: [Edge; ARM],
     faces: [u16; F * 3],
 }
 
@@ -25,12 +70,27 @@ impl Model {
         self.header
             == [
                 u32::from_le_bytes(*b"GNM4"),
-                1,
+                2,
                 P as u32,
                 V as u32,
                 J as u32,
                 F as u32,
+                SKIN as u32,
+                self.crotch.len() as u32,
+                TORSO as u32,
+                NECK as u32,
+                LEG as u32,
+                ARM as u32,
             ]
+            && self.joint_ids.iter().all(|&i| usize::from(i) < J)
+            && self.crotch.iter().all(|&i| usize::from(i) < SKIN)
+            && self
+                .torso
+                .iter()
+                .chain(&self.neck)
+                .chain(&self.leg)
+                .chain(&self.arm)
+                .all(|&[a, b]| a < b && usize::from(b) < SKIN)
             && self.faces.iter().all(|&i| usize::from(i) < V)
             && self
                 .base
@@ -59,7 +119,7 @@ fn dot<const N: usize>(a: &[f32; N], b: &[f32; N]) -> f32 {
     sums.iter().sum::<f32>() + a_tail.iter().zip(b_tail).map(|(x, y)| x * y).sum::<f32>()
 }
 
-fn project<const N: usize>(
+fn project_raw<const N: usize>(
     x: &[f64; N],
     base: &[f32],
     jac_v: &[[f32; N]],
@@ -78,8 +138,22 @@ fn project<const N: usize>(
     for ((j, &origin), row) in skeleton.iter_mut().zip(joints).zip(jac_j) {
         *j = origin + row.iter().zip(x).map(|(a, b)| a * b).sum::<f64>();
     }
+    output.iter().all(|v| v.is_finite())
+}
+
+fn project<const N: usize>(
+    x: &[f64; N],
+    base: &[f32],
+    jac_v: &[[f32; N]],
+    joints: &[f64],
+    jac_j: &[[f64; N]],
+    output: &mut [f64],
+) -> bool {
+    if !project_raw(x, base, jac_v, joints, jac_j, output) {
+        return false;
+    }
     // Both arrays share one ground translation, determined by the vertices.
-    let floor = vertices
+    let floor = output[..base.len()]
         .iter()
         .skip(1)
         .step_by(3)
@@ -95,15 +169,23 @@ fn project<const N: usize>(
 // pointer arguments, imports or callbacks. JS copies the model only once.
 thread_local! {
     static MODEL: RefCell<Model> = const { RefCell::new(Model {
-        header: [0; 6],
+        header: [0; 12],
         base: [0.; V * 3],
         jac_v: [[0.; P]; V * 3],
         joints: [0.; J * 3],
         jac_j: [[0.; P]; J * 3],
+        joint_ids: [0; 12],
+        crotch: [0; 21],
+        padding: [0; 3],
+        torso: [[0; 2]; TORSO],
+        neck: [[0; 2]; NECK],
+        leg: [[0; 2]; LEG],
+        arm: [[0; 2]; ARM],
         faces: [0; F * 3],
     }) };
     static X: RefCell<[f64; P]> = const { RefCell::new([0.; P]) };
     static OUTPUT: RefCell<[f64; (V + J) * 3]> = const { RefCell::new([0.; (V + J) * 3]) };
+    static RESULT: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
 }
 
 #[unsafe(no_mangle)]
@@ -124,6 +206,35 @@ pub extern "C" fn validate_model() -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn faces_ptr() -> *const u16 {
     MODEL.with_borrow(|m| m.faces.as_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn torso_ptr() -> *const Edge {
+    MODEL.with_borrow(|m| m.torso.as_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn result_ptr() -> *const f64 {
+    RESULT.with_borrow(|r| r.as_ptr())
+}
+
+// Variable-length reports use a separate buffer. JS reads it before the next
+// operation. Zero denotes a missing section or an invalid measurement.
+#[unsafe(no_mangle)]
+pub extern "C" fn measure_mesh() -> usize {
+    MODEL.with_borrow(|m| {
+        OUTPUT.with_borrow(|out| {
+            let (v, j) = out.as_chunks::<3>().0.split_at(V);
+            RESULT.with_borrow_mut(|r| {
+                r.clear();
+                if measure::measure(m, v, j, r).is_some() {
+                    r.len()
+                } else {
+                    0
+                }
+            })
+        })
+    })
 }
 
 #[unsafe(no_mangle)]

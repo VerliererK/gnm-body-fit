@@ -1,5 +1,4 @@
-// Local runner for gnm_wasm.py. Only load the model, parameters and WASM.
-// Python receives the raw arrays and performs all reference comparisons.
+// Local runner for gnm_wasm.py. No Python reference outputs are exposed to WASM.
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -8,14 +7,18 @@ import { fileURLToPath } from 'node:url';
 // This same function runs inside Node and in the Chromium page.
 async function run({ engine, inputs, folder, warmup, repeats }) {
     const browser = engine === 'chromium';
-    const { loadBody } = await import(browser ? '/mesh.mjs' : '../wasm/mesh.mjs');
+    const { createEngine } = await import(browser ? '/mesh.mjs' : '../wasm/mesh.mjs');
     const read = browser
         ? async name => new Uint8Array(await (await fetch('/' + name)).arrayBuffer())
         : async name => (await import('node:fs/promises')).readFile(folder + '/' + name);
     const wasm = await read('gnm_mesh.wasm');
     const model = await read('model.bin');
+    const coefficients = await read('calibration.bin');
+    const masks = await read('masks.bin');
     const start = performance.now();
-    const body = await loadBody(wasm, model, inputs.model_sha256);
+    const core = await createEngine(wasm);
+    await core.loadCalibration(coefficients, inputs.coefficients_sha256);
+    const body = await core.loadModel(model, inputs.model_sha256);
     const init_ms = performance.now() - start;
     const xs = Object.values(inputs.parameters);
     const times = [];
@@ -25,10 +28,41 @@ async function run({ engine, inputs, folder, warmup, repeats }) {
         body.generate(x);
         times.push(performance.now() - t);
     }
-    const arrays = [body.faces];
-    for (const x of xs) {
+    const arrays = [body.faces.slice()];
+    const measured = {};
+    for (const [name, x] of Object.entries(inputs.parameters)) {
         const { vertices, joints } = body.generate(x);
         arrays.push(vertices.slice(), joints.slice());
+        const t = performance.now();
+        measured[name] = body.measure();
+        measured[name].time_ms = performance.now() - t;
+    }
+    // Independently solve for the shape using the silhouettes and stature.
+    const pairs = {};
+    for (const pair of inputs.pairs) {
+        const entry = { fits: {} };
+        const t0 = performance.now();
+        for (const view of ['front', 'side']) {
+            const { offset, width, height } = pair[view];
+            const mask = masks.subarray(offset, offset + width * height);
+            const profile = core.setMask(view, width, height, mask);
+            entry[view] = ['width', 'span', 'total', 'centre', 'count'].flatMap(k => Array.from(profile[k]));
+        }
+        entry.profile_ms = performance.now() - t0;
+        const { full, compact } = core.descriptors();
+        entry.features = [...full, ...compact];
+        for (const job of pair.jobs) {
+            const t = performance.now();
+            const result = body.fit(pair.height_cm, job.weight_kg, job.geometry);
+            const time_ms = performance.now() - t;
+            const { vertices, joints, values, steps, flags, cameras, targets, score, parameters } = result;
+            arrays.push(vertices.slice(), joints.slice());
+            entry.fits[job.key] = {
+                values, targets, flags, steps, cameras, score, time_ms,
+                parameters: Array.from(parameters),
+            };
+        }
+        pairs[pair.key] = entry;
     }
     const blob = new Blob(arrays);
     // Playwright transports JSON values. Encode after timing the WASM calls.
@@ -45,6 +79,8 @@ async function run({ engine, inputs, folder, warmup, repeats }) {
             init_ms,
             first_ms: times[0],
             times_ms: times.slice(warmup),
+            measured,
+            pairs,
         },
     };
 }
@@ -62,6 +98,8 @@ async function inChromium(options) {
             ['/mesh.mjs', fileURLToPath(new URL('../wasm/mesh.mjs', import.meta.url))],
             ['/gnm_mesh.wasm', join(options.folder, 'gnm_mesh.wasm')],
             ['/model.bin', join(options.folder, 'model.bin')],
+            ['/calibration.bin', join(options.folder, 'calibration.bin')],
+            ['/masks.bin', join(options.folder, 'masks.bin')],
         ]);
         await page.route('**/*', route => {
             const url = new URL(route.request().url());

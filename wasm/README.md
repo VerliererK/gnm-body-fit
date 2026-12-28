@@ -1,6 +1,11 @@
-# Phase 2A · 在本機比對 Python 與 WASM 網格
+# Phase 2A · 從剪影擬合到網格量測
 
-這一步從 [Python 求解器](../scripts/gnm_solver.py) 已決定身高的 `fit.x` 開始。Rust 在 WASM 中生成固定 A 姿勢的頂點與關節，找出最低頂點，對兩者套用同一個 Y 平移。三角形沿用 GNM Body V4 的完整拓撲。剪影處理、尺寸預測、Gauss–Newton 擬合與量測仍由 Python 執行。既有工作台和線上 Demo 都不載入這個模組。
+使用同一組固定 A 姿勢的 GNM Body V4 基底，分兩條路徑驗證 Rust 編譯成的 WASM。
+
+1. 給定 [Python 求解器](../scripts/gnm_solver.py) 的 `fit.x`，生成頂點和關節、對齊地面、量 19 項尺寸，並將 11 條皮尺路徑與 Python 對照。
+2. 只給定正側面二值剪影、身高與選填體重，由 WASM 重新取 200 列輪廓、選擇完整或精簡版特徵、取得 BodyM v3 目標值，執行最多 9 步 Gauss–Newton 擬合，再從完成的網格取尺寸。這條路徑不讀第一步的參數或 Python 參考解。
+
+這裡檢查的是在**相同剪影**下兩份實作的數值差異。照片解碼與去背的差異、實拍與真人皮尺的差距需要分開評估。
 
 ## 重跑
 
@@ -16,7 +21,7 @@ rustup target list --installed
 
 ```bash
 .venv/bin/python scripts/gnm_wasm.py --browser
-.venv/bin/python scripts/gnm_wasm.py --browser --simd
+.venv/bin/python scripts/gnm_wasm.py --browser --simd --extended
 ```
 
 每次通過會在 `outputs/evaluation/wasm/mesh_<時間戳>/` 留下獨立結果。失敗時以非零狀態結束。相關測試可分開執行，最後一行使用最近一次成功的結果。
@@ -32,27 +37,45 @@ node tests/wasm_smoke.mjs "$(printf '%s\n' outputs/evaluation/wasm/mesh_* | sort
 | 檔案 | 內容 |
 | --- | --- |
 | `gnm_mesh.wasm`、`model.bin` | Rust release 模組與共用基底。模型不含案例的 `fit.x` 或擬合後座標 |
+| `calibration.bin` | 由隨附 BodyM v3 權重無損轉成固定順序的 f32 陣列，欄位見 [export](../scripts/gnm_wasm_assets.py) 和 [predict.rs](src/predict.rs) |
+| `masks.bin` | 各組正面、側面遮罩連續排列。每像素一個 byte，背景 0、人物 1 |
 | `parameters.json` | 四組 115 維參數、模型 SHA-256、座標約定、關節名稱與公開輸入來源 |
 | `reference.npz` | Python 基準。公開案例直接取 `fit.vertices`、`fit.joints` |
+| `fit_reference.json`、`fit_reference.npz` | Python 從同一份遮罩擬合的參數、尺寸、診斷與座標 |
 | `node.npz`、選用的 `chromium.npz` | 從各自的 WASM memory 讀回的實際陣列 |
 | `report.json` | 各案例的誤差、拓撲檢查、計時、大小、版本與摘要 |
 
 `bodym` 使用 [BodyM 第一組公開剪影](../examples/bodym/sample.json)、174 cm 和 56.7 kg，`bodym_height` 省略體重。Python 只讀通過摘要驗證的 `sample.json`、`front.png`、`side.png`，不讀掃描標註。`zero` 是全零向量，`synthetic` 以固定 seed 2026 產生。模型資產、生成網格與評估報告保留在 Git 以外。BodyM 範例與校正限非商業研究，授權見[第三方聲明](../models/licenses/NOTICE.md)。
 
+預設另做 2 次完整擬合。`--extended` 包括同一個人的第二組剪影、左右翻轉的側面、4 組[模擬拍攝](../scripts/gnm_simulation.py)及第一組的純幾何模式，均比較有、無體重，共 16 次。所有輸入的長寬、位移與任務順序見 `parameters.json` 的 `pairs`。
+
 [模型](../scripts/gnm_model.py) 的 `fit.x` 依序含 15 個 skeletal PCA 與 100 個 body 係數。SVD 方向可能因環境而異，請配對同一次輸出的基底與參數。工作台 `parameters.npz` 的 352 維 `identity` 由 `fit.x @ b.mapping` 得到，無法直接傳給這個介面。相機參數和體重不參與這一步。
 
 ```js
-import { loadBody } from './wasm/mesh.mjs';
+import { createEngine } from './wasm/mesh.mjs';
 
-// wasm 和 model 為 Uint8Array，inputs 為解析後的 parameters.json。
-const body = await loadBody(wasm, model, inputs.model_sha256);
-const { vertices, joints } = body.generate(inputs.parameters.bodym);
-const faces = body.faces;
+// wasm、coefficients、model、masks 為 Uint8Array，inputs 為解析後的 parameters.json。
+const engine = await createEngine(wasm);
+const pair = inputs.pairs[0];
+for (const view of ['front', 'side']) {
+    const { width, height, offset } = pair[view];
+    const mask = masks.subarray(offset, offset + width * height);
+    const profile = engine.setMask(view, width, height, mask);
+    console.log(profile.flags);
+}
+const observations = engine.observe();
+await engine.loadCalibration(coefficients, inputs.coefficients_sha256);
+const body = await engine.loadModel(model, inputs.model_sha256);
+const fitted = body.fit(pair.height_cm, pair.jobs[0].weight_kg);
+console.log(fitted.values.waist * 100); // cm
+const vertices = fitted.vertices.slice();
+const { joints } = body.generate(inputs.parameters.bodym);
+const { values, paths, bounds } = body.measure();
 ```
 
-模組沒有 host imports。JS 用 Web Crypto 核對摘要，WASM 檢查格式、有限值與索引範圍。頂點和關節都是 `Float64Array` 的 XYZ 三元組，以 m 為單位，+Y 向上、+Z 向前。下次 `generate` 會重用記憶體，要保留前一次結果請先 `.slice()`。三角形為從 0 起算的 `Uint16Array`。三份 NPZ 都用 `faces` 存索引，每個案例鍵的前 37,105 列是頂點，後 64 列是關節。用 `np.load(..., allow_pickle=False)` 讀取。
+模組沒有 host imports。JS 用 Web Crypto 核對摘要，WASM 檢查格式、有限值與索引範圍。頂點和關節都是 `Float64Array` 的 XYZ 三元組，以 m 為單位，+Y 向上、+Z 向前。`body.faces` 和 `body.torsoEdges` 使用從 0 起算的 `Uint16Array`。每次呼叫都可能重用或擴展 WASM memory，保留網格、關節或索引時先 `.slice()`。每個案例鍵的前 37,105 列是頂點，後 64 列是關節。用 `np.load(..., allow_pickle=False)` 讀取。
 
-`model.bin` 使用 little-endian 與 C 順序。開頭是 `GNM4` 及五個 `u32`，依序為版本 1、參數數量 P、頂點數 V、關節數 J、三角形數 F。後續陣列按 [Rust Model](src/lib.rs) 排列。
+`model.bin` 使用 little-endian 與 C 順序。開頭是 `GNM4` 及 11 個 `u32`，依序為版本 2、參數數量 P、頂點數 V、關節數 J、三角形數 F、皮膚頂點數、胯下頂點數和 4 組邊的數量。後續陣列按 [Rust Model](src/lib.rs) 排列。
 
 | 欄位 | 型別 | 形狀 |
 | --- | --- | --- |
@@ -60,10 +83,13 @@ const faces = body.faces;
 | `jac_v` | f32 | V × 3 × P |
 | `joints` | f64 | J × 3 |
 | `jac_j` | f64 | J × 3 × P |
+| `joint_ids`、`crotch`、`padding` | u16 | 12、21、3 |
+| `torso`、`neck`、`leg`、`arm` | u16 端點索引對 | 14,884、23,610、7,698、8,174 對 |
 | `faces` | u16 | F × 3 |
 
 ## 如何解讀結果
 
 - 對同索引的點直接計算 3D 歐氏距離，不重新對齊。分別記錄最大值、RMS、p95 和最大值的索引。三角形 74,000 筆須逐項同序。頂點、關節的最大位移、身高差及最低點距地面的絕對值各須 ≤ 0.003 mm。這是本階段參照 [Python 數值測試](../tests/test_numerics.py) 所選的工程容差。
-- `python_measurement_abs_mm` 是 Python 的 `gnm_measure.measure` 分別量兩份網格所得的 19 項差值，用來觀察誤差傳遞。這些數字不能表示真人尺寸誤差，也不能驗證尚未移植的 WASM 量測程式。
+- `python_measurement_abs_mm` 是 Python 分別量兩份網格所得的 19 項差值。`wasm_measurement_abs_mm` 使用 WASM 量自己的網格，和 Python 基準比較。另核對每條皮尺的長度、兩個方向的頂點到線段距離和軀幹高度範圍，容差均為 0.003 mm。
+- `fits` 記錄各組擬合的逐項差值，`fit` 為彙總。胸、參考腰、臀圍各需在 0.1 cm 以內，其他 16 項各需在 0.2 cm 以內。另核對輪廓、特徵、回歸目標、警示和回傳參數重建的座標。`fit_ms` 包含預測、求解、量測與讀取結果，另列的 `profile_ms` 是兩張遮罩的處理時間。
 - Python 限單執行緒 BLAS。兩邊都輪流使用四組參數，暖機 5 次後計時 30 次，報告 median 和 p95。計時涵蓋網格、關節與落地，WASM 含參數寫入。排除檔案讀取、擬合、序列化與量測。`init_ms` 另計 WASM 編譯實例化、模型摘要、複製與檢查，`first_ms` 是首次生成。`memory_bytes` 僅計 WASM linear memory，瀏覽器載入資產時還有額外用量。
