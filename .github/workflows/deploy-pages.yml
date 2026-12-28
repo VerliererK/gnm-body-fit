@@ -1,4 +1,4 @@
-name: Publish demo to GitHub Pages
+name: Publish GNM Body Fit to GitHub Pages
 
 on:
   push:
@@ -9,9 +9,14 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "examples/bodym/**"
+      - "examples/comfi/**"
       - "models/*.npz"
+      - "models/licenses/**"
       - "scripts/**"
-      - "tests/test_demo.py"
+      - "wasm/**"
+      - "tests/test_pages.py"
+      - "tests/test_wasm.py"
+      - "tests/wasm_smoke.mjs"
   workflow_dispatch:
 
 permissions: {}
@@ -38,14 +43,20 @@ jobs:
         with:
           version: "0.13.5"
       - run: uv sync --locked
-      - name: Verify and build the public BodyM example
+      - name: Verify the Rust solver against Python
         run: |
-          PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_demo.py -v
-          .venv/bin/python scripts/gnm_demo.py
-          install -Dm644 outputs/samples/demo/index.html "$RUNNER_TEMP/site/index.html"
+          rustup target add wasm32-unknown-unknown
+          cargo test --manifest-path wasm/Cargo.toml --locked --offline
+          PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_wasm.py -v
+          .venv/bin/python scripts/gnm_wasm.py --simd --extended
+          node tests/wasm_smoke.mjs outputs/evaluation/wasm/mesh_*
+      - name: Package the public browser application
+        run: |
+          PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.py -v
+          .venv/bin/python scripts/gnm_pages.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: ${{ runner.temp }}/site
+          path: outputs/samples/pages
 
   deploy:
     needs: build
@@ -58,6 +69,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy the standalone demo
+      - name: Deploy the browser application
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
