@@ -7,6 +7,12 @@
 - [Google GNM](https://github.com/google/GNM/tree/69a73d4e70c0daacdb2af9e71cc8e52260868781) 與 [GNM Body V4 權重](https://huggingface.co/google/gnm-v4/tree/8d61589a34a9d2edbaf29a36bf280421f3aab632)，Google，Apache-2.0。詳見 [GNM-LICENSE.txt](GNM-LICENSE.txt)，包含 Salvador Medina 的 MIT 授權聲明。Google 模型卡要求學術研究引用 Ploumpis 等人，[*GNM Head: A Generative aNthropometric Model of the human head*](https://arxiv.org/abs/2607.23687)。本專案使用 Body 變體。
 - [PP-MattingV2](https://github.com/PaddlePaddle/PaddleSeg/tree/develop/Matting) 由 PaddleSeg 團隊提供。[t04glovern 轉換的 ONNX](https://huggingface.co/t04glovern/ppmattingv2-human-onnx/tree/4bf7a0e78b8bd81d1c3e6560a1471d91251374c1) 採用 Apache-2.0。詳見 [PP-MattingV2-LICENSE.txt](PP-MattingV2-LICENSE.txt)。
 
+## 瀏覽器版發行內容
+
+[GitHub Pages](https://verliererk.github.io/gnm-body-fit/) 的建置包另提供 GNM Body V4 經本專案轉換的 115 維固定姿勢基底、關節、拓撲與量測分區，PP-MattingV2 的原始 ONNX，以及轉為瀏覽器二進位格式的研究校正權重。授權文字與來源隨網站提供。BodyM 相關權重與範例限非商業研究。
+
+瀏覽器版使用 [Microsoft ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1)，MIT 授權。建置包從已核對摘要的 npm 發行檔取得 WASM 執行環境，並附上 [MIT 授權](https://github.com/microsoft/onnxruntime/blob/v1.31.1/LICENSE) 和 [第三方聲明](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt)，檔名分別為 `onnxruntime-LICENSE.txt` 和 `onnxruntime-ThirdPartyNotices.txt`。
+
 ## 隨附的研究權重與範例
 
 - [BodyM](https://registry.opendata.aws/bodym/) 的真人剪影、身高、體重及掃描標註由 Amazon Science 提供，採用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)。研究校正權重 `bodym_v3.npz` 由這批資料與另行模擬的 GNM 樣本訓練。頭腳缺漏提醒 `coverage_v1.npz` 使用 train 剪影、GNM 模擬與這兩類剪影的截短版本。相機俯仰提醒及選用校正 `perspective_v1.npz` 以 GNM 合成投影訓練，並使用 BodyM train 的正側面剪影做正則化。這三份權重均隨專案提供，適用上述非商業授權。`examples/bodym/` 隨附同一位受試者的前兩組 BodyM Test-B 示範剪影，第一組 photo ID 為 `d151534ec2286935a58485f594f95464`，第二組為 `8659001c5f3d675871b418c374b886d0`。四張 PNG 未修改，身高與體重擷取自公開欄位。`reference.csv` 使用本機代號與重新命名的欄位，數值四捨五入至小數點後六位。請將校正權重與示範內容限於非商業研究使用。引用 Ruiz 等人，[*Human Body Measurement Estimation with Adversarial Augmentation*](https://arxiv.org/abs/2210.05667)。

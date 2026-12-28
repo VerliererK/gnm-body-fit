@@ -1,16 +1,27 @@
 # GNM Body Fit
 
-**[Live demo](https://verliererk.github.io/gnm-body-fit/)** · [Quick start](#quick-start) · [繁體中文](README.zh-TW.md)
+**[Open the browser app](https://verliererk.github.io/gnm-body-fit/?lang=en)** · [Quick start](#quick-start) · [Python studio](#python-studio) · [繁體中文](README.zh-TW.md)
 
 Build a personal 3D body model from **height, a front photo and a 90° side photo**. Weight is optional. The app runs locally and fits Google GNM Body V4 to the visible outline of close-fitting clothing. It prioritizes chest, waist and hip circumferences and also estimates limb dimensions and body proportions.
 
 The result is a static A-pose mesh with a generic head and a plain surface. The fit follows the clothing outline without inferring details underneath.
 
-The live demo lets you rotate a precomputed BodyM example and move a virtual tape around the torso. To fit your own photos, run the local studio.
+Open the browser app on a phone or computer to take photos, choose images or try a public example. Background removal, silhouette checks, 3D fitting and measurements all run on your device.
 
 > **Non-commercial research only.** The bundled calibration models use [BodyM](https://registry.opendata.aws/bodym/) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Use adult photos with permission. Check important measurements with a tape at the same height.
 
-![The local studio showing two COMFI photos, a fitted mesh and measurement lines](docs/real-en.png)
+## Quick start
+
+1. Open the [English app](https://verliererk.github.io/gnm-body-fit/?lang=en). Select **Try a sample** to fit the public BodyM silhouettes. Use the adjacent arrow to try background removal on COMFI photos.
+2. For your own photos, enter barefoot height in cm. Weight in kg is optional. Select **See guide** and set the phone level at waist height about 3–4 m away.
+3. Take a front and a 90° side photo, or choose them from your device. The camera offers a timer and optional **Live tips**. Check and edit both masks against the originals. The tips use outlines, so check the turn and head-to-toe coverage yourself.
+4. Select **Build 3D model**. Choose a girth to locate it or **Move the tape** to try a different level. Download GLB, OBJ, CSV or JSON before clearing the session.
+
+First use downloads about 106 MB for photos, or 56 MB for binary or transparent inputs. **Offline access** lets you download all public assets over Wi-Fi. Wait for confirmation before disconnecting. The browser may evict caches under storage pressure or when clearing site data.
+
+GitHub Pages serves static files. The app keeps your photos, inputs and model in this tab without uploading or caching them. Reloading loses the session. Keep any downloads private. Use a recent browser with WebAssembly SIMD. Try JPEG or PNG if your browser cannot open HEIC.
+
+![The local Python studio showing two COMFI photos, a fitted mesh and measurement lines](docs/real-en.png)
 
 *The [COMFI demo](examples/comfi/sample.json) uses two public frames with additional face blur. Its near-side view comes from a walking sequence. The reference values cover four limb segments.*
 
@@ -18,7 +29,7 @@ The live demo lets you rotate a precomputed BodyM example and move a virtual tap
 
 - Inspect and edit the front and side silhouettes against the original photos.
 - Explore **19 measurements**, including 11 circumferences. Move a horizontal tape up the torso to see how circumference, width and depth change with height.
-- Export GLB or OBJ, download the measurements as CSV or JSON, and reopen the result in an offline 3D viewer.
+- Export GLB or OBJ and download CSV or JSON measurements. The Python studio also offers a full ZIP and a standalone offline viewer.
 
 | Photo overlay | Horizontal tape |
 | --- | --- |
@@ -26,7 +37,7 @@ The live demo lets you rotate a precomputed BodyM example and move a virtual tap
 
 The green outline shows how the model fits each photo. The orange line marks the reference waist. At that same height, **105.9 cm** above the floor, the model estimates a circumference of **78.3 cm**. COMFI provides no measured waist for comparison.
 
-## Quick start
+## Python studio
 
 Use Python 3.12, [uv](https://docs.astral.sh/uv/), Git and a browser. Run these commands from the project root in a POSIX shell.
 
@@ -47,7 +58,7 @@ The server listens on loopback and processes uploads in memory. Downloads and CL
 
 ### Standalone demo
 
-After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/samples/demo/index.html` in a browser. This bilingual file contains a precomputed model from one public BodyM example. You can rotate the model, inspect the measurements and move the tape offline. Fitting your own photos requires the local studio.
+After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/samples/demo/index.html` in a browser. This bilingual file contains a precomputed model from one public BodyM example. You can rotate the model, inspect the measurements and move the tape offline. Use the browser app or local studio to fit your own photos.
 
 ## Taking the photos
 
@@ -56,7 +67,7 @@ After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/sample
 - **Front** — stand with feet hip-width apart. Hold arms about 25–35° away from your sides so the waist stays visible.
 - **Side** — turn shoulders and hips together by 90° in either direction. Align your feet and relax your arms. Retake the shot if the torso twists or the outline is obscured.
 
-Use original JPEG, HEIC/HEIF, PNG, WebP or AVIF files. Transparent images and binary silhouettes also work.
+The Python studio accepts JPEG, HEIC/HEIF, PNG, WebP and AVIF. Browser image support varies by device. Both accept transparent images and binary silhouettes.
 
 ## Command line
 
@@ -111,6 +122,8 @@ MAE averages the absolute errors for chest, reference waist and hips. A capture 
 | Two-view geometry | Different cross-sections can share the same width and depth. GNM limits the possible shapes to those its model can represent. |
 
 ## Development and attribution
+
+See [building and testing the browser app](docs/browser.md) and [WASM parity](wasm/README.md) for instructions. Numerical differences between the implementations are separate from errors against real measurements.
 
 ```bash
 PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -v

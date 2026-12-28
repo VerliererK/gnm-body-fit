@@ -9,7 +9,7 @@
 
 ## 重跑
 
-從專案根目錄執行。使用[現有 Python 環境](../README.zh-TW.md#快速開始)、Rust 1.88 以上、`wasm32-unknown-unknown` target 和 Node.js 22 以上。確認 `cargo`、`rustc`、`node` 都在 `PATH`。Rust crate 無第三方相依，使用 `--locked --offline` 編譯。Python 會按[專案規則](../models/README.md)尋找與驗證 GNM 權重，缺少時會下載。
+從專案根目錄執行。使用[現有 Python 環境](../README.zh-TW.md#python-工作台)、Rust 1.88 以上、`wasm32-unknown-unknown` target 和 Node.js 22 以上。確認 `cargo`、`rustc`、`node` 都在 `PATH`。Rust crate 無第三方相依，使用 `--locked --offline` 編譯。Python 會按[專案規則](../models/README.md)尋找與驗證 GNM 權重，缺少時會下載。
 
 ```bash
 rustup target list --installed
@@ -71,6 +71,7 @@ console.log(fitted.values.waist * 100); // cm
 const vertices = fitted.vertices.slice();
 const { joints } = body.generate(inputs.parameters.bodym);
 const { values, paths, bounds } = body.measure();
+const rows = body.torsoProfile(bounds); // 0.5 cm 間距，維度為 cm，path_xz_m 為 m
 ```
 
 模組沒有 host imports。JS 用 Web Crypto 核對摘要，WASM 檢查格式、有限值與索引範圍。頂點和關節都是 `Float64Array` 的 XYZ 三元組，以 m 為單位，+Y 向上、+Z 向前。`body.faces` 和 `body.torsoEdges` 使用從 0 起算的 `Uint16Array`。每次呼叫都可能重用或擴展 WASM memory，保留網格、關節或索引時先 `.slice()`。每個案例鍵的前 37,105 列是頂點，後 64 列是關節。用 `np.load(..., allow_pickle=False)` 讀取。

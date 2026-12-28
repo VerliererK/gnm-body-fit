@@ -1,0 +1,51 @@
+# 瀏覽器版建置與驗收
+
+[繁體中文版](https://verliererk.github.io/gnm-body-fit/?lang=zh-TW) · [English app](https://verliererk.github.io/gnm-body-fit/?lang=en) · [Python 工作台](../README.zh-TW.md#python-工作台) · [WASM 數值比對](../wasm/README.md)
+
+## 在本機建置
+
+從專案根目錄執行。使用 Python 3.12、uv、Rust 1.88 以上和 `wasm32-unknown-unknown` target。先用 `rustup target list --installed` 檢查，缺少時執行 `rustup target add wasm32-unknown-unknown`。
+
+```bash
+uv sync --locked
+.venv/bin/python scripts/gnm_pages.py
+.venv/bin/python -m http.server 8766 --bind 127.0.0.1 --directory outputs/samples/pages
+```
+
+開啟 [http://127.0.0.1:8766/](http://127.0.0.1:8766/)。只提供 `outputs/samples/pages/` 這個靜態目錄。重新建置會替換該目錄。網站需要 HTTPS 或 loopback 才能使用相機、Web Crypto 和 service worker。測試更新時請關閉舊分頁再開啟，既有分頁會繼續使用它載入的版本。
+
+[建置腳本](../scripts/gnm_pages.py)以固定清單打包前端與兩組已驗證的公開範例。首次建置需要網路下載 [GNM、PP-MattingV2](../models/README.md)、ONNX Runtime Web 的固定版本和授權文字。每個下載檔都核對大小和 SHA-256。建置時只從 npm 壓縮檔取出指定檔案，不執行套件安裝腳本。Rust crate 使用 `--locked --offline`，不需要額外 crate。
+
+## 運算與隱私
+
+| 步驟 | 實作 |
+| --- | --- |
+| 相機與選圖 | 取得單張已轉正的影像，長邊最多 1,800 px。只把畫面像素交給本機處理。手機的影像格式與相機權限取決於瀏覽器 |
+| 去背 | 一般照片使用 PP-MattingV2 和單執行緒 ONNX Runtime Web WASM。透明與黑白圖可跳過這一步。即時提醒採用較低解析度，正式擬合重新取得剪影 |
+| 檢查 | 提取最大連通區的 200 層輪廓，檢查截邊、手臂間隙、腳距與視角。檢查結果限於可見輪廓，無法確認實際關節角度 |
+| 擬合 | Rust WASM 由兩張剪影、身高和選填體重求解 115 維 GNM 參數。支援 SIMD 和純量版。PP-MattingV2 的 Web runtime 需要 SIMD |
+| 匯出 | 以完成的網格顯示 3D 皮尺。GLB 和 OBJ 採用公尺，CSV、JSON 顯示公分。JSON 含身高、選填體重與診斷資訊。匯出檔請妥善保存 |
+
+應用程式不會上傳照片、輸入值或模型。網路請求用來取得同站的公開檔案。GitHub Pages 會收到一般網站的請求資訊。語言切換使用 `?lang=en` 或 `?lang=zh-TW`。service worker 只快取建置清單中的公開資產，模型檔名含摘要，讀取大型資產時會再次核對摘要。完整離線使用請先開啟「離線使用」面板並等候下載完成。快取是否保留取決於瀏覽器的儲存政策。
+
+「清除」會關閉運算 worker、移除當次結果、清空縮圖與欄位。切到背景時相機會停止。相簿原檔、主動下載的 CSV、JSON、GLB、OBJ 繼續由使用者保管。
+
+## 可重跑的測試
+
+[數值驗證](../wasm/README.md)需要 Node.js 22 以上。下列瀏覽器測試另外需要已安裝的 Chromium 和 `playwright-core`。將 `CHROMIUM_EXECUTABLE` 設為已安裝瀏覽器的絕對路徑，若 Node.js 無法解析套件，另設 `PLAYWRIGHT_CORE`。
+
+```bash
+PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.py -v
+.venv/bin/python scripts/gnm_wasm.py --browser --simd --extended
+node tests/pages_smoke.mjs http://127.0.0.1:8766/
+node tests/pages_camera.mjs http://127.0.0.1:8766/
+```
+
+- `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、修正剪影、皮尺、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
+- `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
+- 兩個指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，以新的 Chromium 使用者環境驗收已發布的版本。
+- 同剪影與 Python 的胸、參考腰、臀圍各需在 0.1 cm 內，其他各項在 0.2 cm 內。此門檻是數值一致性要求。與人體實測的差異請見[驗證指南](validation.md#如何解讀)。
+
+## 發布範圍
+
+[GitHub Actions](../.github/workflows/deploy-pages.yml)在 `main` 更新涉及建置的檔案時先跑 Rust、Python 及 JS 的移植測試，再推送單獨的網站目錄到 GitHub Pages。研究資料、參考尺寸、Python 工作台的輸出及個人照片都不列入建置。網站公開的模型包含由 GNM Body V4 轉換的固定姿勢基底、由 BodyM 與模擬樣本訓練的校正係數及 PP-MattingV2 ONNX。BodyM 的示範內容和校正限非商業研究。詳見[第三方授權](../models/licenses/NOTICE.md)。

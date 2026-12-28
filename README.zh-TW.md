@@ -1,16 +1,27 @@
 # GNM Body Fit
 
-**[線上互動 Demo](https://verliererk.github.io/gnm-body-fit/?lang=zh-TW)** · [快速開始](#快速開始) · [English](README.md)
+**[開啟瀏覽器版](https://verliererk.github.io/gnm-body-fit/?lang=zh-TW)** · [快速開始](#快速開始) · [Python 工作台](#python-工作台) · [English](README.md)
 
 用**身高、正面照和 90° 側面照**建立個人的 3D 身形，唯一選填資料是體重。程式在本機執行，以 Google GNM Body V4 擬合貼身衣物的可見輪廓，優先估計胸圍、腰圍與臀圍，兼顧四肢尺寸和全身比例。
 
 輸出為標準 A 姿勢、通用頭部、素色表面的靜態網格。模型沿著衣物外輪廓擬合，不推測衣物下的細節。
 
-線上 Demo 可旋轉預先建立的 BodyM 範例模型，並移動水平皮尺量測軀幹。使用自己的照片建模時，請啟動本機工作台。
+在手機或電腦上開啟瀏覽器版，即可拍照、選圖或試用公開範例。照片去背、剪影檢查、3D 擬合及尺寸量測都在裝置內完成。
 
 > **僅供非商業研究。** 隨附的校正模型使用 [BodyM](https://registry.opendata.aws/bodym/) 資料，適用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)。請使用本人或已取得授權的成人照片。重要尺寸請在相同高度用皮尺複核。
 
-![本機工作台顯示 COMFI 正側面照片、3D 身形與量測線](docs/real.png)
+## 快速開始
+
+1. 開啟[繁體中文版](https://verliererk.github.io/gnm-body-fit/?lang=zh-TW)。按「試用範例」直接擬合 BodyM 剪影，或按旁邊的箭頭選 COMFI 實拍去背。
+2. 使用自己的照片時，填入赤腳身高（cm）。體重（kg）可留空。先看「圖解教學」，把手機固定在腰部高度，距離約 3–4 m。
+3. 拍攝正面和 90° 側面，或從相簿選圖。自拍可用倒數和「即時提醒」。每張照片都能對照原圖檢查、補回或擦除剪影。提醒依輪廓判斷，請自行確認轉身角度和頭腳完整性。
+4. 按「建立 3D 身形」，點選圍度或開啟水平皮尺。需要保留結果時，先下載 GLB、OBJ、CSV 或 JSON，再按「清除」。
+
+首次處理一般照片需下載約 106 MB 的程式與模型，使用黑白剪影或透明背景約 56 MB。可在「離線使用」先下載全部公開資產，待顯示已備妥後再斷網。瀏覽器可能因空間不足或清除網站資料而移除快取。
+
+GitHub Pages 提供公開靜態檔案。瀏覽器版不會上傳個人照片、輸入值或模型，也不會將它們存入網站快取。重整頁面會丟失當次內容，已下載的檔案仍由使用者保管。建議使用支援 WebAssembly SIMD 的新版瀏覽器，若無法開啟 HEIC，請改用 JPEG 或 PNG。
+
+![本機 Python 工作台顯示 COMFI 正側面照片、3D 身形與量測線](docs/real.png)
 
 *[COMFI 實拍範例](examples/comfi/sample.json)使用兩張公開影格，另將臉部加強模糊。近側面影像取自行走片段，參考標註涵蓋四段肢體長度。*
 
@@ -18,7 +29,7 @@
 
 - 對照正側面原圖檢查去背結果，直接修正剪影。
 - 查看 **19 項尺寸**，包含 11 個圍度。上下移動水平皮尺，觀察不同高度的軀幹周長、寬度與厚度。
-- 匯出 GLB 或 OBJ 模型、CSV 或 JSON 尺寸資料，並用離線 3D 檢視器重新查看結果。
+- 匯出 GLB 或 OBJ 模型、CSV 或 JSON 尺寸資料。Python 工作台另有完整 ZIP 和單檔離線檢視器。
 
 | 輪廓比對 | 水平皮尺 |
 | --- | --- |
@@ -26,7 +37,7 @@
 
 綠線顯示模型軀幹與照片的貼合程度，橘線標出參考腰圍的位置。在相同的離地高度 **105.9 cm**，模型估算的腰圍為 **78.3 cm**。COMFI 沒有提供實測腰圍可供比對。
 
-## 快速開始
+## Python 工作台
 
 準備 Python 3.12、[uv](https://docs.astral.sh/uv/)、Git 與瀏覽器。在專案根目錄以 POSIX shell 執行。
 
@@ -47,7 +58,7 @@ uv sync --locked
 
 ### 離線互動 Demo
 
-完成安裝後，執行 `.venv/bin/python scripts/gnm_demo.py`，用瀏覽器開啟 `outputs/samples/demo/index.html`。這份中英文單檔內含由一組公開 BodyM 剪影預先建立的模型，可離線旋轉、查看尺寸和移動皮尺。使用自己的照片建模需要啟動本機工作台。
+完成安裝後，執行 `.venv/bin/python scripts/gnm_demo.py`，用瀏覽器開啟 `outputs/samples/demo/index.html`。這份中英文單檔內含由一組公開 BodyM 剪影預先建立的模型，可離線旋轉、查看尺寸和移動皮尺。要處理自己的照片，可用瀏覽器版或本機工作台。
 
 ## 拍攝方式
 
@@ -56,7 +67,7 @@ uv sync --locked
 - **正面**　雙腳與髖同寬，手臂向外約 25–35°，讓腰部兩側和背景分開。
 - **側面**　肩膀和髖部一起向左或右轉滿 90°，雙腳前後對齊，雙臂放鬆。若軀幹扭轉或輪廓被遮住，請重新拍攝。
 
-建議使用 JPEG、HEIC/HEIF、PNG、WebP 或 AVIF 原圖，也支援透明背景圖與黑白剪影。
+Python 工作台接受 JPEG、HEIC/HEIF、PNG、WebP 或 AVIF 原圖。瀏覽器版支援的格式依裝置而異。兩者均可使用透明背景圖或黑白剪影。
 
 ## 命令列
 
@@ -111,6 +122,8 @@ uv sync --locked
 | 雙視角的限制 | 寬度和厚度相同的截面仍可能有不同周長，擬合結果也受限於 GNM 能表達的體型範圍。 |
 
 ## 開發與授權
+
+[瀏覽器版建置與驗收](docs/browser.md)說明如何在本機建立與 GitHub Pages 相同的網站。[WASM 數值驗證](wasm/README.md)分別檢查已知參數生成網格、相同剪影擬合兩條路徑。移植誤差與真人皮尺誤差需分開解讀。
 
 ```bash
 PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -v
