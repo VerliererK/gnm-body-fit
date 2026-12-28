@@ -61,6 +61,18 @@ try {
     await click('ruler-set');
     assert.equal(await el('ruler-level').textContent(),'105.0 cm');
     assert.ok(Number.parseFloat(await el('ruler-girth').textContent()) > 60);
+    // Reopen the panel, then type before the native "toggle" task fires.
+    await page.evaluate(async () => {
+        document.querySelector('#ruler summary').click();
+        await Promise.resolve();
+        document.querySelector('#ruler summary').click();
+        await Promise.resolve();
+        const input = document.getElementById('ruler-target');
+        input.value = '104.9';
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await click('ruler-set');
+    assert.equal(await el('ruler-level').textContent(),'104.9 cm');
     await click('language');
     assert.equal(await page.locator('html').getAttribute('lang'),'en');
     await sampleCheck(page,expected);
@@ -128,6 +140,7 @@ try {
     await page.locator('[data-example="comfi"]').click();
     await visible('results');
     await sampleCheck(page,[97.8,78.3,97.0]);
+    assert.ok(!requests.some(path=>path.includes('/pose-') && path.endsWith('.onnx')));
     assert.match(await el('warnings').textContent(),/leg/i);
     await click('offline');
     await visible('offline-state');

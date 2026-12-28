@@ -32,6 +32,16 @@ function rulerText() {
 }
 for (const type of ['click','keydown','input']) $('ruler').addEventListener(type,rulerText);
 
+// The native details "toggle" task can run after a user has already
+// started typing. Synchronize with the open attribute before the next
+// input event, keeping native summary keyboard behaviour.
+const ruler = $('ruler');
+new MutationObserver(() => {
+    if (!current || !viewer?.torso?.length) return;
+    if (ruler.open) viewer.slider.oninput();
+    else if (viewer.active === 'slice') select('main');
+}).observe(ruler,{attributes:true,attributeFilter:['open']});
+
 function select(key) {
     if (!current) return;
     viewer?.select(key);
@@ -78,7 +88,10 @@ export function display(fit) {
     $('results').hidden = false;
     try {
         viewer ??= new window.BodyViewer($('model'));
-        if (!viewer.ruler) viewer.bindRuler($('ruler'), select);
+        if (!viewer.ruler) {
+            viewer.bindRuler(ruler, select);
+            ruler.ontoggle = null;
+        }
         viewer.load(buffer, fit.paths, fit.torso, encodedEdges(fit.edges), limits(fit));
         $('render-error').hidden = true;
     } catch {
