@@ -32,7 +32,10 @@ serve(async (command, { image, mode }, progress) => {
     }
     await createSession(progress);
     progress('segmenting');
-    const { input, dims } = modelInput(image, quick ? 384 : 960);
+    // A landscape frame loses too many rows if the same long side is used
+    // in both orientations. Keep the full frame for off-centre subjects.
+    const previewSize = image.width > image.height ? 704 : 416;
+    const { input, dims } = modelInput(image, quick ? previewSize : 960);
     const tensor = new runtime.Tensor('float32', input, dims);
     const answers = await session.run({ img: tensor });
     try {

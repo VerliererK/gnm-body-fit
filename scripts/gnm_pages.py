@@ -54,6 +54,7 @@ STATIC = (
     "worker.mjs",
     "jobs.mjs",
     "capture.mjs",
+    "framing.mjs",
     "results.mjs",
     "export.mjs",
     "editor.mjs",

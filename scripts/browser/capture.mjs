@@ -1,25 +1,26 @@
 import { $, say, t } from './language.mjs';
-import { frame, profile, segment } from './jobs.mjs';
-import { panel, message, viewIssues } from './guide.mjs';
+import { frame, previewJobs } from './jobs.mjs';
+import { panel, message } from './guide.mjs';
+import { framing, SteadyShot } from './framing.mjs';
 
 let active;
 export function stopCamera() { active?.(); }
 
-export function advice(view, p, width, height) {
-    const issues = viewIssues(view,p);
-    const framing = issues.find(k => ['multiple','cropped','edges'].includes(k));
-    if (framing) return message(framing);
-    const fill = p.height_px / height;
-    if (fill < 0.58) return say('人像偏小，向鏡頭靠近一步。','Too far away. Take one step closer.');
-    if (fill > 0.94) return say('上下留白不足，往後退半步。','Step back to leave space above and below.');
-    if (p.top / height < 0.035) return say('頭部太靠上，請在頭頂上方留白。','Leave some space above your head.');
-    if ((height - p.height_px - p.top) / height < 0.035)
-        return say('雙腳太靠下，請在腳底下方留白。','Leave some space below your feet.');
-    if (Math.abs(p.left / width - 0.5) > 0.15)
-        return say('請站到畫面中央。','Move to the middle of the frame.');
-    const issue = issues.find(k => k !== 'small');
-    if (issue) return message(issue);
-    return null;
+function cue(code, side) {
+    const words = {
+        far: ['往前一步，讓全身占畫面約八成。', 'Move one step closer to fill about 80% of the frame.'],
+        near: ['退後半步，頭頂和腳底都要留白。', 'Step back. Leave space above your head and below your feet.'],
+        headroom: ['頭頂太靠上，退後半步，讓頭頂上方留白。', 'Step back to leave space above your head.'],
+        footroom: ['腳底太靠下，退後半步，讓腳底下方留白。', 'Step back to leave space below your feet.'],
+        moveLeft: ['往畫面左邊移動，站在中央。','Move towards the left of the screen to centre yourself.'],
+        moveRight: ['往畫面右邊移動，站在中央。','Move towards the right of the screen to centre yourself.'],
+        uncertain: side ? ['請側身站穩，肩膀和髖部一起轉滿 90°。','Turn shoulders and hips 90° and hold still.']
+            : ['請面向鏡頭，讓手臂和腰側之間留空。','Face the camera and leave a gap on each side of your waist.'],
+        hold: ['請站穩，保持自然呼吸。','Stand still and breathe normally.'],
+        ready: ['全身已入鏡，請確認姿勢。','Full body in view. Check your posture.'],
+        steady: ['保持姿勢，倒數後拍照。','Hold your pose for the countdown.'],
+    };
+    return words[code] ? say(...words[code]) : message(code);
 }
 
 function failure(reason) {
@@ -43,6 +44,7 @@ export function camera(view, onPhoto, onFile) {
             <span class="eye-line"></span>
           </div>
           <div id="live-rect" hidden></div>
+          <span id="live-cue" aria-hidden="true" hidden></span>
           <output id="countdown" hidden></output>
         </div>
         <p id="camera-error" hidden></p>
@@ -57,11 +59,12 @@ export function camera(view, onPhoto, onFile) {
         </div>
         <div class="shutter-row">
           <label>${say('倒數','Timer')} <select id="timer">
+            <option value="auto">${say('站穩拍','Steady')}</option>
             <option value="0">${say('立即','Off')}</option>
             <option value="3">3 s</option><option value="5">5 s</option>
             <option value="10" selected>10 s</option><option value="15">15 s</option>
           </select></label>
-          <button class="primary" id="shoot" disabled><i data-icon="camera"></i><span>${t('camera')}</span></button>
+          <button class="primary" id="shoot" aria-describedby="camera-feedback" disabled><i data-icon="camera"></i><span>${t('camera')}</span></button>
           <button class="text" id="audio" aria-pressed="false"><i data-icon="speaker"></i>${say('提示音','Beep')}</button>
         </div>
       </div>
@@ -72,7 +75,7 @@ export function camera(view, onPhoto, onFile) {
       <div class="camera-fallback">
         <button id="file-instead" class="link"><i data-icon="photo"></i>${t('album')}</button>
         <button id="reconnect" class="link" hidden>${say('重新開啟相機','Retry camera')}</button>
-        <small class="hint" id="live-note">${say('外框只供參考，無需貼合體型。','Follow the pose, not the body shape.')}</small>
+        <small class="hint" id="live-note">${say('外框只供參考，無需貼合體型。','Use the drawing for posture. Your shape can differ.')}</small>
       </div>`, 'camera-dialog');
     const video = body.querySelector('video');
     const frameBox = body.querySelector('.camera-frame');
@@ -80,12 +83,27 @@ export function camera(view, onPhoto, onFile) {
     const reticle = body.querySelector('.reticle');
     const feedback = $('camera-feedback'), count = $('countdown'), error = $('camera-error');
     const shoot = $('shoot'), live = $('live'), audio = $('audio');
-    const box = $('live-rect');
+    const box = $('live-rect'), direction = $('live-cue'), timer = $('timer');
+    let auto, preview, autoLimit;
+    const selected = () => timer.value === 'auto';
+    function timerText() {
+        $('live-note').textContent = selected()
+            ? say('站穩拍會開啟即時提醒（首次約 51 MB）。姿勢穩定後倒數 3 秒。','Steady uses live tips (about 51 MB on first use). Hold still for a 3-second countdown.')
+            : say('外框只供參考，無需貼合體型。','Use the drawing for posture. Your shape can differ.');
+        shoot.querySelector('span').textContent = selected() ? say('開始','Start') : t('camera');
+    }
+    timer.onchange = timerText;
     let facing = 'user', stream, generation = 0, streamId = 0;
     let counter, next, frozen, playing = false, scanning = false, sounds, disposed = false;
     let guide = true, sound = false;
 
     function fitFrame() {
+        if (frozen) {
+            const scale = Math.min(area.clientWidth / frozen.width, area.clientHeight / frozen.height);
+            frameBox.style.width = Math.floor(frozen.width * scale) + 'px';
+            frameBox.style.height = Math.floor(frozen.height * scale) + 'px';
+            return;
+        }
         if (!video.videoWidth || !video.videoHeight) return;
         const scale = Math.min(area.clientWidth / video.videoWidth, area.clientHeight / video.videoHeight);
         frameBox.style.width = Math.floor(video.videoWidth * scale) + 'px';
@@ -93,7 +111,13 @@ export function camera(view, onPhoto, onFile) {
     }
     const observer = new ResizeObserver(fitFrame);
     observer.observe(area);
-    video.onresize = fitFrame;
+    video.onresize = () => {
+        fitFrame();
+        if (auto) {
+            auto.reset();
+            count.hidden = true;
+        }
+    };
     function stopStream() {
         playing = false;
         streamId++;
@@ -104,56 +128,95 @@ export function camera(view, onPhoto, onFile) {
         scanning = enabled;
         generation++;
         clearTimeout(next);
+        preview?.stop();
+        preview = enabled ? previewJobs() : null;
         live.setAttribute('aria-pressed',String(enabled));
-        box.hidden = true;
+        box.hidden = direction.hidden = true;
         feedback.classList.remove('ready');
         feedback.textContent = enabled
             ? say('準備即時提醒，首次需下載約 51 MB…','Preparing live tips. First download is about 51 MB…')
-            : say('頭頂、腳底對齊兩條橫線，站在畫面中央。', 'Stand in the centre with head and feet near the two lines.');
+            : say('頭頂、腳底靠近兩條橫線。可選「站穩拍」自拍。', 'Frame head and feet near the lines. Choose Steady for hands-free capture.');
         if (enabled) inspect(generation);
+    }
+    function showAdvice(sample,problem) {
+        const code = problem || sample?.issue || (!sample?.direction && 'uncertain');
+        const good = !code;
+        feedback.classList.toggle('ready',good);
+        const status = good ? auto ? auto.deadline === null ? 'hold' : 'steady' : 'ready' : code;
+        const words = cue(status,side);
+        if (feedback.textContent !== words) feedback.textContent = words;
+        const symbol = {moveLeft:'←',moveRight:'→',ready:'✓',hold:'✓'}[status];
+        direction.textContent = symbol || '';
+        direction.hidden = !symbol || !count.hidden;
+        direction.classList.toggle('ready',good);
+        box.hidden = !sample;
+        if (sample) {
+            box.style.left = 100*sample.x + '%';
+            box.style.top = 100*sample.y + '%';
+            box.style.width = 100*sample.w + '%';
+            box.style.height = 100*sample.h + '%';
+            box.classList.toggle('ready',good);
+        }
+    }
+    function normalTimer(text) {
+        timer.value = '10';
+        stopCountdown();
+        setLive(false);
+        feedback.textContent = text;
     }
     async function inspect(ticket) {
         if (!playing || disposed || !scanning || frozen || ticket !== generation) return;
+        const time = performance.now();
+        const armed = auto;
         try {
-            const canvas = frame(video, 420);
-            const { mask } = await segment(canvas, ({ step, bytes, total }) => {
-                if (ticket !== generation || !total) return;
-                feedback.textContent = say('準備即時提醒','Preparing live tips') + ' · ' + (step === 'ort' ? '1/2' : '2/2') + ' · ' + Math.floor(100*bytes/total) + '%';
-            },true);
-            if (ticket !== generation) return;
-            const p = await profile(view,{canvas,mask},undefined,true);
-            if (ticket !== generation) return;
-            const issue = advice(view,p,canvas.width,canvas.height);
-            feedback.textContent = issue || say('全身已入鏡，保持自然站姿。','Full body in frame. Hold a relaxed pose.');
-            feedback.classList.toggle('ready',!issue);
-            const span = Math.max(...p.span)*p.height_px;
-            const x = (facing==='user' ? canvas.width-p.left : p.left)-span/2;
-            box.style.left = 100*Math.max(0,x)/canvas.width + '%';
-            box.style.top = 100*p.top/canvas.height + '%';
-            box.style.width = 100*span/canvas.width + '%';
-            box.style.height = 100*p.height_px/canvas.height + '%';
-            box.classList.toggle('ready',!issue);
-            box.hidden = false;
+            // Keep the exact full-resolution shutter frame until its own
+            // outline has passed. Never save a later, unchecked video frame.
+            const candidate = armed?.due(time) ? frame(video) : null;
+            const canvas = frame(candidate || video, 640);
+            const p = await preview.analyze(view,canvas,({step,bytes,total})=>{
+                if (ticket !== generation || !total || !['ort','matte'].includes(step)) return;
+                feedback.textContent = say('準備即時提醒','Preparing live tips') + ' · ' +
+                    (step === 'ort' ? '1/2' : '2/2') + ' · ' + Math.floor(100*bytes/total) + '%';
+            });
+            if (ticket !== generation || disposed) return;
+            const sample = framing(view,p,canvas.width,canvas.height,facing==='user');
+            if (armed && armed === auto) {
+                const remaining = armed.update(sample,time);
+                if (remaining === 0 && candidate) { photograph(candidate); return; }
+                if (remaining !== null) {
+                    if (count.hidden || count.textContent !== String(remaining)) beep();
+                    count.hidden = false;
+                    count.textContent = remaining;
+                } else count.hidden = true;
+            }
+            showAdvice(sample);
         } catch (err) {
-            if (ticket !== generation) return;
-            box.hidden = true;
-            feedback.classList.remove('ready');
+            if (ticket !== generation || disposed) return;
+            if (auto) {
+                auto.reset();
+                count.hidden = true;
+            }
             if (['runtime','network','integrity','worker'].includes(err.code)) {
-                setLive(false);
-                feedback.textContent = say('即時提醒暫時無法使用，仍可拍照。','Live tips unavailable. You can still take photos.');
+                const text = say('即時提醒暫時無法使用，仍可手動拍照。','Live tips unavailable. You can still take photos manually.');
+                if (auto) normalTimer(text);
+                else {
+                    setLive(false);
+                    feedback.textContent = text;
+                }
                 return;
             }
-            feedback.textContent = message(err.code ?? 'empty');
+            showAdvice(null,err.code ?? 'empty');
         }
-        if (scanning && ticket === generation) next = setTimeout(()=>inspect(ticket),300);
+        if (scanning && ticket === generation) next = setTimeout(()=>inspect(ticket),auto ? 100 : 300);
     }
     function stopCountdown() {
         clearInterval(counter);
-        counter = null;
+        clearTimeout(autoLimit);
+        counter = auto = null;
         count.hidden = true;
-        shoot.querySelector('span').textContent = t('camera');
-        $('flip').disabled = !playing;
-        $('timer').disabled = false;
+        $('flip').disabled = live.disabled = !playing;
+        timer.disabled = false;
+        timerText();
     }
     function showFailure(reason) {
         stopCountdown();
@@ -174,6 +237,7 @@ export function camera(view, onPhoto, onFile) {
         setLive(false);
         const id = streamId;
         error.hidden = $('reconnect').hidden = true;
+        timerText();
         $('live-controls').hidden = frameBox.hidden = false;
         reticle.hidden = !guide;
         shoot.disabled = $('flip').disabled = live.disabled = true;
@@ -215,12 +279,12 @@ export function camera(view, onPhoto, onFile) {
         tone.start(t0);
         tone.stop(t0+duration);
     }
-    function photograph() {
-        if (!playing || disposed) return;
+    function photograph(candidate) {
+        if (!playing || disposed || document.hidden || !$('modal').open) return;
         stopCountdown();
         setLive(false);
         try {
-            frozen = frame(video);
+            frozen = candidate || frame(video);
         } catch { showFailure('Empty'); return; }
         beep(true);
         frozen.className = video.className;
@@ -229,14 +293,32 @@ export function camera(view, onPhoto, onFile) {
         stopStream();
         $('live-controls').hidden = true;
         $('review-controls').hidden = false;
+        $('live-note').textContent = say('使用照片後會再檢查剪影。','The outline will be checked after you accept.');
         feedback.textContent = say('檢查頭、手、腳是否都入鏡，畫面有沒有模糊。', 'Check that your head, hands and feet are visible and sharp.');
         $('accept').focus({preventScroll:true});
     }
     shoot.onclick = () => {
+        if (auto) {
+            stopCountdown();
+            setLive(false);
+            return;
+        }
         if (counter) { stopCountdown(); return; }
-        const seconds = Number($('timer').value);
+        if (selected()) {
+            auto = new SteadyShot();
+            autoLimit = setTimeout(()=>normalTimer(say(
+                '這次未能確認姿勢，已切回 10 秒倒數。按拍照再試。',
+                'Could not confirm the pose. Switched back to a 10-second timer. Press Camera to try again.'
+            )),90000);
+            $('flip').disabled = timer.disabled = live.disabled = true;
+            shoot.querySelector('span').textContent = t('cancel');
+            if (!scanning) setLive(true);
+            return;
+        }
+        const seconds = Number(timer.value);
         if (!seconds) { photograph(); return; }
-        $('flip').disabled = $('timer').disabled = true;
+        $('flip').disabled = timer.disabled = true;
+        direction.hidden = true;
         shoot.querySelector('span').textContent = t('cancel');
         count.hidden = false;
         let last;
@@ -300,7 +382,9 @@ export function camera(view, onPhoto, onFile) {
         disposed = true;
         generation++;
         clearInterval(counter);
+        clearTimeout(autoLimit);
         clearTimeout(next);
+        preview?.stop();
         stopStream();
         observer.disconnect();
         sounds?.close().catch(()=>{});

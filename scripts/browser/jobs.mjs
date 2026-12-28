@@ -80,10 +80,10 @@ export async function decode(file) {
     }
 }
 
-export async function segment(canvas, progress, preview = false) {
+export async function segment(canvas, progress) {
     const image = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
     try {
-        return await photo.run(preview ? 'preview' : 'segment', { image }, progress, [image.data.buffer]);
+        return await photo.run('segment', { image }, progress, [image.data.buffer]);
     } catch (error) {
         if (error.code !== 'cancelled') photo.stop();
         throw error;
@@ -94,8 +94,30 @@ function input(view) {
     return { width: view.canvas.width, height: view.canvas.height, mask: view.mask };
 }
 
-export function profile(view, entry, progress, preview = false) {
-    return fit.run(preview ? 'preview' : 'profile', { view, ...input(entry) }, progress);
+export function profile(view, entry, progress) {
+    return fit.run('profile', { view, ...input(entry) }, progress);
+}
+
+// A live preview may be cancelled while inference is still in progress.
+// Dispose both workers, including their frame buffers and pending downloads.
+export function previewJobs() {
+    if (!photo.pending.size) photo.stop();
+    const images = new Jobs('./photo.mjs'), shapes = new Jobs('./fit.mjs');
+    let active = true;
+    return {
+        async analyze(view, canvas, progress) {
+            const {width,height} = canvas;
+            const image = canvas.getContext('2d').getImageData(0,0,width,height);
+            const {mask} = await images.run('preview',{image},progress,[image.data.buffer]);
+            if (!active) throw Object.assign(Error('cancelled'),{code:'cancelled'});
+            return shapes.run('preview',{view,width,height,mask},progress,[mask.buffer]);
+        },
+        stop() {
+            active = false;
+            images.stop();
+            shapes.stop();
+        },
+    };
 }
 
 export function checkPair(views) {
