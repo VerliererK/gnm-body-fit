@@ -10,6 +10,46 @@ function luminance(rgba, i) {
     return (19595 * rgba[i] + 38470 * rgba[i + 1] + 7471 * rgba[i + 2] + 32768) >>> 16;
 }
 
+// A covered lens can produce a confident-looking outline. Assess the whole
+// input to each check, never a face or body region. Skip preview padding.
+export function lightingIssue({data,width,height}, contentWidth = width) {
+    const left = Math.max(0, Math.floor((width-contentWidth)/2));
+    const right = Math.min(width, left+contentWidth);
+    const levels = new Uint32Array(256);
+    // Sample about 65k points on a full photo, all pixels of a live preview.
+    const step = Math.max(1, Math.ceil(Math.max(width,height)/256));
+    let count = 0;
+    for (let y=0; y<height; y+=step) {
+        for (let x=left; x<right; x+=step) {
+            levels[luminance(data,4*(y*width+x))]++;
+            count++;
+        }
+    }
+    if (!count) return null;
+    // Ignore sparse highlights and sensor noise. Only flag very extreme
+    // exposure or an almost featureless image, not ordinary backlighting.
+    const trim = count * .005;
+    let low = 0, high = 255;
+    let below = 0, above = 0;
+    while (below+levels[low]<=trim) below+=levels[low++];
+    while (above+levels[high]<=trim) above+=levels[high--];
+    if (high<32) return 'dark';
+    if (low>223) return 'bright';
+    if (high-low<8) return 'flat';
+    return null;
+}
+
+// A sample may miss details or two colours with equal luminance. Only skip
+// background removal if every pixel is identical and opaque.
+export function solidColour({data}) {
+    if (data[3]!==255) return false;
+    for (let i=4; i<data.length; i+=4) {
+        if (data[i]!==data[0] || data[i+1]!==data[1] || data[i+2]!==data[2] || data[i+3]!==255)
+            return false;
+    }
+    return true;
+}
+
 export function directMask({ data, width, height }, mode = 'auto') {
     if (mode === 'photo') return null;
     const size = width * height;

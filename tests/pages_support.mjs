@@ -60,6 +60,10 @@ export function cameraStream() {
                 const image = images[sample+view];
                 if (fill) ctx.drawImage(image,x*canvas.width-cx*scale,y*canvas.height-(top+h/2)*scale,
                     image.width*scale,image.height*scale);
+                if (state.cover) {
+                    ctx.fillStyle = state.cover;
+                    ctx.fillRect(0,0,canvas.width,canvas.height);
+                }
                 setTimeout(paint,90);
             };
             paint();

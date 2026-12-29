@@ -94,7 +94,7 @@ function comparison(entry,view,region,reference,target,example) {
 
 export function checkPose(view,entry,{pair,reference,edit,retake,choose,guide,back}) {
     const choices=details(view);
-    const issues=viewIssues(view,entry.profile);
+    const issues=viewIssues(view,entry);
     const extra = view==='side' ? ['alignment'] : ['arms','raised'];
     for (const key of extra) if (pair.flags?.includes(key) && !issues.includes(key)) issues.push(key);
     const focus=focusFor(issues[0]);

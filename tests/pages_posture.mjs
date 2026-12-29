@@ -57,7 +57,7 @@ try {
                     if (crop && !cue) cue=await inspect(true);
                     if (initial) { reference=sample; frontZoom=zoom; }
                 } catch (error) {
-                    if (!['empty','tiny','torso','area','missing'].includes(error.code)) throw error;
+                    if (!['empty','tiny','torso','area','missing','dark','bright','flat'].includes(error.code)) throw error;
                     cue=error.code;
                 }
                 output.push({seed,view,case:name,cue,original,zoom,direction:sample?.direction,fill:sample?.h});

@@ -11,6 +11,9 @@ const messages = {
     size: ['請選擇長寬各至少 48 px、總像素不超過 5,000 萬且小於 50 MiB 的照片。', 'Use an image at least 48 px per side, up to 50 megapixels and 50 MiB.'],
     mask: ['剪影大小異常，請改用一般比例的直式照片。', 'Unusual mask dimensions. Try a portrait photo with a typical aspect ratio.'],
     empty: ['找不到人物。請單人入鏡，移到光線均勻、與衣服顏色不同的背景前。', 'No person found. Stand alone against a contrasting background in even light.'],
+    dark: ['畫面太暗，請確認鏡頭沒被擋住，並均勻補光。', 'The frame is too dark. Uncover the lens and light yourself evenly.'],
+    bright: ['畫面太亮，請避開直射鏡頭的光源。', 'The frame is too bright. Keep direct light out of the lens.'],
+    flat: ['看不清輪廓。請檢查鏡頭，換到與衣服顏色不同的背景前。', 'No clear outline. Check the lens and use a background that contrasts with your clothes.'],
     area: ['人物區域太大或太小。請從頭到腳完整入鏡，約占畫面高度八成。', 'The subject is too large or small. Frame the whole body at about 80% of the image height.'],
     tiny: ['人物太小。請靠近相機，讓全身占畫面高度約八成。', 'Move closer so your whole body fills about 80% of the frame.'],
     missing: ['剪影有大片缺漏。請檢查光線與衣服和背景的對比。', 'Large parts of the silhouette are missing. Check lighting and contrast.'],
@@ -52,17 +55,23 @@ const messages = {
     sideOnly: ['這張看起來像正面，請原地轉向左或右。', 'This looks like a front view. Turn to either side.'],
 };
 export function message(code, warning = false) {
-    const part = /^(front|side)_(head|feet)$/.exec(code);
+    const part = /^(front|side)_(head|feet|dark|bright|flat)$/.exec(code);
     if (part) return t(part[1]) + ' · ' + message(part[2]);
     if (warning && (code === 'height' || code === 'weight')) code += 'Warning';
     return say(...(messages[code] ?? messages.runtime));
 }
 
-export function viewIssues(view, p) {
+export function photoAdvice({profile,lighting}) {
+    return [...(lighting ? [lighting] : []), ...(profile.review?.coverage || [])];
+}
+
+export function viewIssues(view, entry) {
+    const p = entry.profile;
     if (p.direction && p.direction !== view) {
-        return [...p.flags.filter(k => ['small','cropped','edges','multiple'].includes(k)), view + 'Only'];
+        return [...(entry.lighting ? [entry.lighting] : []),
+            ...p.flags.filter(k => ['small','cropped','edges','multiple'].includes(k)), view + 'Only'];
     }
-    return [...(p.review?.coverage || []), ...p.flags];
+    return [...photoAdvice(entry), ...p.flags];
 }
 
 export function panel(title, html, kind = '') {
@@ -187,7 +196,8 @@ export function showGuide(first = 'setup', take, rehearse) {
 // Offer the relevant view without changing a model or starting a camera.
 export function adviceLinks(container,flags) {
     const links = [
-        ['setup',['tilt_low','tilt_high','small','cropped','edges','multiple'],say('相機擺法','Camera setup')],
+        ['setup',['tilt_low','tilt_high','small','cropped','edges','multiple',
+            'front_dark','front_bright','front_flat','side_dark','side_bright','side_flat'],say('相機擺法','Camera setup')],
         ['front',['arms','raised','stance','front_head','front_feet','two_side'],say('對照正面','Check front')],
         ['side',['side_pose','side_gap','alignment','side_head','side_feet','two_front'],say('對照側面','Check side')],
     ];

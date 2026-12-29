@@ -1,5 +1,5 @@
 import { $, language, localize, say, t } from './language.mjs';
-import { adviceLinks, message, panel, showGuide as guideDialog, viewIssues } from './guide.mjs';
+import { adviceLinks, message, panel, photoAdvice, showGuide as guideDialog, viewIssues } from './guide.mjs';
 import { checkPair, closeJobs, decode, profile, segment, solve } from './jobs.mjs';
 import { checkPose } from './pose-check.mjs';
 import { edit, thumbnail } from './editor.mjs';
@@ -89,7 +89,7 @@ function cardText(view) {
     report.hidden = !item;
     const summary=report.querySelector('[role="status"]');
     if (item) {
-        const issues = viewIssues(view,item.profile);
+        const issues = viewIssues(view,item);
         report.classList.toggle('warn',!!issues.length);
         summary.innerHTML = issues.length ? issues.map(key=>`<p>${message(key)}</p>`).join('') :
             `<i data-icon="check"></i>${say('已擷取剪影，請確認頭腳','Check head and feet in mask')}`;
@@ -193,10 +193,16 @@ async function run(title, action, recover) {
 }
 async function inspect(view,canvas,job) {
     job.check();
-    const {mask,source} = await segment(canvas,job.progress);
+    const {mask,source,lighting} = await segment(canvas,job.progress);
     job.check();
-    const entry = {canvas,mask,original:mask,source};
-    entry.profile = await profile(view,entry,job.progress);
+    const entry = {canvas,mask,original:mask,source,lighting};
+    try {
+        entry.profile = await profile(view,entry,job.progress);
+    } catch (error) {
+        if (lighting && ['empty','area','tiny','torso','missing'].includes(error.code))
+            throw Object.assign(Error(lighting),{code:lighting});
+        throw error;
+    }
     job.check();
     return entry;
 }
@@ -344,8 +350,7 @@ function build() {
         const result = await solve(views,height,weight,progress);
         result.inputs = {height_cm:height,weight_kg:weight,front:views.front.source,side:views.side.source};
         result.editedViews = slots.filter(view=>views[view].edited);
-        result.advice = slots.flatMap(view => (views[view].profile.review?.coverage || [])
-            .map(part => view + '_' + part));
+        result.advice = slots.flatMap(view => photoAdvice(views[view]).map(part => view+'_'+part));
         if (pair.tilt) result.advice.push('tilt_' + pair.tilt);
         result.sample = example;
         return () => display(result,views);

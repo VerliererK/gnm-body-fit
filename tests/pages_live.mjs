@@ -83,11 +83,25 @@ try {
     assert.equal(await el('countdown').textContent(),'3');
     await change({fill:0});
     await el('countdown').waitFor({state:'hidden'});
+    await tip('請補光');
+    for (const [cover,expected] of [
+        ['#fff','避開強光'], ['#838383','檢查鏡頭'], ['#060606','請補光'],
+    ]) {
+        await change({cover});
+        await tip(expected);
+        assert.equal(await el('countdown').isVisible(),false);
+        assert.equal(await el('landmarks').isVisible(),false);
+        assert.equal(await el('live-rect').isVisible(),false);
+    }
+    await snap('dark');
+    await change({fill:0.80,cover:null});
+    await el('countdown').waitFor();
+    assert.equal(await el('countdown').textContent(),'3');
     assert.equal(await el('accept').isVisible(),false);
     await click('shoot');
     assert.equal(await el('timer').isEnabled(),true);
     assert.equal(await el('live').getAttribute('aria-pressed'),'false');
-    console.log('Live preview passed framing, mirrored movement, wrong view, frame stall, occlusion and cancel.');
+    console.log('Live preview passed framing, mirror, wrong view, stall, lighting, occlusion, restart and cancel.');
     await change({sample:'comfi',fill:0.8,view:'side'});
     await page.keyboard.press('Escape');
     await stopped();

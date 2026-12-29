@@ -40,6 +40,9 @@ export function cue(code, side) {
 // A short cue stays legible at the suggested camera distance. The longer
 // description is also kept in the live region for someone helping with the shot.
 const prompts = {
+    dark: ['請補光','Add light'],
+    bright: ['避開強光','Avoid glare'],
+    flat: ['檢查鏡頭','Check lens'],
     framing: ['原地站穩','Stay in place'],
     centreHeight: ['上下置中','Centre vertically'],
     raised: ['手臂降低','Lower arms'],
@@ -125,7 +128,7 @@ export function viewfinder(view, {sequence,back,voice,timed}) {
       </div>
       <div id="review-controls" class="modal-actions" hidden>
         <button id="retake" class="outline">${say('重拍','Retake')}</button>
-        <button id="accept" class="primary">${say('使用照片','Use photo')}</button>
+        <button id="accept" class="primary" aria-describedby="camera-feedback">${say('使用照片','Use photo')}</button>
       </div>
       <div class="camera-fallback">
         <button id="file-instead" class="link">${back

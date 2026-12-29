@@ -1,6 +1,7 @@
 import { $, say, t } from './language.mjs';
-import { backToPair } from './guide.mjs';
+import { backToPair, message } from './guide.mjs';
 import { frame, previewJobs } from './jobs.mjs';
+import { lightingIssue } from './pixels.mjs';
 import { cue, drawPose, promptFor, showView, viewfinder } from './viewfinder.mjs';
 import { Signals } from './signals.mjs';
 import { LevelMeter } from './level.mjs';
@@ -9,6 +10,18 @@ import { DistanceCrop, framing, PreviewClock, SteadyShot, station } from './fram
 
 let active;
 export function stopCamera() { active?.(); }
+
+// Check the saved camera image before confirmation. Keep this independent
+// of the pose and matting workers, including for timer-only captures.
+export function shotLighting(photo) {
+    try {
+        const small = frame(photo,256);
+        return lightingIssue(small.getContext('2d').getImageData(0,0,small.width,small.height));
+    } catch {
+        // A failed thumbnail must not discard the original shot.
+        return null;
+    }
+}
 
 function failure(reason) {
     if (reason === 'Interrupted')
@@ -305,7 +318,12 @@ export function camera(view, options) {
         timerText();
     }
     function showFailure(reason) {
-        if (front) { endPair(failure(reason)); return; }
+        if (front) {
+            endPair(reason==='Hidden' || reason==='Ended'
+                ? say('相機已停止，已保留正面照。','Camera stopped. Your front photo is still here.')
+                : failure(reason));
+            return;
+        }
         stopCountdown();
         setLive(false);
         stopStream();
@@ -409,7 +427,9 @@ export function camera(view, options) {
         clearTimeout(autoLimit);
         autoLimit = setTimeout(()=>{
             if (preparing) { unavailable(); return; }
-            normalTimer(sequence
+            normalTimer(front
+                ? say('未能確認側面站姿，補拍時可用一般倒數。','Could not check your side pose. You can use a timer for the side photo.')
+                : sequence
                 ? say('未能確認姿勢，可再試一次或選「定時拍」。','Could not confirm the pose. Retry or choose Timer.')
                 : say('這次未能確認姿勢，已切回 10 秒倒數。按拍照再試。',
                     'Could not confirm the pose. Switched back to a 10-second timer. Press Camera to try again.')
@@ -470,7 +490,9 @@ export function camera(view, options) {
         $('live-controls').hidden = true;
         $('review-controls').hidden = false;
         $('live-note').textContent = say('使用照片後會再檢查剪影。','The outline will be checked after you accept.');
-        feedback.textContent = say('檢查頭、手、腳是否都入鏡，畫面有沒有模糊。', 'Check that your head, hands and feet are visible and sharp.');
+        const lighting = shotLighting(frozen);
+        feedback.textContent = lighting ? message(lighting)
+            : say('檢查頭、手、腳是否都入鏡，畫面有沒有模糊。', 'Check that your head, hands and feet are visible and sharp.');
         $('accept').focus({preventScroll:true});
     }
     shoot.onclick = () => {

@@ -81,7 +81,7 @@ try {
     assert.match(await el('camera-feedback').textContent(),/原地轉 90°/);
     assert.equal(await el('countdown').textContent(),'8');
     assert.deepEqual(await tracked(),['ended','live']);
-    await change({view:'side'});
+    await change({view:'side',cover:'#fff'});
     await page.waitForFunction(()=>document.getElementById('countdown')?.textContent==='5');
     assert.match(await el('camera-feedback').textContent(),/保持側身/);
     await snap('side');
@@ -93,12 +93,27 @@ try {
         const size=await el('shot-'+view).locator('canvas').evaluate(c=>[c.width,c.height]);
         assert.deepEqual(size,[720,1080]);
     }
+    assert.match(await el('pair-reason').textContent(),/建議重拍側面.*太亮/);
+    assert.equal(await page.locator('[data-repeat].suggested').getAttribute('data-repeat'),'side');
+    await snap('bright');
     await click('shot-side');
     await click('shot-repeat');
     await ready();
     assert.equal(await el('timer').inputValue(),'10');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.pair-shot canvas').count(),2);
+    assert.match(await el('pair-reason').textContent(),/建議重拍側面.*太亮/);
+    await change({cover:null});
+    await page.locator('[data-repeat=side]').click();
+    await ready();
+    await el('timer').selectOption('0');
+    await click('shoot');
+    await el('accept').waitFor();
+    assert.doesNotMatch(await el('camera-feedback').textContent(),/太亮/);
+    await click('accept');
+    await el('pair-confirm').waitFor();
+    assert.equal(await visible('pair-reason'),false);
+    assert.equal(await page.locator('[data-repeat].suggested').count(),0);
     assert.deepEqual(errors,[]);
     accepted=true;
     await click('pair-confirm');
@@ -112,7 +127,7 @@ try {
     await click('confirm-clear');
     await click('language');
     await page.setViewportSize({width:568,height:320});
-    await change({view:'front'});
+    await change({view:'front',cover:'#000'});
     await click('pair-camera');
     assert.equal(await el('pair-steady').getAttribute('aria-pressed'),'true');
     await click('pair-timed');
@@ -142,6 +157,17 @@ try {
     });
     await el('pair-confirm').waitFor();
     assert.equal(await page.locator('.pair-shot canvas').count(),1);
+    assert.match(await el('pair-reason').textContent(),/Camera stopped.*Retake front.*too dark/);
+    assert.doesNotMatch(await el('pair-reason').textContent(),/Retry camera/);
+    assert.match(await page.locator('.pair-content > p').first().textContent(),/Take photo/);
+    assert.ok(await page.locator('.review-pair').evaluate(pair=>{
+        const area = pair.closest('.pair-scroll').getBoundingClientRect();
+        return [...pair.querySelectorAll('button')].every(button=>{
+            const {top,bottom} = button.getBoundingClientRect();
+            return top>=area.top && bottom<=area.bottom;
+        });
+    }));
+    await snap('dark-interrupt');
     assert.equal(await el('shot-front').locator('canvas').count(),1);
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
     assert.deepEqual(await page.evaluate(()=>window.tones),[]);

@@ -4,6 +4,39 @@ import { inclinations } from '../scripts/browser/level.mjs';
 import { limbCues, posture, readPose } from '../scripts/browser/pose.mjs';
 import { CaptureScreen } from '../scripts/browser/screen.mjs';
 import { DistanceCrop, framing, SteadyShot, station } from '../scripts/browser/framing.mjs';
+import { directMask, lightingIssue, solidColour } from '../scripts/browser/pixels.mjs';
+
+// Ignore letterboxing, isolated noise and bright spots on a covered camera.
+function image(width,height,gray) {
+    const data = new Uint8ClampedArray(width*height*4);
+    for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
+        const value = gray(x,y);
+        data.set([value,value,value,255],4*(y*width+x));
+    }
+    return {width,height,data};
+}
+const portrait = x=>x>=42 && x<213;
+assert.equal(lightingIssue(image(256,256,x=>portrait(x)?255:0),171),'bright');
+assert.equal(lightingIssue(image(256,256,x=>portrait(x)?128:0),171),'flat');
+assert.equal(lightingIssue(image(256,256,(x,y)=>y===0 ? 255 : 6),455),'dark');
+assert.equal(lightingIssue(image(256,256,x=>x===8 ? 0 : 250)),'bright');
+assert.equal(lightingIssue(image(256,256,x=>x<128?43:49)),'flat');
+assert.equal(lightingIssue(image(256,256,x=>x<128?32:224)),null);
+assert.equal(lightingIssue(image(256,256,x=>x<245?0:255)),null);
+assert.equal(lightingIssue(image(1280,720,x=>x<1190?255:0)),null);
+const blank = image(512,512,()=>128);
+assert.ok(solidColour(blank));
+blank.data[blank.data.length-2]--;
+assert.equal(lightingIssue(blank),'flat');
+assert.equal(solidColour(blank),false);
+blank.data[blank.data.length-2]++;
+blank.data[3]=0;
+assert.equal(solidColour(blank),false);
+const binary = image(80,160,x=>Number(x>20 && x<60));
+assert.equal(lightingIssue(binary),'dark');
+assert.equal(directMask(binary).mask.reduce((sum,v)=>sum+v),39*160);
+binary.data[3]=0;
+assert.equal(directMask(binary).source,'alpha');
 
 // Upright portrait is beta ±90°, upright landscape gamma ±90°.
 for (const sign of [1,-1]) {

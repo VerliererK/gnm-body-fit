@@ -1,5 +1,5 @@
 import { asset, issue, serve } from './worker.mjs';
-import { directMask, modelInput, matteMask } from './pixels.mjs';
+import { directMask, lightingIssue, modelInput, matteMask, solidColour } from './pixels.mjs';
 import { poseInput, readPose } from './pose.mjs';
 import { simd } from './support.mjs';
 
@@ -37,8 +37,15 @@ serve(async (command, { image, mode, width }, progress) => {
     const quick = command === 'preview';
     if (!quick) {
         const direct = directMask(image, mode);
-        if (direct) return [direct, [direct.mask.buffer]];
+        if (direct) {
+            // A real 0/1 mask may look black. Only check empty opaque inputs.
+            if (direct.source==='mask' && !direct.mask.includes(1))
+                throw issue(lightingIssue(image) || 'empty');
+            return [direct, [direct.mask.buffer]];
+        }
     }
+    const lighting = lightingIssue(image,quick ? width : image.width);
+    if (lighting && (quick || solidColour(image))) throw issue(lighting);
     await createSession(quick ? 'pose' : 'matte', progress);
     progress('segmenting');
     const { input, dims } = quick ? poseInput(image) : modelInput(image);
@@ -49,6 +56,8 @@ serve(async (command, { image, mode, width }, progress) => {
             ? ['Identity','Identity_1','Identity_2','Identity_4'] : session.outputNames);
         const output = answers[session.outputNames[0]];
         const result = quick ? readPose(answers,width) : matteMask(image, output.data, output.dims);
+        // Keep manual photos usable. A warning never changes the output mask.
+        if (lighting) result.lighting = lighting;
         return [result, [result.mask.buffer]];
     } finally {
         tensor.dispose();

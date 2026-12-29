@@ -464,6 +464,7 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .pair-shot { height: clamp(156px, 39dvh, 334px); overflow: hidden; }
 .pair-shot canvas, .pair-shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .review-pair [data-repeat] { font-size: .86rem; width: 100%; padding: 6px; }
+.review-pair [data-repeat].suggested { color: #744216; background: #fff5e3; border-color: #c88643; }
 button.pair-shot { width: 100%; padding: 0; position: relative; border: 0; }
 button.pair-shot span {
     position: absolute;
@@ -601,11 +602,13 @@ button.pair-shot i { width: 14px; height: 14px; }
     .selfie .pair-previews { grid-area: 1/1/6/2; align-self: start; margin: 0; }
     .selfie .pair-content > :not(.pair-previews) { grid-column: 2; }
     .selfie .pair-content p { font-size: .8rem; line-height: 1.4; }
+    .selfie .pair-content .notice { padding: 7px 9px; margin: 0; }
     .selfie .pair-content .hint { font-size: .74rem; }
     .selfie .sound-options { margin: 0; }
     .selfie .signals { font-size: .8rem; }
     .selfie .modal-actions { padding-block: 6px; }
-    .pair-shot { height: min(37dvh, 179px); }
+    /* Leave the retake controls above the fixed actions on short phones. */
+    .pair-shot { height: min(37dvh, 179px, max(84px, var(--safe-height) - 218px)); }
 }
 @media (max-height: 690px) and (orientation: portrait) {
     .selfie .pair-previews { margin-block: 6px; }

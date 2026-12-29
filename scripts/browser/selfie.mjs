@@ -2,9 +2,9 @@
 // replace one frame without committing the other or opening the camera twice.
 import { $, english, say, t } from './language.mjs';
 import { localVoice } from './spoken.mjs';
-import { panel } from './guide.mjs';
+import { message, panel } from './guide.mjs';
 import { floorGuide } from './diagrams.mjs';
-import { camera } from './capture.mjs';
+import { camera, shotLighting } from './capture.mjs';
 import { practice } from './practice.mjs';
 import { reviewShot } from './shot-review.mjs';
 
@@ -113,11 +113,16 @@ export function selfie(confirm, takeOne, choose) {
         if (!photos.front) { prepare(reason); return; }
         const both = !!photos.side;
         const title = both ? say('確認兩張照片','Check both photos') : say('已拍好正面','Front captured');
+        const check = both
+            ? say('確認頭、手、腳都入鏡。正面肩髖正對鏡頭，腰側留空。側身轉滿 90°，腳跟對齊。',
+                'Check head, hands and feet. Face the camera squarely with gaps by your waist. Turn 90° and align heels for the side.')
+            : say('按側面照下方的「補拍」，或先使用正面照，稍後再補側面。',
+                'Choose Take photo below the side view, or use the front now and add the side later.');
         const body = panel(title, `
           <div class="pair-scroll">
-          <p id="pair-reason" class="notice" hidden></p>
           <div class="pair-content">
-          <p>${framing.zoom>1 ? `<strong>${say('中央取景','Centre crop')} ${framing.zoom}×</strong> · ` : ''}${say('確認頭、手、腳都入鏡。正面肩髖正對鏡頭，腰側留空。側身轉滿 90°，腳跟對齊。','Check head, hands and feet. Face the camera squarely with gaps by your waist. Turn 90° and align heels for the side.')}</p>
+          <div id="pair-reason" class="notice" hidden></div>
+          <p>${framing.zoom>1 ? `<strong>${say('中央取景','Centre crop')} ${framing.zoom}×</strong> · ` : ''}${check}</p>
           <div class="pair-previews review-pair">
             ${slots.map(view=>`<div>
               ${photos[view]
@@ -136,10 +141,14 @@ export function selfie(confirm, takeOne, choose) {
             <button class="outline" data-close>${say('捨棄','Discard')}</button>
             <button class="primary" id="pair-confirm">${both?say('使用兩張照片','Use both photos'):say('先使用正面','Use front only')}</button>
           </div>`,'selfie');
-        if (reason) {
-            $('pair-reason').hidden = false;
-            $('pair-reason').textContent = reason;
+        const notice = $('pair-reason');
+        function warn(text) {
+            const p = document.createElement('p');
+            p.textContent = text;
+            notice.append(p);
+            notice.hidden = false;
         }
+        if (reason) warn(reason);
         for (const view of slots) {
             const photo = photos[view];
             const slot = $('shot-'+view);
@@ -152,6 +161,12 @@ export function selfie(confirm, takeOne, choose) {
                 sound, onSound, voice, steady: !timed && !reason,
             });
             if (photo) {
+                const lighting = shotLighting(photo);
+                if (lighting) {
+                    warn(say('建議重拍'+t(view),'Retake '+t(view).toLowerCase())+' · '+message(lighting));
+                    button.classList.add('suggested');
+                    button.setAttribute('aria-describedby','pair-reason');
+                }
                 slot.prepend(photo);
                 slot.onclick=()=>reviewShot(view,photo,marks.get(photo),()=>{
                     review(photos,reason,framing);
@@ -159,6 +174,7 @@ export function selfie(confirm, takeOne, choose) {
                 },button.onclick);
             }
         }
+        if (!notice.hidden) $('pair-confirm').setAttribute('aria-describedby','pair-reason');
         $('pair-confirm').onclick = () => {
             $('modal').close();
             confirm(both ? photos : {front:photos.front});
