@@ -1,16 +1,11 @@
 // Serve outputs/samples/pages over loopback or pass the public Pages URL.
 // Use an already installed Chromium. Exercise public examples only.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
-import { chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { launchChromium, pagesURL, sampleCheck } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.argv[2] || 'http://127.0.0.1:8766/';
-const origin = new URL(base);
-assert.ok(['localhost', '127.0.0.1', 'verliererk.github.io'].includes(origin.hostname));
-assert.ok(base.endsWith('/'));
-const browser = await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser = await launchChromium();
 try {
     const context = await browser.newContext({ viewport:{width:390,height:844}, acceptDownloads:true });
     const page = await context.newPage();
@@ -21,7 +16,7 @@ try {
         if (!/^https?:/.test(request.url())) return;
         const url = new URL(request.url());
         requests.push(url.pathname);
-        if (url.origin !== origin.origin || !url.pathname.startsWith(origin.pathname) ||
+        if (url.origin !== site.origin || !url.pathname.startsWith(site.pathname) ||
                 request.method() !== 'GET' || request.postData() || url.search && url.search !== '?lang=en') {
             errors.push('Unexpected request ' + request.method() + ' ' + url.pathname);
         }
@@ -37,7 +32,7 @@ try {
         await page.locator('[data-save="'+format+'"]').click();
         return readFile(await (await pending).path());
     };
-    await page.goto(base);
+    await page.goto(site.href);
     await visible('card-side');
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
     await noOverflow();

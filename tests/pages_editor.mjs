@@ -1,14 +1,11 @@
 // Exercise real pointer capture, multitouch, editing and a second WASM fit.
 // All images come from the bundled BodyM example in a disposable profile.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
-import { chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { launchChromium, pagesURL, sampleCheck } from './pages_support.mjs';
 
-const { chromium }=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['localhost','127.0.0.1','verliererk.github.io'].includes(new URL(base).hostname));
-const browser=await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser=await launchChromium();
 try {
     const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     const page=await context.newPage();
@@ -51,7 +48,7 @@ try {
         type:'touch'+type,
         touchPoints:points.map(([x,y],id)=>({x,y,id})),
     });
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     await click('sample');
     await sample();
     await edit();

@@ -1,13 +1,9 @@
 // Exercise the public example through the actual viewer. Compare SVG anchor
 // positions with the GPU uniforms, independently of the layout code.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { launchChromium, pagesURL, sampleCheck } from './pages_support.mjs';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-const site=new URL(base);
-assert.ok(['localhost','127.0.0.1','verliererk.github.io'].includes(site.hostname));
+const site = pagesURL();
 const keys=['height','crotch_height','shoulder_width','upper_arm_length','forearm_length',
     'arm_length','thigh_length','shin_length'];
 
@@ -91,7 +87,7 @@ function inspect({key,software}) {
 }
 
 async function run(software) {
-    const browser=await chromium.launch(chromiumArgs(software ? ['--disable-webgl'] : []));
+    const browser=await launchChromium(software ? ['--disable-webgl'] : []);
     try {
         const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
         page.setDefaultTimeout(65000);
@@ -114,7 +110,7 @@ async function run(software) {
             if (process.env.PAGES_SCREENSHOTS && !software)
                 await page.locator('.model').screenshot({path:process.env.PAGES_SCREENSHOTS+'/measure-'+name+'.png'});
         };
-        await page.goto(base+'?lang=zh-TW');
+        await page.goto(site.href+'?lang=zh-TW');
         await page.locator('#card-front').waitFor();
         await page.evaluate(()=>{
             const proto=window.DimensionViewer.prototype, load=proto.load;

@@ -1,14 +1,11 @@
 // Test both photo orders, guidance after upload, retake cancellation and the
 // movement from a specific warning to a visible example. Public fixtures only.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
-import { cameraStream, chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { cameraStream, launchChromium, pagesURL, sampleCheck } from './pages_support.mjs';
 
-const { chromium }=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE||'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['127.0.0.1','localhost','verliererk.github.io'].includes(new URL(base).hostname));
-const browser=await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser=await launchChromium();
 try {
     const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
     const page=await context.newPage();
@@ -16,7 +13,7 @@ try {
     page.setDefaultTimeout(65000);
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(cameraStream);
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     const el=id=>page.locator('#'+id);
     const click=id=>el(id).click();
     const card=(view,action)=>page.locator('#card-'+view+' [data-action="'+action+'"]');

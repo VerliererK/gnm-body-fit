@@ -3,14 +3,10 @@
 // The scalar WASM binary and both of the public masks are genuine assets.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { launchChromium, pagesURL, sampleCheck } from './pages_support.mjs';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-const site=new URL(base);
-assert.ok(['127.0.0.1','localhost','verliererk.github.io'].includes(site.hostname));
-const browser=await chromium.launch(chromiumArgs(['--disable-webgl']));
+const site = pagesURL();
+const browser=await launchChromium(['--disable-webgl']);
 const fixture=async (source,view)=>({
     name:'local-picture.png',mimeType:'image/png',
     buffer:await readFile(new URL('../examples/'+source+'/'+view+'.png',import.meta.url)),
@@ -52,7 +48,7 @@ async function open(mode) {
             }});
         }
     },mode);
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     const el=id=>page.locator('#'+id);
     const click=id=>el(id).click();
     const card=(view,action)=>page.locator('#card-'+view+' [data-action='+action+']');

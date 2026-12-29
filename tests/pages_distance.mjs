@@ -1,13 +1,10 @@
 // A full-sized camera source places the same subjects at different apparent
 // heights. Use the actual pose network, shutter and subsequent photo pipeline.
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
-import {cameraStream, chromiumArgs} from './pages_support.mjs';
+import { cameraStream, launchChromium, pagesURL } from './pages_support.mjs';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['localhost','127.0.0.1','verliererk.github.io'].includes(new URL(base).hostname));
-const browser=await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser=await launchChromium();
 try {
     const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(35000);
@@ -36,7 +33,7 @@ try {
         return {size:[width,height],height:(bottom-top+1)/height,
             margin:Math.min(left/width,top/height,1-(right+1)/width,1-(bottom+1)/height)};
     });
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     await el('height').fill('174');
     await change({sample:'bodym',fill:.38,x:.65});
     await click('pair-camera');

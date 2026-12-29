@@ -2,14 +2,10 @@
 // Only bundled public photos are used and no real camera or permission is needed.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { cameraStream, chromiumArgs } from './pages_support.mjs';
+import { cameraStream, launchChromium, pagesURL } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.argv[2] || 'http://127.0.0.1:8766/';
-const site = new URL(base);
-assert.ok(['localhost','127.0.0.1','verliererk.github.io'].includes(site.hostname));
-const browser = await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser = await launchChromium();
 try {
     const context = await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const page = await context.newPage();
@@ -48,7 +44,7 @@ try {
     const choose = view => el('file-'+view).setInputFiles({
         name:'private-name.png', mimeType:'image/png', buffer:image,
     });
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     const parts = await page.evaluate(async()=>{
         const {assets,bundles} = await import('./assets.mjs');
         return bundles.matte.parts.map(key=>assets[key].url);

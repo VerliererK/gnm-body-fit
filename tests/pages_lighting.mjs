@@ -1,15 +1,11 @@
 // Generate deliberately poor exposures from a public example, on device.
 // The brightness warning must never change valid mask pixels or block a fit.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
-import { cameraStream, chromiumArgs } from './pages_support.mjs';
+import { cameraStream, launchChromium, pagesURL } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.argv[2] || 'http://127.0.0.1:8766/';
-const site = new URL(base);
-assert.ok(['127.0.0.1','localhost','verliererk.github.io'].includes(site.hostname));
-const browser = await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser = await launchChromium();
 try {
     const page = await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors = [], models = [];
@@ -54,7 +50,7 @@ try {
         });
         await el('busy').waitFor({state:'hidden'});
     };
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     await el('height').fill('174');
     for (const [kind,text] of [['black','太暗'],['white','太亮'],['gray','看不清輪廓']]) {
         await select('front',kind);

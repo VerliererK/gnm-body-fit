@@ -1,15 +1,13 @@
 // Static pose probes for gnm_pose_check.py. Exercise the application's own
 // ONNX Runtime, WebAssembly profile, orientation and paired framing decisions.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { json } from 'node:stream/consumers';
-import { chromiumArgs } from './pages_support.mjs';
+import { launchChromium } from './pages_support.mjs';
 
 const url=process.argv[2];
 assert.equal(new URL(url).hostname,'127.0.0.1');
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const input=await json(process.stdin);
-const browser=await chromium.launch(chromiumArgs());
+const browser=await launchChromium();
 try {
     const page=await browser.newPage({serviceWorkers:'block'});
     const errors=[];

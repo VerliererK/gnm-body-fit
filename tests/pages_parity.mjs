@@ -2,12 +2,11 @@
 // Return public-example masks, measurements and their landmarks.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { json } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { chromiumArgs } from './pages_support.mjs';
+import { launchChromium } from './pages_support.mjs';
 
 async function reviews(rows) {
     const root = pathToFileURL(process.argv[2]+'/');
@@ -66,8 +65,7 @@ async function reviews(rows) {
 
 async function photos(cases,url) {
     assert.equal(new URL(url).hostname,'127.0.0.1');
-    const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-    const browser = await chromium.launch(chromiumArgs());
+    const browser = await launchChromium();
     try {
         const page = await browser.newPage({serviceWorkers:'block'});
         const errors = [];

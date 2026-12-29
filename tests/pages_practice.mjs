@@ -1,13 +1,10 @@
 // Play a whole practice sequence with real Web Audio timing. No camera,
 // selected files or inference weights are needed for this introduction.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { chromiumArgs, monitorTones } from './pages_support.mjs';
+import { launchChromium, monitorTones, pagesURL } from './pages_support.mjs';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['127.0.0.1','localhost','verliererk.github.io'].includes(new URL(base).hostname));
-const browser=await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser=await launchChromium();
 try {
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[];
@@ -45,7 +42,7 @@ try {
             await page.screenshot({path:process.env.PAGES_SCREENSHOTS+'/practice-'+name+'.png'});
     };
     const observed=()=>page.evaluate(()=>({...window.demo,tones:window.tones}));
-    await page.goto(base+'?lang=zh-TW#guide');
+    await page.goto(site.href+'?lang=zh-TW#guide');
     await el('guide-practice').waitFor();
     await snap('guide');
     await click('guide-practice');
@@ -58,7 +55,7 @@ try {
     await page.waitForFunction(()=>location.hash==='');
     assert.deepEqual(await observed(),{spoken:[],tones:[],cameras:0});
     await el('height').fill('174');
-    await page.goto(base+'?lang=zh-TW#guide');
+    await page.goto(site.href+'?lang=zh-TW#guide');
     await el('guide-practice').waitFor();
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>location.hash==='');

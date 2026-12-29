@@ -1,8 +1,22 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 
-export function chromiumArgs(extra = []) {
-    if (!process.env.CHROMIUM_EXECUTABLE) throw Error('Set CHROMIUM_EXECUTABLE to an installed Chromium');
-    return { executablePath:process.env.CHROMIUM_EXECUTABLE, args:['--enable-unsafe-swiftshader',...extra] };
+export function pagesURL() {
+    const site = new URL(process.argv[2] || 'http://127.0.0.1:8766/');
+    const local = ['localhost', '127.0.0.1'].includes(site.hostname);
+    assert.ok((local && ['http:', 'https:'].includes(site.protocol)) ||
+        (site.protocol === 'https:' && site.origin === process.env.PAGES_ORIGIN),
+        'Use loopback or set PAGES_ORIGIN to the trusted HTTPS origin');
+    assert.ok(site.href.endsWith('/'), 'Provide a Pages directory URL ending in /');
+    return site;
+}
+
+export function launchChromium(extra = []) {
+    const executablePath = process.env.CHROMIUM_EXECUTABLE;
+    if (!executablePath) throw Error('Set CHROMIUM_EXECUTABLE to an installed Chromium');
+    // The Node-only parity check also imports this module in CI.
+    const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+    return chromium.launch({ executablePath, args:['--enable-unsafe-swiftshader',...extra] });
 }
 
 export async function sampleCheck(page, expected) {

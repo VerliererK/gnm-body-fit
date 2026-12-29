@@ -2,20 +2,18 @@
 // an 8 fps public Y4M fixture through getUserMedia without replacing the API.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { basename } from 'node:path';
-import { chromiumArgs } from './pages_support.mjs';
+import { launchChromium } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const [base,clip,mode,heightCm] = process.argv.slice(2);
 const site = new URL(base);
 assert.equal(site.hostname,'127.0.0.1');
 assert.equal(basename(clip),'pair.y4m');
 assert.ok(['portrait','distance','landscape','timed','comfi'].includes(mode));
 const color = mode==='comfi', timed = mode==='timed' || color;
-const browser = await chromium.launch(chromiumArgs([
+const browser = await launchChromium([
     '--use-fake-device-for-media-stream','--use-file-for-fake-video-capture='+clip,
-]));
+]);
 try {
     const viewport = mode==='landscape' || color ? {width:844,height:390} : {width:390,height:844};
     const context = await browser.newContext({viewport,isMobile:true,hasTouch:true,serviceWorkers:'block'});

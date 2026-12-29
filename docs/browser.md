@@ -108,6 +108,14 @@ uv sync --locked
 
 [數值驗證](../wasm/README.md)需要 Node.js 22 以上。下列瀏覽器測試另外需要已安裝的 Chromium 和 `playwright-core`。將 `CHROMIUM_EXECUTABLE` 設為已安裝瀏覽器的絕對路徑，若 Node.js 無法解析套件，另設 `PLAYWRIGHT_CORE`。
 
+接受網址的測試預設連到 `http://127.0.0.1:8766/`，也可指定 `localhost` 或 `127.0.0.1` 的其他埠。驗收已發布的版本時，將 `PAGES_ORIGIN` 設為信任的 HTTPS origin（不含路徑或結尾斜線），並傳入以 `/` 結尾的完整網站網址。請把下例的 `<owner>` 換成部署帳號。
+
+```bash
+PAGES_ORIGIN='https://<owner>.github.io' node tests/pages_smoke.mjs 'https://<owner>.github.io/gnm-body-fit/'
+```
+
+本機驗收可依需要選跑下列項目。
+
 ```bash
 PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.py -v
 .venv/bin/python scripts/gnm_wasm.py --browser --simd --extended
@@ -158,7 +166,6 @@ node tests/pages_offline.mjs outputs/samples/pages
 - `pages_timed.mjs` 跑完兩段定時倒數，檢查未下載姿勢模型、提示音、靜音、停格、轉向、切到背景、單張重拍與擬合。
 - `pages_offline.mjs` 直接讀取網站目錄，在獨立的 loopback 站點安裝 service worker。下載模型前先斷網，用新分頁開啟繁中、英文的 `#guide` 連結，確認圖解可用且關閉後保留語言。接著測試分段暫停與續傳、下載中斷、空間不足、同大小錯誤內容、截短檔案、整份模型摘要、選擇性修復、兩分頁等待更新、舊快取轉換和斷網後重新建模。
 - `pages_fallbacks.mjs` 在既有 Chromium 關閉 WebGL，模擬缺少 SIMD、相機 API 或 WebAssembly，以及拒絕權限。實際載入純量 WASM 建模，檢查畫面、水平皮尺、模型請求與選圖。
-- 接受網址的指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，用新的 Chromium 使用者環境驗收已發布的版本。
 - 同剪影與 Python 的胸、參考腰、臀圍各需在 0.1 cm 內，其他各項在 0.2 cm 內。此門檻是數值一致性要求。與人體實測的差異請見[驗證指南](validation.md#如何解讀)。
 
 ## 即時站姿的合成測試

@@ -20,8 +20,3 @@
 ## Playwright
 
 - 禁止執行 `playwright install` 或下載 bundled browsers。
-
-## Claude
-
-- 使用者要求與 Claude 討論、諮詢、Review、交叉驗證、續問或委派任務時，自動使用 `claude-collab` Skill。
-- 呼叫 Claude CLI 時不指定模型，忽略模型名稱與非致命警告，耐心等待回應。

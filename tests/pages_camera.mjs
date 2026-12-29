@@ -1,12 +1,9 @@
 // Exercise the real capture code with a local synthetic camera. No webcam access.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { launchChromium, pagesURL, sampleCheck } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['localhost','127.0.0.1','verliererk.github.io'].includes(new URL(base).hostname));
-const browser = await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser = await launchChromium();
 try {
     const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors = [];
@@ -54,7 +51,7 @@ try {
             },
         }});
     });
-    await page.goto(base);
+    await page.goto(site.href);
     const el = id => page.locator('#'+id);
     const shot = view => page.locator('#card-'+view+' [data-action="camera"]').click();
     const click = id => el(id).click();

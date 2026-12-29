@@ -2,13 +2,10 @@
 // camera permission or browser installation is needed for this layout test.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { cameraStream, chromiumArgs } from './pages_support.mjs';
+import { cameraStream, launchChromium, pagesURL } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['127.0.0.1','localhost','verliererk.github.io'].includes(new URL(base).hostname));
-const browser = await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser = await launchChromium();
 try {
     const page = await browser.newPage({hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const client = await page.context().newCDPSession(page);
@@ -56,7 +53,7 @@ try {
     }
     const header = ['#modal-title','.modal-head .close'];
     for (const lang of ['zh-TW','en']) {
-        await page.goto(base+'?lang='+lang);
+        await page.goto(site.href+'?lang='+lang);
         await page.locator('#height').fill('174');
         await page.locator('#height').blur();
         await check('home',['.brand','#privacy','#language','#clear','#sample-more']);

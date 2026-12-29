@@ -1,13 +1,10 @@
 // Inspect the actual pixels before accepting a pair. This test needs
 // neither camera access nor any models.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { chromiumArgs } from './pages_support.mjs';
+import { launchChromium, pagesURL } from './pages_support.mjs';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['127.0.0.1','localhost','verliererk.github.io'].includes(new URL(base).hostname));
-const browser=await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser=await launchChromium();
 try {
     const context=await browser.newContext({isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const page=await context.newPage();
@@ -75,7 +72,7 @@ try {
         });
         assert.deepEqual(state,[],label);
     };
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     await page.setViewportSize({width:390,height:844});
     await open('front');
     const {x,y,width,height}=await el('shot-preview').boundingBox();

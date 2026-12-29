@@ -1,14 +1,10 @@
 // Some phones store the JPEG in sensor orientation and use EXIF to turn it
 // upright. Exercise the same decoder as the file picker, using public data.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { launchChromium, pagesURL, sampleCheck } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base = process.argv[2] || 'http://127.0.0.1:8766/';
-const site = new URL(base);
-assert.ok(['localhost','127.0.0.1','verliererk.github.io'].includes(site.hostname));
-const browser = await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser = await launchChromium();
 try {
     const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     page.setDefaultTimeout(60000);
@@ -21,7 +17,7 @@ try {
             !url.pathname.startsWith(site.pathname) || url.search || url.href.includes('test-phone') ||
             url.pathname.endsWith('.onnx')) errors.push(req.url());
     });
-    await page.goto(base);
+    await page.goto(site.href);
     const report = await page.evaluate(async ()=>{
         const { decode } = await import('./jobs.mjs');
         const jpeg = canvas=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',1));

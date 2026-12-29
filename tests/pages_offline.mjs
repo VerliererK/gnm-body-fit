@@ -4,11 +4,9 @@ import assert from 'node:assert/strict';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
-import { chromiumArgs, sampleCheck } from './pages_support.mjs';
+import { launchChromium, sampleCheck } from './pages_support.mjs';
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const root = process.argv[2] || 'outputs/samples/pages';
 const source = await readFile(join(root,'sw.js'),'utf8');
 const entry = key => JSON.parse(source.split('\n').find(line=>line.startsWith('const '+key+' = ')).split(' = ')[1].slice(0,-1));
@@ -61,7 +59,7 @@ const app = createServer(async (req,res) => {
 });
 await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
 const base = 'http://127.0.0.1:'+app.address().port+prefix;
-const browser = await chromium.launch(chromiumArgs());
+const browser = await launchChromium();
 try {
     const context = await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true});
     const open = async lang => {

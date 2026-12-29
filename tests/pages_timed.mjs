@@ -1,13 +1,10 @@
 // Test the explicit two-shot timer with fresh frames and real time.
 // A failed pose model must never be a reason to start this mode automatically.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { cameraStream, chromiumArgs, monitorTones } from './pages_support.mjs';
+import { cameraStream, launchChromium, monitorTones, pagesURL } from './pages_support.mjs';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-const base=process.argv[2] || 'http://127.0.0.1:8766/';
-assert.ok(['localhost','127.0.0.1','verliererk.github.io'].includes(new URL(base).hostname));
-const browser=await chromium.launch(chromiumArgs());
+const site = pagesURL();
+const browser=await launchChromium();
 try {
     const page=await browser.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block',viewport:{width:390,height:844}});
     page.setDefaultTimeout(19000);
@@ -32,7 +29,7 @@ try {
     };
     const change=next=>page.evaluate(next=>{ Object.assign(window.fixture,next); },next);
     const turn=()=>page.waitForFunction(()=>document.getElementById('modal-title')?.textContent.startsWith('2 / 2'));
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(site.href+'?lang=zh-TW');
     await change({sample:'bodym'});
     await el('height').fill('174');
     await click('pair-camera');
