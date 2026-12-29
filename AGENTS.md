@@ -17,6 +17,11 @@
 - `gnm_render.py` 需要 `gnm_fit5.py` 產生的 `outputs/fit/gnm_fit_p.npy`。GNM 在本機沒有模型快取時會下載模型資料。
 - 腳本會覆寫同名輸出。若只需驗證程式，將 `scripts/` 複製到暫存目錄，使用原專案的 `.venv/bin/python` 執行副本。只切換工作目錄無法隔離輸出。
 
+## 測試原則
+
+- 優先測試核心功能、數值正確性與已知 bug，避免重複及不必要的防禦性測試。
+- 功能移除或棄用時，同步清理相關測試。
+
 ## Playwright
 
 - 禁止執行 `playwright install` 或下載 bundled browsers。
