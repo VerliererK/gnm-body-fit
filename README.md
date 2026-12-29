@@ -13,7 +13,7 @@ Open the browser app on a phone or computer to take photos, choose images or try
 ## Quick start
 
 1. Open the [English app](https://verliererk.github.io/gnm-body-fit/?lang=en). Select **Try a sample** to fit the public BodyM silhouettes. Use the adjacent arrow to try background removal on COMFI photos.
-2. For your own photos, enter barefoot height in cm. Weight in kg is optional. Select **See guide** and set the phone level at waist height about 3–4 m away.
+2. For your own photos, enter barefoot height in cm. Weight in kg is optional. Open the [photo guide](https://verliererk.github.io/gnm-body-fit/?lang=en#guide) and set the phone level at waist height about 3–4 m away.
 3. For a hands-free session, choose **Take both** → **Open camera** → **Start pair**. Face the camera and turn 90° in place after two quick beeps. You can also take individual shots or choose existing images. Select **Inspect** to check the photos before accepting. Then review both masks against the originals.
 4. Select **Build 3D model** and choose a girth to locate it. Open **Outlines** to check the front and side views. Zoom in, compare the original photos or **Move the tape** to a different height. Download GLB, OBJ, CSV or JSON before clearing the session.
 
@@ -65,7 +65,7 @@ After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/sample
 
 ## Taking the photos
 
-Before your first session, select **Take both** → **Practice for 12 s · Camera off**. Follow the footprints to rehearse the turn and listen for the countdown, turn and finish signals. You can pause, resume, replay or mute the demo. It needs no camera access or model download.
+Before your first session, open the [photo guide](https://verliererk.github.io/gnm-body-fit/?lang=en#guide) and select **12 s demo**. Follow the footprints to rehearse the turn. The guide starts muted. Select **Sound** to hear the countdown, turn and finish signals. You can also select **Take both** → **Practice for 12 s · Camera off**. Both versions let you pause, resume or replay without camera access or a model download.
 
 For help with the angle, open **Line up a 90° turn**. Use tile seams or flat tape to mark a cross between your feet. Aim one line at the camera. After turning, point your toes along the other line and look straight ahead at a spot at eye level.
 
@@ -78,7 +78,7 @@ Before accepting, select **Inspect** on either photo. Check the space above your
 
 If you look small at your mark, face the camera and stand still in the centre. **Steady** can crop both shots by the same amount. Cropping cannot add detail or correct perspective. Check that your head, hands and feet are clear and fully visible. To keep the full frame, uncheck **Auto-crop the centre if you look small** before opening the camera.
 
-**Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.
+**Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. In the front view, follow any yellow arrows beside your wrists or ankles with a small movement, then hold still. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.
 
 - Wear close-fitting clothes, remove shoes and tie back long hair. Stand naturally and breathe normally.
 - Keep the camera level at waist height, about 3–4 m away. On supported phones, tap **Level** to check tilt before shooting. Use the standard lens, even lighting and a contrasting background. Leave space above the head and below both feet.

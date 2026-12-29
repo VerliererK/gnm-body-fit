@@ -4,7 +4,7 @@ import { panel } from './guide.mjs';
 import { turnDiagram } from './diagrams.mjs';
 import { Signals } from './signals.mjs';
 
-export function practice(sound,voice,back,timed=false) {
+export function practice(sound,voice,back,{timed=false,fromGuide=false}={}) {
     const phases=[
         {
             label:t('front'),
@@ -24,7 +24,9 @@ export function practice(sound,voice,back,timed=false) {
         {
             label:say('完成','Done'),
             title:say('示範結束','Practice complete'),
-            cue:timed
+            cue:fromGuide
+                ? say('實拍時固定手機，兩張都在同一處拍。確認頭、手、腳完整入鏡。','Keep the phone still. Take both photos from the same spot, with head, hands and feet visible.')
+                : timed
                 ? say('定時實拍時，10 秒拍正面，轉身後再拍側面。兩張相隔 8 秒，不檢查姿勢。',
                     'The real timer takes the front at 10 s and the side 8 s later, without pose checks.')
                 : say('實拍時，每張都會等站穩再倒數。拍完可以只重拍其中一張。','During capture, each countdown waits for a steady pose. You can retake either photo.'),
@@ -50,7 +52,7 @@ export function practice(sound,voice,back,timed=false) {
         </button>
         <button id="practice-pause" class="outline">${say('暫停','Pause')}</button>
         <button id="practice-again" class="outline" hidden><i data-icon="reset"></i>${say('再看一次','Replay')}</button>
-        <button id="practice-back" class="primary">${say('返回連拍設定','Back to setup')}</button>
+        <button id="practice-back" class="primary">${fromGuide ? say('返回圖解','Back to guide') : say('返回連拍設定','Back to setup')}</button>
       </div>`,'selfie practice');
     const box=$('practice'), countdown=$('practice-count'), again=$('practice-again');
     const button=$('practice-audio'), tone=$('practice-tone'), pause=$('practice-pause');

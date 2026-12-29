@@ -1,10 +1,11 @@
 import { $, language, localize, say, t } from './language.mjs';
-import { adviceLinks, message, panel, showGuide, viewIssues } from './guide.mjs';
+import { adviceLinks, message, panel, showGuide as guideDialog, viewIssues } from './guide.mjs';
 import { checkPair, closeJobs, decode, profile, segment, solve } from './jobs.mjs';
 import { checkPose } from './pose-check.mjs';
 import { edit, thumbnail } from './editor.mjs';
 import { camera, stopCamera } from './capture.mjs';
 import { selfie } from './selfie.mjs';
+import { practice } from './practice.mjs';
 import { display, clearResult, resultText } from './results.mjs';
 import { samples, review } from './assets.mjs';
 import { tiltWarning } from './review.mjs';
@@ -261,6 +262,15 @@ function activate(view) {
         choose: () => choosePhoto(view),
     });
 }
+function showGuide(first,take) {
+    // The diagrams and rehearsal also work for people taking their photos
+    // outside the app. No camera, speech service or inference is needed.
+    let sound = false;
+    guideDialog(first,take,back=>practice(sound,null,enabled=>{
+        sound = enabled;
+        back();
+    },{fromGuide:true}));
+}
 function editView(view) {
     const current = views[view];
     if (current) edit(view,current,entry => update({...views,[view]:entry},example));
@@ -480,6 +490,13 @@ language();
 redraw();
 $('unsupported').hidden = !unsupported;
 if (unsupported) {
-    for (const el of $('start').querySelectorAll('button, input')) el.disabled = true;
+    for (const el of $('start').querySelectorAll('button:not(#guide), input')) el.disabled = true;
     $('offline').hidden = true;
 } else register();
+if (location.hash==='#guide') {
+    $('guide').focus({preventScroll:true});
+    showGuide('setup',takePhoto);
+    $('modal').addEventListener('close',()=>{
+        if (location.hash==='#guide') history.replaceState(null,'',location.pathname+location.search);
+    },{once:true});
+}

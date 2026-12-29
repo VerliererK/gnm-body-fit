@@ -22,6 +22,7 @@ async function load(progress) {
 
 serve(async (command, data, progress) => {
     await start(progress);
+    if (command === 'prepare') return [true];
     if (command === 'profile' || command === 'preview') {
         const { view, width, height, mask } = data;
         const p = engine.setMask(view, width, height, mask);

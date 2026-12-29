@@ -14,7 +14,8 @@ try {
     const context = await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const page = await context.newPage();
     const errors = [];
-    let failure = 'network';
+    let failure = 'network', release;
+    const delayed = new Promise(resolve=>{ release=resolve; });
     const matte = [];
     page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(40000);
@@ -36,6 +37,7 @@ try {
             }
         }
         if (url.pathname.includes('/pose-') && failure === 'pose') return route.abort();
+        if (url.pathname.includes('/pose-') && failure === 'slow') await delayed;
         return route.continue();
     });
     const el = id => page.locator('#'+id);
@@ -134,8 +136,34 @@ try {
     assert.equal(await el('accept').isVisible(),false);
     await page.evaluate(()=>{ delete document.hidden; });
     await page.keyboard.press('Escape');
-    assert.deepEqual(errors,[]);
     console.log('Camera recovery passed missing pose model, manual fallback, ended track, reconnect and background cancel.');
+
+    // Start sideways, then move into position while the network is
+    // blocked. The first posture tip must use the new view, never a stale one.
+    failure='slow';
+    await page.evaluate(()=>{Object.assign(window.fixture,{sample:'bodym',view:'side'});});
+    await click('pair-camera');
+    await click('pair-start');
+    await ready();
+    const request=page.waitForRequest(req=>/\/pose-[0-9a-f]+\.onnx$/.test(req.url()));
+    await el('camera-feedback').evaluate(node=>{
+        window.tips=[];
+        new MutationObserver(()=>window.tips.push(node.textContent)).observe(node,{childList:true});
+    });
+    await click('shoot');
+    await request;
+    await page.evaluate(()=>{window.fixture.view='front';});
+    await page.waitForTimeout(450);
+    assert.equal(await el('countdown').isVisible(),false);
+    release();
+    await el('countdown').waitFor();
+    const tips=await page.evaluate(()=>window.tips.join(' '));
+    assert.doesNotMatch(tips,/像側面/);
+    assert.match(tips,/保持姿勢/);
+    await page.keyboard.press('Escape');
+    await stopped();
+    assert.deepEqual(errors,[]);
+    console.log('Live tips wait for a fresh frame after the pose download.');
 } finally {
     await browser.close();
 }

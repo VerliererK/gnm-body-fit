@@ -21,6 +21,16 @@ try {
     const tip = text => page.waitForFunction(text=>document.querySelector('#camera-feedback')?.textContent.includes(text),text);
     const ready = () => page.waitForFunction(()=>document.querySelector('#shoot')?.disabled===false);
     const stopped = () => page.waitForFunction(()=>window.fixture.tracks.every(t=>t.readyState==='ended'));
+    const arrows = () => el('landmarks').evaluate(canvas=>{
+        const {width,height}=canvas;
+        const {data}=canvas.getContext('2d').getImageData(0,0,width,height);
+        const area=[0,0];
+        for (let i=0;i<data.length;i+=4) {
+            if (data[i]===255 && data[i+1]===219 && data[i+2]===119 && data[i+3]===255)
+                area[Number((i/4)%width>=width/2)]++;
+        }
+        return area;
+    });
     const open = async view => {
         await page.locator('#card-'+view+' [data-action=camera]').click();
         await ready();
@@ -34,9 +44,15 @@ try {
     await snap('idle');
     await click('live');
     await tip('雙臂再張開');
+    assert.ok((await arrows()).every(n=>n>150));
+    await click('outline');
+    assert.equal(await el('landmarks').isVisible(),false);
+    await click('outline');
+    await el('landmarks').waitFor();
     await snap('arms');
     await change({sample:'bodym'});
     await tip('全身已入鏡');
+    assert.deepEqual(await arrows(),[0,0]);
     await snap('ready');
     await change({sample:'comfi',x:0.26,fill:0.72});
     await tip('畫面左邊');
@@ -78,6 +94,7 @@ try {
     await open('side');
     await click('live');
     await tip('兩腳平行');
+    assert.deepEqual(await arrows(),[0,0]);
     await snap('walking');
     await change({sample:'bodym'});
     await el('timer').selectOption('auto');

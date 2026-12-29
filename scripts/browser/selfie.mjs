@@ -99,7 +99,7 @@ export function selfie(confirm, takeOne, choose) {
                 sound=enabled;
                 prepare(reason);
                 $('pair-practice').focus({preventScroll:true});
-            },timed);
+            },{timed});
         };
         $('pair-single').onclick = () => { release(); takeOne(); };
         $('pair-start').onclick = () => {

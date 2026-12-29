@@ -115,6 +115,11 @@ try {
         const {page,el,click,card,close}=await open('absent');
         assert.match(await el('limited').innerText(),/相機 App/);
         assert.equal(await el('pair-camera').isVisible(),false);
+        await click('guide');
+        await click('guide-practice');
+        await el('practice').waitFor();
+        await click('practice-back');
+        await page.keyboard.press('Escape');
         await card('front','details').click();
         assert.equal(await el('demo-shot').isVisible(),false);
         await page.keyboard.press('Escape');
@@ -147,10 +152,13 @@ try {
         console.log('Denied paired capture can switch directly to a front image with no further prompt.');
     }
     {
-        const {el,models,close}=await open('unsupported');
+        const {el,click,models,close}=await open('unsupported');
         assert.equal(await el('unsupported').isVisible(),true);
         assert.equal(await el('sample').isDisabled(),true);
         assert.equal(await el('offline').isVisible(),false);
+        await click('guide');
+        await click('guide-practice');
+        await el('practice').waitFor();
         assert.deepEqual(models,[]);
         await close();
     }

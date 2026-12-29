@@ -45,7 +45,7 @@ try {
                 f.tracks.push(track);
                 const paint = () => {
                     if (track.readyState === 'ended') return;
-                    ctx.drawImage(image,0,0);
+                    if (!f.stalled) ctx.drawImage(image,0,0);
                     setTimeout(paint,100);
                 };
                 paint();
@@ -110,6 +110,26 @@ try {
     assert.equal(await el('level-toggle').isVisible(),false);
     await click('shoot');
     assert.equal(await el('countdown').isVisible(),false);
+    // A running media track can still deliver no new video frames.
+    await el('timer').selectOption('3');
+    await click('shoot');
+    await el('countdown').waitFor();
+    await page.evaluate(()=>{window.cameraFixture.stalled=true;});
+    await el('camera-error').waitFor();
+    assert.match(await el('camera-error').textContent(),/畫面暫停/);
+    await stopped();
+    assert.equal(await el('accept').isVisible(),false);
+    await page.evaluate(()=>{window.cameraFixture.stalled=false;});
+    await click('reconnect');
+    await ready();
+    await click('shoot');
+    await el('countdown').waitFor();
+    await page.locator('video').evaluate(v=>v.dispatchEvent(new Event('resize')));
+    await el('camera-error').waitFor();
+    await stopped();
+    assert.equal(await el('accept').isVisible(),false);
+    await click('reconnect');
+    await ready();
     await immediate();
     await click('retake');
     await ready();
@@ -162,7 +182,7 @@ try {
     await page.waitForTimeout(980);
     await stopped();
     assert.deepEqual(errors,[]);
-    console.log('Camera passed: preview, level and permissions, retake, timer, cancellation, flip, rejection, fallback, track cleanup and fit.');
+    console.log('Camera passed: preview, level and permissions, retake, timer, stall, rotation, cancel, flip, rejection, fallback, release and fit.');
 } finally {
     await browser.close();
 }

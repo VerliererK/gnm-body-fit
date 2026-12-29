@@ -45,7 +45,18 @@ try {
             await page.screenshot({path:process.env.PAGES_SCREENSHOTS+'/practice-'+name+'.png'});
     };
     const observed=()=>page.evaluate(()=>({...window.demo,tones:window.tones}));
-    await page.goto(base+'?lang=zh-TW');
+    await page.goto(base+'?lang=zh-TW#guide');
+    await el('guide-practice').waitFor();
+    await snap('guide');
+    await click('guide-practice');
+    await phase(0);
+    assert.equal(await el('practice-audio').getAttribute('aria-pressed'),'false');
+    assert.match(await el('practice-back').innerText(),/返回圖解/);
+    await click('practice-back');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'guide-practice');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>location.hash==='');
+    assert.deepEqual(await observed(),{spoken:[],tones:[],cameras:0});
     await el('height').fill('174');
     await click('pair-camera');
     const floor=page.locator('.floor-guide summary');
@@ -153,6 +164,15 @@ try {
         if (lang==='en') await click('language');
         for(const [width,height] of [[320,568],[360,640],[390,844],[568,320],[667,375],[844,390],[1024,768]]) {
             await page.setViewportSize({width,height});
+            await click('guide');
+            await snap('guide-'+lang+'-'+width);
+            assert.equal(await el('modal-body').evaluate(node=>node.scrollWidth-node.clientWidth),0);
+            await click('guide-practice');
+            await page.clock.runFor(12000);
+            await phase(3);
+            assert.match(await el('practice').innerText(),lang==='en'?/same spot/:/同一處/);
+            await click('practice-back');
+            await page.keyboard.press('Escape');
             await click('pair-camera');
             await snap('setup-'+lang+'-'+width);
             await mark();

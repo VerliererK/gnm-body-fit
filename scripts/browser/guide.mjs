@@ -108,7 +108,7 @@ export function backToPair(back) {
     };
 }
 
-export function showGuide(first = 'setup', take) {
+export function showGuide(first = 'setup', take, rehearse) {
     const tabs = ['setup', 'front', 'side'];
     const data = [
         {
@@ -158,6 +158,7 @@ export function showGuide(first = 'setup', take) {
             <p class="hint">${say('圖示只幫助對齊姿勢，不必讓體型和外框一致。', 'Match the pose. Your body shape can differ.')}</p>
             </div>
             <div class="modal-actions">
+              ${i===0 ? `<button class="outline" id="guide-practice"><i data-icon="play"></i>${say('12 秒示範','12 s demo')}</button>` : ''}
               ${i && take ? `<button class="outline" id="demo-shot"><i data-icon="camera"></i>${say('拍'+t(view)+'照','Take '+t(view).toLowerCase()+' photo')}</button>` : ''}
               <button class="primary" id="guide-next">${i===2?say('知道了','Got it'):t(tabs[i+1]+'Title')}<i data-icon="arrow"></i></button>
             </div>`, 'guide');
@@ -175,6 +176,10 @@ export function showGuide(first = 'setup', take) {
             }
         };
         if ($('demo-shot')) $('demo-shot').onclick = () => take(view);
+        if ($('guide-practice')) $('guide-practice').onclick = () => rehearse(()=>{
+            draw();
+            $('guide-practice').focus({preventScroll:true});
+        });
     };
     draw();
 }

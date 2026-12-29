@@ -80,13 +80,16 @@ function staggered(p,pose,width) {
     return false;
 }
 
+function armAngle(shoulder,wrist) {
+    return Math.atan2(Math.abs(shoulder.x-wrist.x),wrist.y-shoulder.y)*180/Math.PI;
+}
+
 export function posture(view,p,pose,width) {
     const { points:m, shoulders, hips, confidence } = pose;
     const h=p.height_px;
     const clear = (...indices) => indices.every(i=>m[i].visible>0.6);
     const dx = i => Math.abs(m[i].x-m[i+1].x)/h;
     const dy = i => Math.abs(m[i].y-m[i+1].y)/h;
-    const armAngle = i => Math.atan2(Math.abs(m[i].x-m[i+4].x),m[i+4].y-m[i].y)*180/Math.PI;
 
     if (confidence < 0.7 || !clear(11,12,23,24)) return 'uncertain';
     if (view==='front') {
@@ -95,7 +98,7 @@ export function posture(view,p,pose,width) {
         if (shoulders>10 && hips>14 || dx(11)<0.12 && dx(23)<0.08 && p.direction!=='front') return 'turnFront';
         if (Math.abs(m[11].y-m[12].y)>0.055*h && dy(23)>0.025) return 'lean';
         if (clear(11,12,15,16)) {
-            const left = armAngle(11), right = armAngle(12);
+            const left = armAngle(m[11],m[15]), right = armAngle(m[12],m[16]);
             if (Math.max(left,right)>52) return 'raised';
             // When wrists collapse into the torso estimate despite clearly
             // separated arms, defer to the silhouette instead of chasing them.
@@ -120,4 +123,41 @@ export function posture(view,p,pose,width) {
             Math.abs(m[near+4].x-m[near+12].x)>0.12*h) return 'sideArms';
     }
     return null;
+}
+
+// Only show an adjustment that has a clear direction in the image plane.
+// Positions are display coordinates. Screen-left always means screen-left,
+// including when a front camera mirrors the preview.
+export function limbCues({points,confidence},issue,mirrored,width,height) {
+    const arms = ['arms','openArms','raised'].includes(issue);
+    if (confidence<.85 || (!arms && issue!=='stance' && issue!=='wide')) return [];
+    const first = arms ? 15 : 27;
+    const x = point => mirrored ? width-point.x : point.x;
+    const a = points[first], b = points[first+1];
+    if (a.visible<.75 || b.visible<.75 || Math.abs(a.x-b.x)<2) return [];
+    if (arms && (points[11].x-points[12].x)*(a.x-b.x)<=0) return [];
+    const cues = [];
+    for (const [i,point,other] of [[first,a,b],[first+1,b,a]]) {
+        const side = Math.sign(x(point)-x(other));
+        if (arms) {
+            const shoulder = points[i-4];
+            if (shoulder.visible<.75) continue;
+            const angle = armAngle(shoulder,point);
+            // Do not keep asking the already open or lowered arm to move.
+            if (issue==='raised' ? angle<45 : angle>=25) continue;
+        }
+        const down = issue==='raised';
+        const px = x(point), py = point.y;
+        const room = down ? height-py : side>0 ? width-px : px;
+        const length = Math.min(height*.09,room-9);
+        if (length<12 || px<9 || px>width-9 || py<9 || py>height-9) continue;
+        const inward = issue==='wide';
+        cues.push({
+            x:down ? px : px+side*(5+(inward ? length : 0)),
+            y:down ? py+5 : py,
+            dx:down ? 0 : side*(inward ? -length : length),
+            dy:down ? length : 0,
+        });
+    }
+    return cues;
 }

@@ -30,6 +30,10 @@ async function createSession(name,progress) {
 }
 
 serve(async (command, { image, mode, width }, progress) => {
+    if (command === 'prepare') {
+        await createSession('pose',progress);
+        return [true];
+    }
     const quick = command === 'preview';
     if (!quick) {
         const direct = directMask(image, mode);

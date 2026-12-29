@@ -1,7 +1,7 @@
 // No browser or downloads. Exercise pose feedback in camera and screen space.
 import assert from 'node:assert/strict';
 import { inclinations } from '../scripts/browser/level.mjs';
-import { posture, readPose } from '../scripts/browser/pose.mjs';
+import { limbCues, posture, readPose } from '../scripts/browser/pose.mjs';
 import { CaptureScreen } from '../scripts/browser/screen.mjs';
 import { DistanceCrop, framing, SteadyShot, station } from '../scripts/browser/framing.mjs';
 
@@ -163,6 +163,43 @@ assert.equal(posture('front',sample,pose),'stance');
 sample.span[21]=.33;
 sample.span[4]=.39;
 assert.equal(posture('front',sample,pose),'wide');
+
+// A helper behind the rear camera and a mirrored selfie see opposite
+// screen positions. Arrows point away from (or toward) the same midpoint.
+for (const mirror of [false,true]) {
+    const subject=structuredClone(pose);
+    const points=subject.points;
+    for (const [i,x,y] of [[11,54,62],[12,106,62],[15,50,135],[16,110,135],[27,74,208],[28,86,208]])
+        Object.assign(points[i],{x,y});
+    const cues=issue=>limbCues(subject,issue,mirror,160,256);
+    for (const issue of ['arms','openArms','stance','wide']) {
+        const arrows=cues(issue);
+        assert.equal(arrows.length,2);
+        assert.equal(arrows[0].x<80,!mirror);
+        for (const {x,y,dx,dy} of arrows) {
+            assert.equal(y,issue==='stance'||issue==='wide'?208:135);
+            assert.equal(dy,0);
+            assert.ok((x-80)*dx*(issue==='wide'?-1:1)>0);
+            assert.ok(x+dx>0 && x+dx<160);
+        }
+    }
+    for (const issue of ['raised','step','far','uncertain','turnSide','sideArms',null])
+        assert.deepEqual(cues(issue),[]);
+    points[15].x=18;
+    points[15].y=70;
+    const [lower]=cues('raised');
+    assert.ok(lower.dy>0 && lower.dx===0);
+    assert.equal(cues('openArms').length,1);
+    points[15].x=117; // Crossed hands.
+    assert.deepEqual(cues('raised'),[]);
+    points[15].x=5; // Cannot fit an arrow in the visible frame.
+    assert.deepEqual(cues('raised'),[]);
+    points[15].x=45;
+    points[15].visible=.4;
+    assert.deepEqual(cues('arms'),[]);
+    subject.confidence=.6;
+    assert.deepEqual(cues('stance'),[]);
+}
 
 // Perspective raises the nearer shoulder and lowers the nearer foot.
 // Roll, uncorroborated depth, low confidence and small offsets must not

@@ -109,6 +109,11 @@ export function previewJobs() {
     const images = new Jobs('./photo.mjs'), shapes = new Jobs('./fit.mjs');
     let active = true;
     return {
+        prepare(progress) {
+            // Warm both workers before sampling. A person may have crossed
+            // the room by the time the first download finishes.
+            return Promise.all([images.run('prepare',{},progress),shapes.run('prepare',{})]);
+        },
         async analyze(view, canvas, progress) {
             const {image,width,height} = previewInput(canvas);
             const {mask,pose} = await images.run('preview',{image,width},progress,[image.data.buffer]);

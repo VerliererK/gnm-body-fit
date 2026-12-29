@@ -1,5 +1,6 @@
 import { $, say, t } from './language.mjs';
 import { panel, message } from './guide.mjs';
+import { limbCues } from './pose.mjs';
 
 export function cue(code, side) {
     const words = {
@@ -138,7 +139,7 @@ export function viewfinder(view, {sequence,back,voice,timed}) {
     return body;
 }
 
-export function drawPose(landmarks,guide,facing,pose,width,height,issue) {
+export function drawPose(landmarks,guide,facing,pose,width,height,issue,view) {
     landmarks.hidden = !guide || pose.confidence < 0.7;
     if (landmarks.hidden) return;
     landmarks.width = width*3;
@@ -173,5 +174,28 @@ export function drawPose(landmarks,guide,facing,pose,width,height,issue) {
             ctx.fill();
             prev = p;
         }
+    }
+    if (view!=='front') return;
+    for (const {x,y,dx,dy} of limbCues(pose,issue,facing==='user',width,height)) {
+        const length = Math.hypot(dx,dy);
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(Math.atan2(dy,dx));
+        ctx.beginPath();
+        ctx.moveTo(0,-2);
+        ctx.lineTo(length-8,-2);
+        ctx.lineTo(length-8,-6);
+        ctx.lineTo(length,0);
+        ctx.lineTo(length-8,6);
+        ctx.lineTo(length-8,2);
+        ctx.lineTo(0,2);
+        ctx.closePath();
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#493011';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#ffdb77';
+        ctx.fill();
+        ctx.restore();
     }
 }

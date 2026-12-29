@@ -83,7 +83,7 @@ export function camera(view, options) {
     }
     timer.onchange = timerText;
     let facing = options.framing?.facing || 'user', stream, generation = 0, streamId = 0;
-    let counter, frozen, playing = false, scanning = false, disposed = false;
+    let frozen, playing = false, scanning = false, preparing = false, disposed = false;
     let guide = true;
 
     function fitFrame() {
@@ -98,8 +98,12 @@ export function camera(view, options) {
         frameBox.style.width = Math.floor(video.videoWidth * scale) + 'px';
         frameBox.style.height = Math.floor(video.videoHeight * scale) + 'px';
     }
+    // A single timed shot can also have live tips enabled. Give the shutter
+    // its own frame callback so a slow inference cannot delay the photo.
+    const shutter = new PreviewClock(video, () => {
+        if (timing && !disposed) showFailure('Interrupted');
+    });
     const clock = new PreviewClock(video, () => {
-        if (timing && !disposed) { showFailure('Interrupted'); return; }
         if (disposed || !scanning) return;
         crop?.reset();
         auto?.reset();
@@ -128,7 +132,7 @@ export function camera(view, options) {
         stream = video.srcObject = null;
     }
     function setLive(enabled) {
-        scanning = enabled;
+        scanning = preparing = enabled;
         generation++;
         clock.cancel();
         preview?.stop();
@@ -143,7 +147,39 @@ export function camera(view, options) {
                 'Front in 10 s, side 8 s later. Wait for “Turn 90°” or two quick beeps to turn.')
             : sequence ? say('固定手機，按「開始連拍」後再退到畫面中央。','Secure the phone. Press Start pair and step into the centre.')
             : say('頭頂、腳底靠近兩條橫線。可選「站穩拍」自拍。', 'Frame head and feet near the lines. Choose Steady for hands-free capture.');
-        if (enabled) clock.schedule(0,()=>inspect(generation));
+        if (enabled) prepareLive(generation);
+    }
+    function unavailable() {
+        const text = sequence && !front
+            ? say('即時提醒暫時無法使用。可選「定時拍」連拍兩張，或改拍單張。',
+                'Live tips unavailable. Choose Timer to take both or take a single photo.')
+            : say('即時提醒暫時無法使用，仍可手動拍照。','Live tips unavailable. You can still take photos manually.');
+        if (auto) normalTimer(text);
+        else {
+            setLive(false);
+            feedback.textContent = text;
+        }
+    }
+    async function prepareLive(ticket) {
+        try {
+            await preview.prepare(({step,bytes,total})=>{
+                if (ticket!==generation || disposed) return;
+                if (auto) renewLimit();
+                if (step==='loading') {
+                    feedback.textContent = say('正在啟用即時提醒…','Starting live tips…');
+                } else if (total && (step==='ort' || step==='pose')) {
+                    feedback.textContent = say('準備即時提醒','Preparing live tips') + ' · ' +
+                        (step==='ort' ? '1/2' : '2/2') + ' · ' + Math.floor(100*bytes/total) + '%';
+                }
+            });
+            if (ticket!==generation || disposed) return;
+            preparing = false;
+            if (auto) renewLimit();
+            feedback.textContent = say('請全身入鏡，正在檢查站姿…','Step into view. Checking your pose…');
+            clock.schedule(0,()=>inspect(ticket));
+        } catch {
+            if (ticket===generation && !disposed) unavailable();
+        }
     }
     function showAdvice(sample,problem) {
         const code = problem || sample?.issue || (!sample?.direction && 'uncertain');
@@ -198,11 +234,7 @@ export function camera(view, options) {
             // outline has passed. Never save a later, unchecked video frame.
             const candidate = armed?.due(time) ? frame(video,1800,zoom) : null;
             const canvas = candidate ? frame(candidate,640) : frame(video,640,zoom);
-            const {p,pose,width,height} = await preview.analyze(view,canvas,({step,bytes,total})=>{
-                if (ticket !== generation || !total || !['ort','pose'].includes(step)) return;
-                feedback.textContent = say('準備即時提醒','Preparing live tips') + ' · ' +
-                    (step === 'ort' ? '1/2' : '2/2') + ' · ' + Math.floor(100*bytes/total) + '%';
-            });
+            const {p,pose,width,height} = await preview.analyze(view,canvas);
             if (ticket !== generation || disposed) return;
             // A rotation may have completed while the worker was busy.
             if (orientation !== originalOrientation) {
@@ -231,7 +263,7 @@ export function camera(view, options) {
             }
             // A tiny figure may have a reliable outline but unreliable
             // left/right limbs. Draw the box alone until framing is usable.
-            drawPose(landmarks,guide && sample.h>=.60,facing,pose,width,height,sample.issue);
+            drawPose(landmarks,guide && sample.h>=.60,facing,pose,width,height,sample.issue,view);
             if (armed && armed === auto) {
                 const remaining = armed.update(sample,time);
                 if (remaining === 0 && candidate) { photograph(candidate,sample); return; }
@@ -250,15 +282,7 @@ export function camera(view, options) {
                 count.hidden = true;
             }
             if (['runtime','network','integrity','worker','simdRequired'].includes(err.code)) {
-                const text = sequence && !front
-                    ? say('即時提醒暫時無法使用。可選「定時拍」連拍兩張，或改拍單張。',
-                        'Live tips unavailable. Choose Timer to take both or take a single photo.')
-                    : say('即時提醒暫時無法使用，仍可手動拍照。','Live tips unavailable. You can still take photos manually.');
-                if (auto) normalTimer(text);
-                else {
-                    setLive(false);
-                    feedback.textContent = text;
-                }
+                unavailable();
                 return;
             }
             showAdvice(null,err.code ?? 'empty');
@@ -267,11 +291,10 @@ export function camera(view, options) {
     }
     function stopCountdown() {
         screen.release();
-        if (timing) clock.cancel();
+        shutter.cancel();
         timing = false;
-        clearInterval(counter);
         clearTimeout(autoLimit);
-        counter = auto = null;
+        auto = null;
         if (crop) setZoom(1);
         meter.available(playing);
         signals.guide.stop();
@@ -336,12 +359,11 @@ export function camera(view, options) {
     }
     // A fixed timer is opt-in. Count on fresh video frames so that a
     // suspension or a frozen stream cannot silently take a stale photo.
-    function timedPair() {
+    function timedShot(seconds) {
         timing = true;
-        const seconds = view === 'front' ? 10 : 8;
         let last = performance.now(), displayed;
         const deadline = last+seconds*1000;
-        if (!front) feedback.innerHTML = say('<strong>正對鏡頭</strong>雙臂微張，腰側留空，雙腳與髖同寬。',
+        if (timed && !front) feedback.innerHTML = say('<strong>正對鏡頭</strong>雙臂微張，腰側留空，雙腳與髖同寬。',
             '<strong>Face camera</strong>Open your arms slightly. Keep feet hip-width apart.');
         function tick() {
             if (!timing || disposed || !playing || document.hidden) return;
@@ -351,7 +373,7 @@ export function camera(view, options) {
             const remaining = Math.ceil((deadline-now)/1000);
             if (remaining<=0) {
                 let next;
-                try { next = frame(video,1800); }
+                try { next = frame(video,1800,zoom); }
                 catch { showFailure('Empty'); return; }
                 photograph(next);
                 return;
@@ -364,9 +386,9 @@ export function camera(view, options) {
                 displayed = remaining;
                 count.hidden = false;
                 count.textContent = remaining;
-                if (remaining<=3) signals.play();
+                if (remaining<=3 && remaining<seconds) signals.play();
             }
-            clock.schedule(40,tick);
+            shutter.schedule(40,tick);
         }
         tick();
     }
@@ -376,15 +398,23 @@ export function camera(view, options) {
         body.classList.add('hands-free');
         $('flip').disabled = timer.disabled = live.disabled = true;
         shoot.querySelector('span').textContent = t('cancel');
-        if (timed) { timedPair(); return; }
-        clearTimeout(autoLimit);
+        if (timed) { timedShot(view==='front' ? 10 : 8); return; }
         auto = new SteadyShot();
-        autoLimit = setTimeout(()=>normalTimer(sequence
-            ? say('未能確認姿勢，可再試一次或選「定時拍」。','Could not confirm the pose. Retry or choose Timer.')
-            : say('這次未能確認姿勢，已切回 10 秒倒數。按拍照再試。',
-                'Could not confirm the pose. Switched back to a 10-second timer. Press Camera to try again.')
-        ),90000);
+        renewLimit();
         if (!scanning) setLive(true);
+    }
+    function renewLimit() {
+        // A slow but progressing download should not use up the user's time
+        // to get into position. Never leave the camera waiting on a hung job.
+        clearTimeout(autoLimit);
+        autoLimit = setTimeout(()=>{
+            if (preparing) { unavailable(); return; }
+            normalTimer(sequence
+                ? say('未能確認姿勢，可再試一次或選「定時拍」。','Could not confirm the pose. Retry or choose Timer.')
+                : say('這次未能確認姿勢，已切回 10 秒倒數。按拍照再試。',
+                    'Could not confirm the pose. Switched back to a 10-second timer. Press Camera to try again.')
+            );
+        },90000);
     }
     function endPair(reason, side) {
         const photos = { front, side };
@@ -446,11 +476,11 @@ export function camera(view, options) {
     shoot.onclick = () => {
         if (auto || timing) {
             if (front) { endPair(); return; }
+            const automatic = auto || sequence;
             stopCountdown();
-            setLive(false);
+            if (automatic) setLive(false);
             return;
         }
-        if (counter) { stopCountdown(); return; }
         if (sequence || selected()) {
             signals.start();
             if (signals.enabled) signals.guide.announce(view === 'front'
@@ -466,21 +496,8 @@ export function camera(view, options) {
         $('flip').disabled = timer.disabled = true;
         direction.hidden = true;
         shoot.querySelector('span').textContent = t('cancel');
-        count.hidden = false;
-        let last;
-        const end = performance.now() + 1000*seconds;
-        function tick() {
-            const remaining = Math.ceil((end-performance.now())/1000);
-            if (remaining <= 0) { photograph(); return; }
-            if (remaining !== last) {
-                count.textContent = remaining;
-                if (remaining === seconds) signals.start();
-                else if (remaining <= 3) signals.play();
-                last = remaining;
-            }
-        }
-        tick();
-        counter = setInterval(tick,80);
+        signals.start();
+        timedShot(seconds);
     };
     live.onclick = () => setLive(!scanning);
     $('outline').onclick = () => {
@@ -538,7 +555,7 @@ export function camera(view, options) {
         timing = false;
         body.classList.remove('hands-free');
         generation++;
-        clearInterval(counter);
+        shutter.cancel();
         clearTimeout(autoLimit);
         clock.cancel();
         preview?.stop();
