@@ -114,7 +114,7 @@ uv sync --locked
 PAGES_ORIGIN='https://<owner>.github.io' node tests/pages_smoke.mjs 'https://<owner>.github.io/gnm-body-fit/'
 ```
 
-本機驗收可依需要選跑下列項目。
+本機快速驗收可先在啟動靜態網站後執行 `node tests/pages_smoke.mjs`。其他測試可依修改範圍選跑。
 
 ```bash
 PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.py -v
@@ -126,36 +126,42 @@ PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.
 for lens in portrait standard landscape; do
   .venv/bin/python scripts/gnm_pose_check.py --count 64 --seed 854211 --lens "$lens"
 done
-node tests/pages_smoke.mjs http://127.0.0.1:8766/
-node tests/pages_dimensions.mjs http://127.0.0.1:8766/
-node tests/pages_camera.mjs http://127.0.0.1:8766/
-node tests/pages_safe_area.mjs http://127.0.0.1:8766/
-node tests/pages_guidance.mjs http://127.0.0.1:8766/
+
+# 只需 Node.js
 node tests/pages_mask.mjs
-node tests/pages_editor.mjs http://127.0.0.1:8766/
 node tests/pages_framing.mjs
 node tests/pages_spoken.mjs
-node tests/pages_live.mjs http://127.0.0.1:8766/
-node tests/pages_lighting.mjs http://127.0.0.1:8766/
-node tests/pages_orientation.mjs http://127.0.0.1:8766/
-node tests/pages_practice.mjs http://127.0.0.1:8766/
-node tests/pages_selfie.mjs http://127.0.0.1:8766/
-node tests/pages_distance.mjs http://127.0.0.1:8766/
-node tests/pages_shot_review.mjs http://127.0.0.1:8766/
-node tests/pages_timed.mjs http://127.0.0.1:8766/
-node tests/pages_recovery.mjs http://127.0.0.1:8766/
-node tests/pages_fallbacks.mjs http://127.0.0.1:8766/
+
+# 需要 Chromium 和本機靜態網站
+node tests/pages_smoke.mjs
+node tests/pages_dimensions.mjs
+node tests/pages_editor.mjs
+node tests/pages_safe_area.mjs
+node tests/pages_guidance.mjs
+node tests/pages_camera.mjs
+node tests/pages_live.mjs
+node tests/pages_lighting.mjs
+node tests/pages_orientation.mjs
+node tests/pages_practice.mjs
+node tests/pages_selfie.mjs
+node tests/pages_distance.mjs
+node tests/pages_shot_review.mjs
+node tests/pages_timed.mjs
+node tests/pages_recovery.mjs
+node tests/pages_fallbacks.mjs
+
+# 自行啟動 loopback server
 node tests/pages_offline.mjs outputs/samples/pages
 ```
 
 - `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸及 8 組長度標註的每個 3D 量測點。HSRD-100 圖片不會打包到網站。
 - `--virtual-camera` 以公開 BodyM 剪影和 COMFI 彩色影格生成 8 fps 的 Y4M 串流，在 loopback 網站透過 Chromium 虛擬攝影機與原生 `getUserMedia` 連拍，全程不使用實體鏡頭。一次只暫存一部影片，需約 290 MB 可用空間。BodyM 測直式、遠距 2 倍中央取景、橫式和定時拍，比對原始像素與取景範圍。COMFI 以定時拍擷取兩張彩色影像，將相同快門影格送進 Python 與瀏覽器版 PP-MattingV2，逐像素核對去背結果。每組都檢查鏡頭釋放與下載的 JSON。本機 Chromium 159 的八張二值影像與兩張彩色照的剪影均相符，19 項尺寸對 Python 最大差在 0.0000466 cm 內。JSON 的 cm 值保留四位小數。實際手機的鏡頭、感測器、音量與動作仍需另行驗收。
-- `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、修正剪影、皮尺、正側面輪廓疊圖、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
+- `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、皮尺、正側面輪廓疊圖、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
 - `pages_dimensions.mjs` 用 BodyM 和 COMFI 範例測試 WebGL 及 Canvas 2D。從 WebGL 讀回投影參數，核對虛線、端點與模型是否對齊。兩種繪圖方式都會檢查身高線和肩寬線是否在模型外，並測試旋轉、最大縮放、直橫式切換、雙語、皮尺切換和清除後重新建模。
 - `pages_mask.mjs` 檢查二值筆畫與復原紀錄大小。`pages_editor.mjs` 用公開剪影驗證雙指縮放、單筆修改、取消、鍵盤復原與重做、重新擬合、還原結果與匯出的修改標記。
 - `pages_guidance.mjs` 驗證正側面任一張先拍、身高與體重欄位導引、姿勢局部對照、重拍取消與從結果返回。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查水平儀與權限、自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
-- `pages_safe_area.mjs` 使用 Chromium DevTools Protocol 的 `Emulation.setSafeAreaInsetsOverride`，切換九組直橫式、對稱及單側挖孔的模擬版面。檢查中英文首頁、圖解、示範、連拍、正側相機、即時提醒、照片確認、姿勢對照及剪影編輯的主要按鈕能在安全區內點擊。這項測試需要支援該指令的 Chromium。
+- `pages_safe_area.mjs` 使用 Chromium DevTools Protocol 的 `Emulation.setSafeAreaInsetsOverride`，切換直橫式、對稱及單側挖孔的模擬版面。檢查中英文首頁、圖解、示範、連拍、正側相機、即時提醒、照片確認、姿勢對照及剪影編輯的主要按鈕能在安全區內點擊。這項測試需要支援該指令的 Chromium。
 - `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
 - `pages_lighting.mjs` 以公開剪影製造全黑、全白、純灰和偏暗的照片，檢查空白圖不下載模型，並驗證單拍重拍、0/1 剪影、透明背景、交換、擬合、匯出與清除。`pages_live.mjs` 另測鏡頭被遮住時取消站穩倒數及恢復，`pages_timed.mjs` 檢查一張過亮時保留另一張與補拍。
 - `pages_orientation.mjs` 逐像素核對 JPEG 的八種 EXIF 方向，再用 4,032 × 3,024 測試圖檢查轉正與長邊縮放。最後將公開 BodyM 正側面剪影各向不同方向橫轉，寫入 JPEG 方向標記，透過選圖建立模型。測試限於 Chromium 的 JPEG 解碼，HEIC 等格式需另在目標裝置檢查。

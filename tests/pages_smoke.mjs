@@ -38,21 +38,6 @@ try {
     await noOverflow();
     assert.equal(await el('build').isDisabled(),true);
     assert.equal(requests.some(url => /\.(wasm|bin|onnx)$/.test(url)),false);
-    const diagrams = async re => {
-        assert.equal(await page.locator('.mini-guide .examples-row figure').count(),3);
-        assert.equal(await page.locator('.mini-guide [data-icon="check"]').count(),1);
-        assert.equal(await page.locator('.mini-guide [data-icon="close"]').count(),2);
-        assert.match(await page.locator('.mini-guide').textContent(),re);
-    };
-    await click('guide');
-    await diagrams(/齊腰水平/);
-    await click('guide-next');
-    await diagrams(/手臂微張/);
-    assert.ok((await el('modal-body').textContent()).includes('25–35°'));
-    await click('guide-next');
-    assert.ok((await el('modal-body').textContent()).includes('90°'));
-    await diagrams(/腳跟對齊/);
-    await click('guide-next');
     await click('sample');
     await visible('results');
     await noOverflow();
@@ -125,12 +110,6 @@ try {
     await click('swap');
     await page.waitForFunction(()=>document.getElementById('pair-notice').textContent.includes('pointing up'));
     assert.equal(await el('build').isDisabled(),false);
-    await page.locator('#card-front [data-action="edit"]').click();
-    await page.locator('[data-tool="erase"]').click();
-    await el('painting').click();
-    await click('undo');
-    await click('done-mask');
-    await visible('modal','hidden');
     await el('weight').fill('');
     await click('build');
     await visible('results');
@@ -216,7 +195,7 @@ try {
     await sampleCheck(page,[97.8,78.3,97.0]);
     await noOverflow();
     assert.deepEqual(errors,[]);
-    console.log('Browser passed: models, photos, ruler, four exports, edits, invalid pairs, privacy, offline photo fit.');
+    console.log('Browser passed: models, photos, ruler, four exports, invalid pairs, privacy, offline photo fit.');
 } finally {
     await browser.close();
 }

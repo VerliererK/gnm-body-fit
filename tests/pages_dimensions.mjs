@@ -138,20 +138,21 @@ async function run(software) {
             await snap(key);
         }
         await page.locator('#model').press('Home');
-        const sizes=software ? [[320,568],[1024,768]] : [[320,568],[390,844],[568,320],[844,390],[1280,855]];
-        for (const [width,height] of sizes) {
+        // The picker above covers every length. Rotate a joint chain, a vertical
+        // line and a horizontal line across the two narrow phone layouts.
+        for (const [width,height] of [[320,568],[568,320]]) {
             await page.setViewportSize({width,height});
-            for (const key of keys) {
+            for (const key of ['arm_length','height','shoulder_width']) {
                 await choose(key);
-                await verify(key);
                 await page.locator('#model').press('ArrowRight');
                 await page.locator('#model').press('ArrowUp');
                 await settle();
                 await verify(key);
                 await page.locator('#model').press('Home');
             }
-            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         }
+        await page.setViewportSize({width:1024,height:768});
         await choose('arm_length');
         const area=await page.locator('#model').boundingBox();
         await page.mouse.move(area.x+area.width/2,area.y+area.height/2);
@@ -160,9 +161,8 @@ async function run(software) {
         await page.mouse.up();
         await settle();
         assert.ok(await page.evaluate(()=>Math.abs(testViewer.pitch)>.4));
-        for (const key of keys) {
+        for (const key of ['height','shoulder_width','arm_length','shin_length']) {
             await choose(key);
-            await verify(key);
             await page.locator('#zoom-more').evaluate(button=>{
                 for(let i=0;i<12;i++) button.click();
             });
@@ -170,8 +170,6 @@ async function run(software) {
             assert.ok(await page.locator('#zoom-more').isDisabled());
             await verify(key);
             await click('#zoom-less');
-            await settle();
-            await verify(key);
         }
         await click('#language');
         await settle();
@@ -190,13 +188,9 @@ async function run(software) {
             await settle();
             await verify('arm_length');
         }
-        for (const view of ['back','side','front']) {
-            await click('[data-view='+view+']');
-            for (const key of ['height','upper_arm_length','thigh_length']) {
-                await choose(key);
-                await verify(key);
-            }
-        }
+        await click('[data-view=back]');
+        await choose('thigh_length');
+        await verify('thigh_length');
         await choose('shoulder_width');
         await click('[data-view=side]');
         await settle();

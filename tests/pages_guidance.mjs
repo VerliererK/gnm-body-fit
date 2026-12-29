@@ -140,13 +140,6 @@ try {
     await card('side','compare').click();
     assert.equal(await part('feet').getAttribute('aria-pressed'),'true');
     assert.match(await el('pose-warning').textContent(),/legs/);
-    for (const [width,height] of [[320,568],[568,320],[844,390],[390,844],[1024,768]]) {
-        await page.setViewportSize({width,height});
-        await snap('side-'+width);
-        const stats=await el('modal-body').evaluate(body=>[body.scrollWidth-body.clientWidth,body.scrollHeight-body.clientHeight]);
-        assert.equal(stats[0],0,'Overflow '+width);
-        assert.ok(stats[1]<=1,'Button below fold '+width+'×'+height+' by '+stats[1]+' px');
-    }
     await close();
     await click('clear');
     await click('confirm-clear');

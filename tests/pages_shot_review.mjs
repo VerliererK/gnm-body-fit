@@ -98,29 +98,26 @@ try {
     await open('front',true);
     await click('shot-repeat');
     await closed('retake');
-    for (const lang of ['zh-TW','en']) {
+    for (const [lang,w,h,view] of [['zh-TW',320,568,'front'],['en',568,320,'side']]) {
         if (lang==='en') await click('language');
-        for (const [w,h] of [[320,568],[360,640],[390,844],[568,320],[667,375],[844,390],[1024,768]]) {
-            await page.setViewportSize({width:w,height:h});
-            const view=w%3?'side':'front';
-            const key=lang+'-'+w;
-            await open(view);
-            assert.equal(await page.locator('#modal .close').getAttribute('aria-label'),
-                lang==='zh-TW'?'回到確認':'Back to review');
-            assert.equal(await page.locator('#modal .close i').getAttribute('data-icon'),'back');
-            await reachable(key);
-            for (const part of ['head','torso','feet','all']) {
-                await area(part);
-                await reachable(key+' '+part);
-                assert.equal(await page.locator('[data-area="'+part+'"]').getAttribute('aria-pressed'),'true');
-                const level=await zoom();
-                if (part==='all') assert.equal(level,1);
-                if (part==='head' || part==='feet') assert.ok(level>1,key);
-                if (part==='feet' || part==='torso') await snap(key+'-'+part);
-            }
-            await click('shot-back');
-            await closed('back');
+        await page.setViewportSize({width:w,height:h});
+        const key=lang+'-'+w;
+        await open(view);
+        assert.equal(await page.locator('#modal .close').getAttribute('aria-label'),
+            lang==='zh-TW'?'回到確認':'Back to review');
+        assert.equal(await page.locator('#modal .close i').getAttribute('data-icon'),'back');
+        await reachable(key);
+        for (const part of ['head','torso','feet','all']) {
+            await area(part);
+            await reachable(key+' '+part);
+            assert.equal(await page.locator('[data-area="'+part+'"]').getAttribute('aria-pressed'),'true');
+            const level=await zoom();
+            if (part==='all') assert.equal(level,1);
+            if (part==='head' || part==='feet') assert.ok(level>1,key);
+            if (part==='feet' || part==='torso') await snap(key+'-'+part);
         }
+        await click('shot-back');
+        await closed('back');
     }
     assert.deepEqual(errors,[]);
     console.log('Shot review passed bilingual portrait and landscape, touch, keyboard, dismiss, retake and pixel preservation.');

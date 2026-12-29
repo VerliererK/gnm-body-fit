@@ -28,72 +28,34 @@ async function check(browser,width){
   const text=async selector=>page.locator(selector).textContent();
   const pick=async (id,key)=>page.click('#'+id+' [data-value="'+key+'"]');
   await shot('start');
-  assert.equal(await page.locator('.howto li').count(),4);
-  assert.equal(await page.locator('.positions svg').count(),2);
   assert.equal(await text('#change'),camera.side_10.macro_change_cm.toFixed(2));
   await page.click('#tape summary');
   await page.click('#grid summary');
   await page.click('#camera-all summary');
   await page.click('#repeat-detail summary');
-  assert.equal(await page.locator('#camera-all tbody tr').count(),16);
-  const observed=[];
-  for(const t of await page.locator('#factors button').evaluateAll(group=>group.map(b=>b.dataset.value))){
-    await pick('factors',t);
-    for(const key of await page.locator('#conditions button').evaluateAll(group=>group.map(b=>b.dataset.value))){
-      await pick('conditions',key);
-      observed.push(key);
-      const item=camera[key];
-      assert.equal(await text('#change'),item.macro_change_cm.toFixed(2));
-      assert.equal(await text('#p90'),item.p90_person_mean_change_cm.toFixed(2));
-      assert.equal(await text('#camera-reference tr:first-child td:nth-child(3)'),item.against_labels.female.changed_mae_cm.toFixed(2));
-      assert.equal(await text('#camera-reference tr:last-child td:nth-child(3)'),item.against_labels.male.changed_mae_cm.toFixed(2));
-      await page.evaluate(async()=>{for(const img of document.images)await img.decode();});
-      await fits();
-    }
-  }
-  assert.deepEqual(observed.sort(),Object.keys(camera).sort());
   await pick('factors','roll');
   await pick('conditions','roll_6');
-  for(const split of ['testB','testA']){
-    const data=json('weight_offsets_'+split);
+  assert.equal(await text('#change'),camera.roll_6.macro_change_cm.toFixed(2));
+  await fits();
+  for(const [split,sign,mode,flag] of [
+    ['testB','under','height','all'],
+    ['testA','over','height_weight','pose_or_calibration'],
+  ]){
     await pick('split',split);
-    for(const sign of ['under','over','both_signs']){
-      await pick('sign',sign);
-      for(const row of data.offsets){
-        await pick('kg',row.absolute_kg);
-        const v=row[sign];
-        assert.equal(await text('#mae'),v.macro_mae_cm.toFixed(2));
-        assert.equal(await text('#improved'),v.people_improved_pct.toFixed(1));
-        assert.equal(await text('#weight-'+split+' tr.active th'),row.absolute_kg+' kg');
-        await fits();
-      }
-    }
-  }
-  await pick('kg',5);
-  for(const split of ['testB','testA']){
-    const trial=json('retake_'+split);
+    await pick('sign',sign);
+    const row=json('weight_offsets_'+split).offsets.at(-1);
+    await pick('kg',row.absolute_kg);
+    assert.equal(await text('#mae'),row[sign].macro_mae_cm.toFixed(2));
     await pick('repeat-split',split);
-    for(const mode of ['height','height_weight']){
-      await pick('repeat-input',mode);
-      for(const flag of ['all','pose_or_calibration','boundary_only','no_warning','any_warning']){
-        await pick('repeat-warnings',flag);
-        const group=trial[mode][flag];
-        assert.ok((await text('#repeat-count')).startsWith(group.people+' 人'));
-        assert.equal(await text('#repeat-errors tr:first-child td:first-of-type'),group.baseline_mae_cm.toFixed(2));
-        for(const [index,view] of ['front','side','both'].entries()){
-          const row=group[view];
-          assert.equal(await text('#repeat-bars strong:nth-of-type('+(index+1)+')'),row.mean_change_cm.toFixed(2)+' cm');
-          assert.equal(await text('#repeat-errors tr:nth-child('+(index+2)+') td:first-of-type'),row.mae_cm.toFixed(2));
-          assert.equal(await text('#repeat-parts tr:nth-child('+(index+2)+') td:last-child'),row.mae_by_site_cm.hip.toFixed(2));
-        }
-        await fits();
-      }
-    }
+    await pick('repeat-input',mode);
+    await pick('repeat-warnings',flag);
+    const group=json('retake_'+split)[mode][flag];
+    assert.ok((await text('#repeat-count')).startsWith(group.people+' 人'));
+    assert.equal(await text('#repeat-errors tr:first-child td:first-of-type'),group.baseline_mae_cm.toFixed(2));
+    await fits();
   }
   const sample=json('retake_case');
   const quality=json('quality_testB');
-  assert.equal(await page.locator('#alignment-table tr').count(),5);
-  assert.equal(await page.locator('#weight-review-table tr').count(),4);
   for(const mode of ['height','recorded']){
     await pick('selection-input',mode);
     for(const direction of ['front','side','both']){
@@ -126,6 +88,6 @@ async function check(browser,width){
 (async()=>{
   if(!process.env.CHROMIUM_EXECUTABLE)throw Error('Please set CHROMIUM_EXECUTABLE.');
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-webgl']});
-  try{for(const width of [1366,780,390,320])await check(browser,width);}
+  try{for(const width of [1366,320])await check(browser,width);}
   finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

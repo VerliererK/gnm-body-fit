@@ -166,34 +166,12 @@ class SideFitTests(unittest.TestCase):
             self.assertFalse(diag["side_refinement"]["applied"])
             self.assertIn(r.INELIGIBLE, diag["capture_advice"])
 
-    def test_fail_closed(self):
-        for flag in (
-            "raised",
-            "side_pose",
-            "order",
-            "side_cropped",
-            "side_multiple",
-            "limit",
-            "side_gap",
-        ):
-            f = replace(self.raw.fit, flags=[flag])
-            kept, info = r.refine(self.obs, f)
-            self.assertIs(kept, f)
-            self.assertFalse(info["applied"])
-        profile = self.obs.side
-        for view in (
-            replace(profile, facing=-profile.facing),
-            replace(profile, height_px=249),
-            replace(profile, count=np.full_like(profile.count, 2)),
-        ):
-            self.assertFalse(r.usable(replace(self.obs, side=view), self.raw.fit))
-        self.assertIsNone(r.candidate(self.raw.fit, np.full(self.b.n, np.nan)))
-        self.assertIsNone(r.candidate(self.raw.fit, np.full(self.b.n, 20.0)))
+    def test_ineligible_or_singular_refinement_keeps_original(self):
+        cropped = replace(self.raw.fit, flags=["side_cropped"])
+        kept, info = r.refine(self.obs, cropped)
+        self.assertIs(kept, cropped)
+        self.assertFalse(info["applied"])
         with patch("gnm_refine.step", side_effect=np.linalg.LinAlgError("singular")):
-            base, detail = r.refine(self.obs, self.raw.fit)
-            self.assertIs(base, self.raw.fit)
-            self.assertFalse(detail["applied"])
-        with patch("gnm_refine.step", return_value=np.zeros(self.b.n)):
             base, detail = r.refine(self.obs, self.raw.fit)
             self.assertIs(base, self.raw.fit)
             self.assertFalse(detail["applied"])

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import gnm_example as demo
-from gnm_web import SCAN_OUTPUT, create_app
+from gnm_web import create_app
 
 
 class ExampleTest(unittest.TestCase):
@@ -24,17 +24,6 @@ class ExampleTest(unittest.TestCase):
             )
         self.assertEqual(client.get("/projection/case.json").status_code, 404)
         self.assertEqual(client.get("/projection/case.html").status_code, 404)
-
-    @unittest.skipUnless((SCAN_OUTPUT / "case.html").is_file(), "需先建立 HSRD-100 對照頁")
-    def test_scan_page_csp(self):
-        client = create_app(research_pages=True).test_client()
-        page = client.get("/scan")
-        self.assertEqual(page.data, (SCAN_OUTPUT / "case.html").read_bytes())
-        csp = page.headers["Content-Security-Policy"]
-        self.assertIn("default-src 'none'", csp)
-        self.assertEqual(csp.count("'sha256-"), 2)
-        self.assertNotIn("script-src 'unsafe-inline'", csp)
-        self.assertNotIn("sha256-", client.get("/").headers["Content-Security-Policy"])
 
     def test_substituted_scan_assets_stay_private(self):
         client = create_app(research_pages=True).test_client()

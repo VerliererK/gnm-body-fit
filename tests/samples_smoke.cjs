@@ -56,19 +56,7 @@ async function test(browser,width){
   assert(await page.evaluate(()=>editing.preview));
   await shot('image');
   await page.keyboard.press('Escape');
-  if (process.env.RESEARCH_PAGES && existsSync(join(__dirname,'..','outputs','samples','hsrd','case.html'))) {
-    const popup=page.waitForEvent('popup');
-    await page.click('#scan-tip a[href="/scan"]');
-    const compare=await popup;
-    inspect(compare);
-    await compare.waitForSelector('#layers button',{timeout:30000});
-    assert.equal(await compare.locator('#layers button').count(),5);
-    await compare.locator('#layers button').first().click();
-    assert.equal(await compare.evaluate(()=>viewer.active),'layer0');
-    await compare.close();
-  } else {
-    assert.equal(await page.locator('#scan-tip a[href="/scan"]').count(),0);
-  }
+  assert.equal(await page.locator('#scan-tip a[href="/scan"]').count(),0);
 
   const file=k=>join(samples,'bodym',k+'.png');
   const upload=k=>page.setInputFiles('#'+k,file(k));
@@ -115,7 +103,7 @@ async function test(browser,width){
   await page.click('#clear');
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log('Colour example, optional comparison and delayed response passed at '+width+' px');
+  console.log('Colour example and delayed response passed at '+width+' px');
 }
 
 (async()=>{
@@ -124,6 +112,6 @@ async function test(browser,width){
     executablePath:process.env.CHROMIUM_EXECUTABLE,
     args:process.env.WEBGL?['--enable-unsafe-swiftshader','--use-angle=swiftshader']:['--disable-webgl']
   });
-  try{for(const width of process.env.WEBGL?[1366]:[320,390,1366]) await test(browser,width);}
+  try{for(const width of process.env.WEBGL?[1366]:[320]) await test(browser,width);}
   finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

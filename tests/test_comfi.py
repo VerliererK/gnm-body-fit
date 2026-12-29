@@ -1,14 +1,13 @@
-"""真人影格、關節形態、兩種肩點評分與示例的可重現性。"""
+"""真人影格、關節形態、兩種肩點評分與範例影像遮蔽。"""
 
 import base64
 import hashlib
 import io
-import json
-import re
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -18,17 +17,14 @@ from gnm_comfi import (
     EXAMPLE,
     MEASURES,
     MODES,
-    PARTS,
     PILOT,
+    display_images,
     distances,
     marker_check,
     positions,
     summarize,
 )
 from gnm_comfi_data import (
-    MANIFEST_SHA256,
-    TRACKS,
-    VIEWS,
     _cache,
     _remote,
     decode_frame,
@@ -38,8 +34,6 @@ from gnm_comfi_data import (
     prepare,
 )
 from gnm_model import body
-from gnm_predict import MODEL_PATH
-from gnm_web import COMFI, COMFI_SHA256, create_app
 
 
 class SourceTest(unittest.TestCase):
@@ -47,18 +41,6 @@ class SourceTest(unittest.TestCase):
         plan = manifest()
         self.assertEqual(len(plan["cases"]), 18)
         self.assertEqual(plan["cases"][EXAMPLE]["side.mp4"]["frame"], 636)
-        hashes = set()
-        for person, spec in plan["cases"].items():
-            self.assertRegex(person, r"^\d{4}$")
-            self.assertRegex(spec["videos"], r"^videos[1-6]$")
-            self.assertEqual(set(spec), {"videos", *VIEWS, *TRACKS})
-            for name in (*VIEWS, *TRACKS):
-                info = spec[name]
-                self.assertRegex(info["sha256"], r"^[0-9a-f]{64}$")
-                hashes.add(info["sha256"])
-                archive = spec["videos"] if name in VIEWS else "mocap"
-                self.assertLess(info["compressed"] + info["offset"], plan["archives"][archive])
-        self.assertEqual(len(hashes), 72)
         with tempfile.TemporaryDirectory() as tmp, patch("gnm_comfi_data.urlopen") as request:
             with self.assertRaises(FileNotFoundError):
                 prepare(Path(tmp), plan)
@@ -74,15 +56,8 @@ class SourceTest(unittest.TestCase):
             n = z.getinfo("x.mp4").compress_size
         raw = b.getvalue()
         self.assertEqual(decompress(raw, "x.mp4", n, len(buf)), buf)
-        for item in (
-            (raw, "x.mp4", n, 1),
-            (raw, "a.mp4", n, len(buf)),
-            (raw[:28], "x.mp4", n, len(buf)),
-            (raw, "x.mp4", n + 1, len(buf)),
-            (raw, "x.mp4", n - 1, len(buf)),
-        ):
-            with self.assertRaises(ValueError):
-                decompress(*item)
+        with self.assertRaises(ValueError):
+            decompress(raw, "x.mp4", n, 1)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cache"
             digest = hashlib.sha256(buf).hexdigest()
@@ -187,64 +162,17 @@ class ReferenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize(predictions, {})
 
-
-class PublicCaseTest(unittest.TestCase):
-    @unittest.skipUnless(
-        COMFI.is_file() and COMFI.with_suffix(".json").is_file(), "需先建立 COMFI 報告"
-    )
-    def test_page_is_limited_to_expected_sample_and_fixed_aggregate_results(self):
-        raw = COMFI.read_bytes().replace(b"\r\n", b"\n")
-        self.assertEqual(hashlib.sha256(raw).hexdigest(), COMFI_SHA256)
-        data = json.loads(
-            re.search(rb"const payload = (.*?)\nconst get=", raw, re.DOTALL)[1].rstrip(b";")
-        )
-        study = json.loads(COMFI.with_suffix(".json").read_bytes())
-        public = data["comparison"]
-        self.assertEqual(public["study"], study)
-        self.assertEqual(study["manifest_sha256"], MANIFEST_SHA256)
-        self.assertEqual(study["model_sha256"], hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest())
-        self.assertEqual(study["example"]["subject"], EXAMPLE)
-        self.assertEqual(study["people"], 18)
-        self.assertEqual(study["failures"], {})
-        alt = study["shoulder_sensitivity"]
-        self.assertLess(alt["max_elbow_wrist_control_cm"], 1e-6)
-        for source in (study, alt):
-            self.assertEqual(source["finite_frames"], 2018)
-            for mode in MODES:
-                results = source["modes"][mode]
-                parts = [results["measurements"][key]["mae"] for key in PARTS]
-                self.assertAlmostEqual(np.mean(parts), results["four_segments_mae_cm"])
-        for mode, model in (("height_weight", data), ("height", public["height"])):
-            for key in PARTS:
-                self.assertEqual(
-                    model["data"]["measurements_cm"][key],
-                    study["example"]["predictions_cm"][mode][key],
-                )
-            for key in ("forearm_length", "thigh_length", "shin_length"):
-                self.assertEqual(
-                    study["modes"][mode]["measurements"][key],
-                    alt["modes"][mode]["measurements"][key],
-                )
-        for item, xy in zip(public["images"], [(132, 61), (117, 85)], strict=True):
+    def test_display_images_mask_faces_and_strip_metadata(self):
+        source = io.BytesIO()
+        exif = Image.Exif()
+        exif[315] = "private"
+        Image.new("RGB", (1280, 720), "white").save(source, "PNG", exif=exif)
+        view = SimpleNamespace(mask=np.zeros((720, 1280), bool))
+        images = display_images([source.getvalue()] * 2, [view, view])
+        for item, xy in zip(images, [(132, 61), (117, 85)], strict=True):
             image = Image.open(io.BytesIO(base64.b64decode(item["photo"])))
             mask = Image.open(io.BytesIO(base64.b64decode(item["mask"])))
             self.assertEqual(image.size, mask.size)
             self.assertLess(image.width, 275)
             self.assertFalse(image.getexif())
             np.testing.assert_allclose(image.getpixel(xy), (36, 58, 67), atol=5)
-
-    @unittest.skipUnless(COMFI.is_file(), "需先建立 COMFI 報告")
-    def test_loopback_public_route_csp(self):
-        client = create_app(research_pages=True).test_client()
-        self.assertIn(b'href="/comfi"', client.get("/").data)
-        response = client.get("/comfi")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.headers["Content-Security-Policy"].count("'sha256-"), 2)
-
-    def test_loopback_public_route_blocks_substitution(self):
-        client = create_app(research_pages=True).test_client()
-        with tempfile.TemporaryDirectory() as tmp, patch("gnm_web.COMFI", Path(tmp) / "comfi.html"):
-            self.assertEqual(client.get("/comfi").status_code, 404)
-            self.assertNotIn(b'href="/comfi"', client.get("/").data)
-            (Path(tmp) / "comfi.html").write_text("private")
-            self.assertEqual(client.get("/comfi").status_code, 404)

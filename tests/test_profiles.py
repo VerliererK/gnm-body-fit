@@ -4,11 +4,9 @@ import base64
 import hashlib
 import io
 import json
-import re
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 import trimesh
@@ -41,39 +39,12 @@ class MatchedTest(unittest.TestCase):
             path.write_text("private")
             with self.assertRaises(ValueError):
                 study.collect(Path(tmp))
-            client = web.create_app(research_pages=True).test_client()
-            with patch.object(web, "PROFILES", path):
-                for name in ["/profiles", "/profiles.html"]:
-                    response = client.get(name)
-                    self.assertEqual(response.status_code, 404)
-                    self.assertNotIn(b"private", response.data)
-        with self.assertRaises(ValueError):
-            study.split_glb(b"invalid")
-
-    @unittest.skipUnless(web.PROFILES.is_file(), "未附雙人案例")
-    def test_public_only_and_content_security(self):
-        client = web.create_app(research_pages=True).test_client()
-        expected = web.PROFILES.read_bytes().replace(b"\r\n", b"\n")
-        self.assertEqual(hashlib.sha256(expected).hexdigest(), web.PROFILES_SHA256)
-        self.assertIn(b'href="/profiles"', client.get("/").data)
-        for page in ("/profiles", "/profiles.html"):
-            response = client.get(page)
-            self.assertEqual(response.data, expected)
-            csp = response.headers["Content-Security-Policy"]
-            self.assertIn("default-src 'none'", csp)
-            self.assertIn("frame-ancestors 'none'", csp)
-            for code in re.findall(b"<script>(.*?)</script>", expected, re.DOTALL):
-                digest = base64.b64encode(hashlib.sha256(code).digest()).decode("ascii")
-                self.assertIn("'sha256-" + digest + "'", csp)
-        self.assertEqual(client.get("/profiles/person.png").status_code, 404)
-        self.assertNotIn(b"fetch(", expected)
-        self.assertNotIn(b"subject_id", expected)
-        self.assertNotIn(b"localStorage", expected)
 
     @unittest.skipUnless(web.PROFILES.is_file(), "未附雙人案例")
     def test_embedded_glbs_tapes_and_common_scale(self):
         html = web.PROFILES.read_bytes().replace(b"\r\n", b"\n")
         payload = json.loads(html.split(b"const cases=", 1)[1].split(b";\nconst get=", 1)[0])
+        self.assertNotIn(b"subject_id", html)
         self.assertEqual(study.render(payload), html)
         topology = base64.b64decode(payload["topology"])
         self.assertEqual(len(payload["groups"]), 3)

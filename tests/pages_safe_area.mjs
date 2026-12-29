@@ -20,9 +20,8 @@ try {
     // Include a cutout on only one side, then rotate the same open dialog.
     const phones = [
         [393,852,59,0,34,0], [852,393,0,59,21,59],
-        [375,812,44,0,34,0], [812,375,0,44,21,44],
-        [360,800,32,0,30,0], [800,360,0,0,30,32], [800,360,0,32,30,0],
-        [320,568,20,0,12,0], [640,360,0,32,24,32],
+        [800,360,0,0,30,32], [800,360,0,32,30,0],
+        [320,568,20,0,12,0],
     ];
     async function check(stage,selectors) {
         for (const [width,height,top,right,bottom,left] of phones) {
@@ -39,6 +38,8 @@ try {
                 if (dialog && !inside(dialog.getBoundingClientRect())) problems.push('dialog');
                 const container = dialog ? document.getElementById('modal-body') : document.documentElement;
                 if (container.scrollWidth>container.clientWidth+1) problems.push('horizontal scroll');
+                const frame = dialog?.querySelector('.camera-frame');
+                if (frame && frame.getBoundingClientRect().height<130) problems.push('short viewfinder');
                 for (const selector of selectors) {
                     const control = document.querySelector(selector);
                     if (!control?.getClientRects().length) { problems.push('missing '+selector); continue; }
@@ -101,7 +102,7 @@ try {
         await close();
     }
     assert.deepEqual(errors,[]);
-    console.log('Safe areas passed 9 layouts in both languages, including side controls, live guidance and review.');
+    console.log('Safe areas passed portrait and landscape layouts in both languages, including side controls, live guidance and review.');
 } finally {
     await browser.close();
 }

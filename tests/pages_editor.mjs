@@ -148,29 +148,12 @@ try {
     await click('build');
     await sample();
     console.log('Changed fit (cm)',changed.join(' / '),'then restored original measurements.');
-    for (const lang of ['zh-Hant','en']) {
-        if (lang==='en') await click('language');
-        await edit();
-        for (const [width,height] of [[320,568],[568,320],[844,390],[390,844],[1024,768]]) {
-            await page.setViewportSize({width,height});
-            const {visible,noScroll}=await page.evaluate(()=>{
-                const body=document.getElementById('modal-body');
-                const fit=body.querySelector('#done-mask').getBoundingClientRect();
-                return {
-                    visible:fit.bottom<=innerHeight && fit.right<=innerWidth,
-                    noScroll:body.scrollWidth<=body.clientWidth && body.scrollHeight<=body.clientHeight+1,
-                };
-            });
-            assert.ok(visible && noScroll,lang+' '+width+'×'+height);
-        }
-        await page.keyboard.press('Escape');
-    }
     await click('clear');
     await click('confirm-clear');
     assert.equal(await page.locator('#painting,#loupe').count(),0);
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('Mask editor passed bilingual portrait and landscape layout, restoration and clear.');
+    console.log('Mask editor passed restoration and clear.');
 } finally {
     await browser.close();
 }

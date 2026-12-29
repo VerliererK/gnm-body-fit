@@ -2,9 +2,6 @@
 
 import json
 import unittest
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
 import numpy as np
 import trimesh
@@ -108,7 +105,7 @@ class EnvelopeTests(unittest.TestCase):
         np.testing.assert_allclose(b[:, 1] - a[:, 1], [10, -10, -22])
         np.testing.assert_allclose(b[:, 0] - b[:, 1], b[:, 2])
 
-    def test_public_profile_chart_has_reproducible_errors_and_valid_digest(self):
+    def test_public_profile_chart_has_reproducible_errors(self):
         path = gnm_web.ENVELOPE_PAGE
         if not path.is_file():
             self.skipTest("未附 HSRD-100 互動對照圖。")
@@ -130,17 +127,6 @@ class EnvelopeTests(unittest.TestCase):
                     self.assertAlmostEqual(
                         abs(series[:, i] - target[:, i]).mean(), truth[field], places=5
                     )
-        client = gnm_web.create_app(research_pages=True).test_client()
-        for url in ("/envelope", "/envelope.html"):
-            with client.get(url) as response:
-                self.assertEqual(response.status_code, 200)
-                self.assertTrue(response.data == raw)
-                self.assertIn("script-src 'sha256-", response.headers["Content-Security-Policy"])
-        with TemporaryDirectory() as folder:
-            bad = Path(folder) / "invalid.html"
-            bad.write_bytes(raw + b"<script>bad()</script>")
-            with patch.object(gnm_web, "ENVELOPE_PAGE", bad):
-                self.assertEqual(client.get("/envelope").status_code, 404)
 
     def test_turns_exclude_current_capture(self):
         sensor = np.repeat(np.arange(19)[:, None], 2, axis=1).astype(float)

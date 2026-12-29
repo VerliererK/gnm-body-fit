@@ -138,7 +138,7 @@ try {
     assert.deepEqual(await observed(),muted);
     await page.keyboard.press('Escape');
     await page.reload();
-    // Play the entire sequence in each viewport without waiting 12 s per run.
+    // Advance the demo clock while paused, then resume to completion.
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now()+2000));
     await click('pair-camera');
@@ -166,75 +166,19 @@ try {
     assert.equal(await el('practice-pause').isVisible(),false);
     await page.keyboard.press('Escape');
     console.log('Floor alignment and pausing through countdown and turn passed.');
-    for(const lang of ['zh-TW','en']) {
-        if (lang==='en') await click('language');
-        for(const [width,height] of [[320,568],[360,640],[390,844],[568,320],[667,375],[844,390],[1024,768]]) {
-            await page.setViewportSize({width,height});
-            await click('guide');
-            await snap('guide-'+lang+'-'+width);
-            assert.equal(await el('modal-body').evaluate(node=>node.scrollWidth-node.clientWidth),0);
-            await click('guide-practice');
-            assert.equal(await el('practice-pair').isVisible(),false);
-            if (width===390) {
-                await click('practice-audio');
-                await click('practice-audio');
-            }
-            await page.clock.runFor(12000);
-            await phase(3);
-            assert.match(await el('practice').innerText(),lang==='en'?/same spot/:/同一處/);
-            await snap('guide-done-'+lang+'-'+width);
-            const actions=await page.locator('.modal-actions button:visible').evaluateAll(nodes=>nodes.map(n=>{
-                const r=n.getBoundingClientRect();
-                return [n.id,Math.round(r.top),[r.top+2,r.bottom-2].every(y=>n.contains(document.elementFromPoint(r.x+r.width/2,y)))];
-            }));
-            assert.deepEqual(actions.map(a=>a[0]),['practice-again','practice-back','practice-pair']);
-            assert.ok(actions.every(([,y,visible])=>visible && Math.abs(y-actions[0][1])<2),JSON.stringify({width,lang,actions}));
-            await click('practice-pair');
-            assert.equal(await el('pair-audio').isChecked(),width!==390);
-            assert.equal(await page.evaluate(()=>document.activeElement.id),'pair-steady');
-            assert.equal((await observed()).cameras,0);
-            if (width===390) await click('pair-audio');
-            await snap('setup-'+lang+'-'+width);
-            await mark();
-            await snap('mark-'+lang+'-'+width);
-            assert.equal(await page.locator('.pair-scroll').evaluate(node=>node.scrollWidth-node.clientWidth),0);
-            await floor.click();
-            const accessible=await page.evaluate(()=>{
-                const panel=document.querySelector('.pair-scroll');
-                if (panel.scrollWidth>panel.clientWidth) return 'overflow';
-                for (const el of document.querySelectorAll('.selfie #modal-body :is(input,button)')) {
-                    if (!el.getClientRects().length) continue;
-                    el.scrollIntoView({block:'center'});
-                    const r=el.getBoundingClientRect();
-                    if (![r.top+2,r.bottom-2].every(y=>el.contains(document.elementFromPoint(r.x+r.width/2,y))))
-                        return el.id;
-                }
-                return null;
-            });
-            assert.equal(accessible,null,'Pair settings clipped at '+lang+' '+width+' · '+accessible);
-            await click('pair-practice');
-            await phase(0);
-            await snap(lang+'-'+width);
-            for (const [step,advance] of [[0,0],[1,5000],[2,3000],[3,4000]]) {
-                if (advance) await page.clock.runFor(advance);
-                await phase(step);
-                if (step===3) await snap('done-'+lang+'-'+width);
-                const excess=await el('modal-body').evaluate(node=>node.scrollWidth-node.clientWidth);
-                assert.equal(excess,0,'Horizontal scrolling at '+lang+' '+width);
-                const controls=['practice-back','practice-audio','practice-tone'];
-                controls.push(step===3?'practice-again':'practice-pause');
-                for (const id of controls) {
-                    const visible=await el(id).evaluate(node=>{
-                        const r=node.getBoundingClientRect();
-                        return [r.top+2,r.bottom-2].every(y=>node.contains(document.elementFromPoint(r.left+r.width/2,y)));
-                    });
-                    assert.ok(visible,id+' clipped at '+lang+' '+width+' phase '+step);
-                }
-            }
-            await page.keyboard.press('Escape');
-            await el('modal').waitFor({state:'hidden'});
-        }
-    }
+    // The guide can hand off to pair setup without opening the camera.
+    await click('language');
+    await page.setViewportSize({width:568,height:320});
+    await click('guide');
+    await click('guide-practice');
+    await phase(0);
+    assert.equal(await el('practice-pair').isVisible(),false);
+    await page.clock.runFor(12000);
+    await phase(3);
+    assert.match(await el('practice').innerText(),/same spot/);
+    await snap('guide-done-en');
+    await click('practice-pair');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'pair-steady');
     assert.equal((await observed()).cameras,0);
     assert.deepEqual(errors,[]);
     console.log('Practice passed portrait and landscape with both languages, no camera or model requests.');

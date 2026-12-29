@@ -222,7 +222,7 @@ node tests/privacy_smoke.cjs
 node tests/language_smoke.cjs
 ```
 
-`language_smoke.cjs` 會在離線狀態開啟公開 Demo，再以預設工作台檢查語言切換、長度標註、量尺與清除功能。`privacy_smoke.cjs` 另檢查清除時會移除 3D 量測點與 SVG 圖層。若另以 `--research-pages` 啟動服務，可用 `RESEARCH_PAGES=1 node tests/samples_smoke.cjs` 驗收研究入口。
+`language_smoke.cjs` 會在離線狀態開啟公開 Demo，再以預設工作台檢查語言切換、長度標註、量尺與清除功能。`privacy_smoke.cjs` 另檢查清除時會移除 3D 量測點與 SVG 圖層。`samples_smoke.cjs` 使用預設工作台，檢查從範例切換到個人照片時，較晚回傳的範例結果不會覆蓋新輸入。
 
 若要驗收離線檢視器與量尺，先依 README 的 CLI 範例建立 `bodym_demo`，完成本頁的快速驗證，再執行下列指令。
 
