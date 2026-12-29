@@ -21,6 +21,8 @@ from threadpoolctl import threadpool_limits
 from gnm_coverage import coverage_flags
 from gnm_coverage_eval import BOUNDARIES, ENDS, truncated
 from gnm_example import SAMPLE, SCAN, public_file, public_scan
+from gnm_measure import length_guides
+from gnm_model import body
 from gnm_paths import ROOT, output_dir
 from gnm_perspective import preview
 from gnm_photos import from_mask, read_view, segment
@@ -131,8 +133,20 @@ def photo_checks(site):
             if count:
                 raise ValueError(f"{key} {view} 剪影與 Python 不一致，請核對影像解碼與去背。")
         for mode, kg in (("weighted", weight), ("height_only", None)):
-            reference = reconstruct(*refs, height, kg).fit.measurements
-            errors = measurement_errors(actual[key][mode], reference)
+            reference = reconstruct(*refs, height, kg).fit
+            data = actual[key][mode]
+            errors = measurement_errors(data["values"], reference.measurements)
+            expected = length_guides(body(), reference)
+            if data["lengths"].keys() != expected.keys():
+                raise ValueError(f"{key} {mode} 長度標註項目不一致。")
+            max_mm = 0.0
+            for name, line in data["lengths"].items():
+                points = np.asarray(line["points"])
+                other = np.asarray(expected[name]["points"])
+                np.testing.assert_allclose(points, other, atol=3e-6, rtol=0)
+                max_mm = max(max_mm, float(np.linalg.norm(points - other, axis=1).max()) * 1000)
+                np.testing.assert_allclose(line["cm"], data["values"][name] * 100, rtol=1e-12)
+            print(f"{key} {mode}: {len(expected)} length guides, max anchor error {max_mm:.6g} mm")
             major = max(errors[k] for k in PRIMARY)
             print(f"{key} {mode}: max girths {major:.6g} cm, all 19 {max(errors.values()):.6g} cm")
 

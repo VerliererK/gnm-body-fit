@@ -8,6 +8,33 @@ let comparing = false;
 const urls = new Set();
 const primary = ['chest', 'waist', 'hip'];
 const cm = m => (m * 100).toFixed(1);
+const lengthNotes = {
+    height:['腳底到頭頂的垂直高度。','Vertical distance from the soles to the crown.'],
+    crotch_height:['地面到胯下的垂直高度。','Vertical distance from the floor to the crotch.'],
+    shoulder_width:['左右肩關節中心的直線距離，從正面看最清楚。','Between shoulder joint centres. Best seen from the front.'],
+    arm_length:['左肩經手肘到手腕，取上臂與前臂長度之和。','Left shoulder to elbow to wrist. The two segments are added.'],
+    upper_arm_length:['左肩到左手肘的關節中心距離。','Between the left shoulder and elbow joint centres.'],
+    forearm_length:['左手肘到左手腕的關節中心距離。','Between the left elbow and wrist joint centres.'],
+    thigh_length:['左髖到左膝的關節中心距離。','Between the left hip and knee joint centres.'],
+    shin_length:['左膝到左腳踝的關節中心距離。','Between the left knee and ankle joint centres.'],
+};
+
+// The table may be well below the model on a phone. Keep all dimensions
+// available beside it too, without requiring another trip down the page.
+function lineOptions() {
+    const picker=$('measure-line');
+    picker.replaceChildren(new Option(t('three'),'main'));
+    for (const [name,keys] of [[say('長度與高度','Lengths and heights'),current.lengths],
+                                [say('圍度','Circumferences'),current.paths]]) {
+        const group=document.createElement('optgroup');
+        group.label=name;
+        for (const key of order) if (keys[key]) group.append(new Option(t(key),key));
+        picker.append(group);
+    }
+    const custom=new Option(t('ruler'),'slice');
+    custom.disabled=custom.hidden=true;
+    picker.append(custom);
+}
 
 function encodedEdges(array) {
     const bytes = new Uint8Array(array.buffer,array.byteOffset,array.byteLength);
@@ -50,6 +77,7 @@ function showMode(value) {
     $('outline-mode').setAttribute('aria-pressed',String(comparing));
     $('outline-mode').hidden = !overlay;
     $('mesh-mode').disabled = !viewer;
+    $('line-picker').hidden = comparing || !viewer;
     document.querySelector('.stage').hidden = comparing;
     for (const element of document.querySelectorAll('.view-tools,.views,.rotate'))
         element.hidden = comparing || !viewer;
@@ -66,6 +94,11 @@ function select(key) {
     viewer?.select(key);
     if (comparing) overlay.show(key,viewer?.slice);
     if (key === 'slice') rulerText();
+    $('measure-line').value=key;
+    const length=current.lengths[key];
+    $('length-note').hidden=!length;
+    $('length-note').textContent=length
+        ? t(key)+' '+cm(current.values[key])+' cm · '+say(...lengthNotes[key]) : '';
     for (const el of $('results').querySelectorAll('[data-select]'))
         el.setAttribute('aria-pressed', String(el.dataset.select === key));
     for (const el of $('overlay').querySelectorAll('[data-tape]'))
@@ -73,7 +106,9 @@ function select(key) {
     const path = current.paths[key];
     $('tape-info').textContent = path
         ? say(`${t(key)}量測線平均離地 ${level(path).toFixed(1)} cm。`, `${t(key)} tape height averages ${level(path).toFixed(1)} cm above the floor.`)
-        : say('點選圍度可在模型上查看量測位置。', 'Select a girth to locate its tape on the model.');
+        : length ? say('虛線連到量測點。讀數依 3D 模型計算，旋轉不影響數值。',
+            'Dashed lines connect to the landmarks. The 3D reading stays the same as you rotate.')
+        : say('點選尺寸可在模型上查看量測位置。', 'Select a measurement to see it on the model.');
 }
 
 export function resultText() {
@@ -87,11 +122,12 @@ export function resultText() {
         ...current.editedViews.map(view=>say(t(view)+'剪影已修正',t(view)+' mask edited'))].filter(Boolean).join(' · ');
     const row = key => {
         const label = `<span>${t(key)}</span><strong>${cm(values[key])}</strong>`;
-        return paths[key] && (viewer || overlay && sites.includes(key))
+        return (paths[key] && (viewer || overlay && sites.includes(key))) || (viewer && current.lengths[key])
             ? `<button data-select="${key}">${label}</button>` : `<div>${label}</div>`;
     };
     $('primary').innerHTML = primary.map(row).join('');
     $('other-values').innerHTML = order.filter(k => !primary.includes(k)).map(row).join('');
+    if (viewer) lineOptions();
     $('warnings').hidden = !flags.length;
     $('warnings').innerHTML = flags.map(key => `<p>${message(key, true)}</p>`).join('');
     if (!current.calibrated) {
@@ -111,12 +147,16 @@ export function display(fit,inputs) {
     $('start').hidden = true;
     $('results').hidden = false;
     try {
-        viewer ??= new window.BodyViewer($('model'));
+        viewer ??= new window.DimensionViewer($('model'));
         if (!viewer.ruler) {
             viewer.bindRuler(ruler, select);
             ruler.ontoggle = null;
         }
-        viewer.load(buffer, fit.paths, fit.torso, encodedEdges(fit.edges), limits(fit));
+        viewer.onRender=()=>{
+            $('zoom-more').disabled=viewer.zoom>=viewer.maxZoom-.001;
+            $('zoom-less').disabled=viewer.zoom<=.671;
+        };
+        viewer.load(buffer, fit.paths, fit.torso, encodedEdges(fit.edges), limits(fit), fit.lengths);
         $('render-error').hidden = true;
     } catch {
         viewer?.clear();
@@ -140,7 +180,8 @@ export function clearResult() {
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     current = buffer = null;
-    for (const id of ['result-about', 'primary', 'other-values', 'tape-info', 'warnings']) $(id).replaceChildren();
+    for (const id of ['result-about','primary','other-values','measure-line','length-note','tape-info','warnings'])
+        $(id).replaceChildren();
     $('more').open = false;
     $('results').hidden = true;
     $('start').hidden = false;
@@ -160,10 +201,18 @@ $('results').addEventListener('click', event => {
         select(sites.includes(active) || active==='slice' ? active : 'waist');
     }
     if (tape) select(tape);
-    if (key) select(key);
+    if (key) {
+        select(key);
+        if (button.closest('#other-values') && viewer && !comparing) {
+            const model=document.querySelector('.model');
+            const target=model.clientHeight<=innerHeight ? model : model.querySelector('.stage');
+            target.scrollIntoView({block:'nearest'});
+        }
+    }
     if (view) viewer?.view(view);
     if (format) urls.add(save(format, current, buffer));
 });
+$('measure-line').onchange=event=>select(event.target.value);
 $('zoom-less').onclick = () => viewer?.zoomBy(1 / 1.22);
 $('zoom-more').onclick = () => viewer?.zoomBy(1.22);
 $('reset-view').onclick = () => viewer?.view('angle');

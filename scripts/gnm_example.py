@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from gnm_export import export_files, viewer_html, viewer_payload
+from gnm_export import viewer_assets, viewer_html, viewer_payload
 from gnm_paths import EXAMPLES, output_dir
 from gnm_photos import read_view
 from gnm_pipeline import reconstruct
@@ -62,8 +62,8 @@ def comparison_page(directory):
     info = json.loads(public_file(directory, "sample.json"))
     height, weight = info["height_cm"], info["weight_kg"]
     views = [read_view(io.BytesIO(public_file(directory, n))) for n in ("front.png", "side.png")]
-    both = export_files(reconstruct(*views, height, weight), include_viewer=False)
-    height_only = export_files(reconstruct(*views, height), include_viewer=False)
+    both = viewer_assets(reconstruct(*views, height, weight))
+    height_only = viewer_assets(reconstruct(*views, height))
     # Ground truth is only read after both independent reconstructions.
     details = {
         "height": viewer_payload(height_only),

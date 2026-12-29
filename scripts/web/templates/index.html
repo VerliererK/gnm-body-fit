@@ -15,6 +15,7 @@
 <script src="/static/english.js" defer></script>
 <script src="/static/language.js" defer></script>
 <script src="/static/viewer.js" defer></script>
+<script src="/static/dimensions.js" defer></script>
 <script src="/static/weight-check.js" defer></script>
 <script src="/static/retake.js" defer></script>
 <script src="/static/perspective.js" defer></script>
@@ -177,7 +178,7 @@
         <button data-key="{{ key }}"><span>{{ label }}</span><b>—</b></button>
         {% endfor %}
         </div>
-        <p>腰圍取下腹部參考截面，最細腰圍另列。點選圍度可查看量測線與離地高度。四肢以模型左側計算，長度和肩寬取關節中心距離。</p>
+        <p>點選尺寸查看量測位置，虛線連到長度的起點與終點。參考腰圍位於下腹部，最細腰圍另列。四肢取左側，長度和肩寬取關節中心距離。</p>
       </div>
       {% include "ruler.html" %}
       <p class="next-step" id="next-step" aria-live="polite"></p>

@@ -20,7 +20,7 @@ async function verify(page,offline){
   await page.goto(offline ? demo.href : studio);
   await checkEnglish(page);
   if(offline){
-    assert.equal(await page.locator('[data-site]').count(),11);
+    assert.equal(await page.locator('[data-site]').count(),19);
     assert.equal(await page.locator('input[type=file]').count(),0);
     await page.click('aside summary');
   }else{
@@ -32,7 +32,17 @@ async function verify(page,offline){
     await page.waitForSelector('#comparison:visible');
     await page.evaluate(()=>window.saved=[current,photos.front,photos.side]);
   }
+  for(const key of ['height','shoulder_width','arm_length','crotch_height']){
+    if(!offline)await page.click('[data-tab=table]');
+    await page.click(offline?'[data-site='+key+']':'#all-values [data-key='+key+']');
+    await page.waitForSelector('svg[data-dimension='+key+']');
+    assert.equal(await page.locator('[data-anchor]').count(),key==='arm_length'?3:2);
+    assert.match(await page.innerText('#selected'),/\d+\.\d cm/);
+    assert.doesNotMatch(await page.innerText('#selected'),/undefined|NaN|≈/);
+    await checkEnglish(page);
+  }
   await page.click(offline?'[data-site=waist]':'.summary [data-key=waist]');
+  assert.equal(await page.locator('[data-dimension]').count(),0);
   await page.click('[data-pose=side]');
   await checkEnglish(page);
   const value=await page.innerText('#selected');

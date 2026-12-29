@@ -30,7 +30,7 @@ from gnm_export import (
 )
 from gnm_landscape import SOURCE as REFRAMED
 from gnm_landscape import columns, reframe
-from gnm_measure import measure
+from gnm_measure import length_guides, measure
 from gnm_model import body
 from gnm_observations import observe, view_direction, view_flags, warnings
 from gnm_paths import output_dir
@@ -356,6 +356,7 @@ def create_app(*, research_pages=False):
             torso=json.loads(files["torso.json"]),
             torso_edges=torso_edges(),
             paths=json.loads(files["sections.json"]),
+            lengths=length_guides(body(), result.fit),
             glb=_base64(files["model.glb"]),
             overlay=_base64(files["overlay.png"]),
             projection=projection,

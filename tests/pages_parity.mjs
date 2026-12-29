@@ -1,5 +1,5 @@
 // Driven by scripts/gnm_browser_check.py on a locally built Pages directory.
-// Return only measurements and public-example masks. No browser install step.
+// Return public-example masks, measurements and their landmarks.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -11,7 +11,17 @@ import { chromiumArgs } from './pages_support.mjs';
 
 async function reviews(rows) {
     const root = pathToFileURL(process.argv[2]+'/');
-    const { assets, bundles, review } = await import(new URL('assets.mjs',root));
+    const { assets, bundles, lengthSites, review } = await import(new URL('assets.mjs',root));
+    const {joints,crotch}=lengthSites;
+    assert.deepEqual(Object.keys(joints).sort(),['arm_length','forearm_length','shin_length',
+        'shoulder_width','thigh_length','upper_arm_length']);
+    for (const [key,ids] of Object.entries(joints)) {
+        assert.equal(ids.length,key==='arm_length'?3:2);
+        assert.ok(ids.every(i=>Number.isInteger(i) && i>=0 && i<64));
+    }
+    assert.deepEqual(joints.arm_length.slice(0,2),joints.upper_arm_length);
+    assert.deepEqual(joints.arm_length.slice(1),joints.forearm_length);
+    assert.ok(crotch.length>0 && crotch.every(i=>Number.isInteger(i) && i>=0 && i<37105));
     const { unpack, inspect, tiltWarning } = await import(new URL('review.mjs',root));
     const { createEngine } = await import(new URL('mesh.mjs',root));
     const read = k => readFile(new URL(assets[k].url,root));
@@ -84,8 +94,10 @@ async function photos(cases,url) {
                     const p = await profile(view,entries[view]);
                     data[view] = {mask:encode(p.mask)};
                 }
-                data.weighted = (await solve(entries,height,weight)).values;
-                data.height_only = (await solve(entries,height,null)).values;
+                for (const [mode,kg] of [['weighted',weight],['height_only',null]]) {
+                    const {values,lengths}=await solve(entries,height,kg);
+                    data[mode]={values,lengths};
+                }
                 closeJobs();
             }
             return output;

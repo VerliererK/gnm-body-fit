@@ -1,10 +1,29 @@
 import { asset, serve } from './worker.mjs';
-import { review } from './assets.mjs';
+import { lengthSites, review } from './assets.mjs';
 import { inspect, unpack } from './review.mjs';
 import { createEngine } from './mesh.mjs';
 import { simd } from './support.mjs';
 
 let engine, body, reviewer, calibrated = false;
+
+// Only send the landmarks needed by the dimension lines. Read the f64
+// coordinates before GLB conversion, using the same sites as gnm_measure.
+function lengthGuides({vertices:v,joints,values}) {
+    const point = (array,i) => Array.from(array.subarray(3*i,3*i+3));
+    const guides = {};
+    function add(key,points) { guides[key] = {points,cm:100*values[key]}; }
+    for (const [key,ids] of Object.entries(lengthSites.joints))
+        add(key,ids.map(i=>point(joints,i)));
+    let floor=0, crown=0;
+    for (let i=1;i<v.length/3;i++) {
+        if (v[3*i+1]<v[3*floor+1]) floor=i;
+        if (v[3*i+1]>v[3*crown+1]) crown=i;
+    }
+    const crotch=lengthSites.crotch.reduce((a,b)=>v[3*b+1]<v[3*a+1] ? b : a);
+    add('height',[point(v,floor),point(v,crown)]);
+    add('crotch_height',[point(v,floor),point(v,crotch)]);
+    return guides;
+}
 
 async function start(progress) {
     if (engine) return;
@@ -55,7 +74,7 @@ serve(async (command, data, progress) => {
         values: fit.values, paths: fit.paths, bounds: fit.bounds, flags: fit.flags,
         steps: fit.steps, residual: fit.residual_mm, cameras: fit.cameras,
         calibrated: fit.score !== null, vertices: Float32Array.from(fit.vertices),
-        projection: fit.projection,
+        projection: fit.projection, lengths: lengthGuides(fit),
         faces: body.faces.slice(), edges: body.torsoEdges.slice(),
     };
     // Read after copying the typed arrays above. A full set of 5 mm

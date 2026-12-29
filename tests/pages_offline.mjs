@@ -277,6 +277,11 @@ try {
     await click('sample');
     await el('results').waitFor();
     await sampleCheck(page,[89.0,78.0,97.1]);
+    await el('measure-line').selectOption('arm_length');
+    const arm=page.locator('[data-dimension=arm_length]');
+    await arm.waitFor();
+    assert.equal(await arm.locator('[data-anchor]').count(),3);
+    assert.equal(await arm.locator('text').textContent(),'51.4 cm');
     assert.deepEqual(requests,[]);
     await context.close();
     console.log('Two-tab upgrade preserved the current fit, reused models and worked offline after activation.');

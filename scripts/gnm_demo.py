@@ -10,7 +10,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from PIL import Image
 
 from gnm_example import SAMPLE, public_file
-from gnm_export import WEB, export_files, torso_edges, viewer_payload
+from gnm_export import WEB, torso_edges, viewer_assets, viewer_payload
 from gnm_paths import output_dir
 from gnm_photos import read_view
 from gnm_pipeline import reconstruct
@@ -33,10 +33,10 @@ def demo_page():
     masks = [public_file(SAMPLE, name) for name in ("front.png", "side.png")]
     views = [read_view(io.BytesIO(raw)) for raw in masks]
     result = reconstruct(*views, info["height_cm"], info["weight_kg"])
-    output = viewer_payload(export_files(result, include_viewer=False))
+    output = viewer_payload(viewer_assets(result))
     data = output["data"]
     # Keep only the geometry and measurements needed by the interactive controls.
-    payload = {key: output[key] for key in ("glb", "paths", "torso")}
+    payload = {key: output[key] for key in ("glb", "paths", "lengths", "torso")}
     payload.update(torso_edges=torso_edges(), bounds=data["ruler_range_cm"])
     env = Environment(loader=FileSystemLoader(WEB), autoescape=True, undefined=StrictUndefined)
     return env.get_template("demo.html").render(

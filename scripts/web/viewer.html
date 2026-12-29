@@ -23,6 +23,7 @@ button{font:inherit;color:inherit;border:1px solid #dbe2e2;border-radius:10px;cu
 button:hover,.selected{background:#e0f6ee;color:#086357;border-color:#94d7c5}
 #section-info{position:absolute;top:14px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff;border:1px solid #d5e6e3;color:#096b60;border-radius:10px;padding:6px 10px;font-size:13px;pointer-events:none}
 #section-info:empty{display:none}
+#section-info.length{position:static;transform:none;align-self:center;margin:5px 0}
 .row{width:100%;padding:7px 10px;border-color:transparent;text-align:left}.row b{font-variant-numeric:tabular-nums}
 #primary .row{border:1px solid #d2ebe4;color:#006758;margin-top:5px;font-size:17px}
 p{margin:6px 0;color:#576d74;font-size:13px}#warnings:not(:empty){border-radius:12px;background:#fff4db;padding:10px 16px;margin-top:16px;color:#88531c}
@@ -39,8 +40,8 @@ a{color:#0a716b}.foot{margin-top:16px}#scale{font-weight:600;color:#00705f}
 <!--COMPARISON-->
 <article>
 <div class="viewer-panel">
-<section><div class="scene"><canvas tabindex="0" aria-label="拖曳旋轉模型或使用方向鍵"></canvas>
-<div id="section-info" aria-live="polite"></div></div>
+<section><div class="scene"><canvas tabindex="0" aria-label="拖曳旋轉模型或使用方向鍵"></canvas></div>
+<div id="section-info" aria-live="polite"></div>
 <div class="actions">
 <button data-view="front">正面</button><button data-view="side">側面</button><button data-view="back">背面</button>
 <button id="out" aria-label="縮小">−</button><button id="in" aria-label="放大">＋</button>
@@ -48,7 +49,7 @@ a{color:#0a716b}.foot{margin-top:16px}#scale{font-weight:600;color:#00705f}
 </section>
 <!--RULER-->
 </div>
-<aside><h1>身形尺寸</h1><div id="scale"></div><p>單位為公分。點選圍度查看量測位置。</p>
+<aside><h1>身形尺寸</h1><div id="scale"></div><p>單位為公分。點選尺寸查看量測位置，虛線連到長度的量測點。</p>
 <div id="primary"></div><h2>其他圍度</h2><div id="others"></div><h2>身體比例</h2><div id="lengths"></div></aside>
 </article><!--WEIGHT_CHECK-->
 <div id="warnings"></div>
@@ -59,7 +60,7 @@ a{color:#0a716b}.foot{margin-top:16px}#scale{font-weight:600;color:#00705f}
 <script>
 const payload = /*PAYLOAD*/;
 const get=id=>document.getElementById(id);
-const viewer=new BodyViewer(document.querySelector('canvas'));
+const viewer=new DimensionViewer(document.querySelector('canvas'));
 viewer.bindRuler(get('ruler'),select);
 let data,metrics;
 function select(key){
@@ -69,38 +70,45 @@ function select(key){
     b.setAttribute('aria-pressed',b.dataset.section===key);
   });
   const level=data.section_heights_cm[key];
-  get('section-info').textContent=level==null?'':payload.labels[key]+'  '+metrics[key].toFixed(1)+' cm　離地約 '+level.toFixed(1)+' cm';
+  const length=viewer.lengths[key];
+  get('section-info').classList.toggle('length',!!length);
+  get('section-info').textContent=level==null && !length?'':payload.labels[key]+'  '+metrics[key].toFixed(1)+' cm'+
+      (length?'':'　離地約 '+level.toFixed(1)+' cm');
   get('toggle').textContent=key==='none'?'顯示量測線':'隱藏量測線';
 }
 function display(output){
   const {active,zoom,yaw,pitch}=viewer;
   const level=viewer.slider.value;
-  viewer.load(BodyViewer.decode(output.glb),output.paths,output.torso,payload.torso_edges,output.data.ruler_range_cm);
+  viewer.load(BodyViewer.decode(output.glb),output.paths,output.torso,payload.torso_edges,output.data.ruler_range_cm,output.lengths);
   data=output.data;
   metrics=data.measurements_cm;
   get('scale').textContent='身高 '+metrics.height.toFixed(1)+' cm'+(data.inputs.weight_kg?'　體重 '+data.inputs.weight_kg+' kg':'');
   for(const id of ['primary','others','lengths'])get(id).replaceChildren();
   for(const [k,label] of Object.entries(payload.labels)){
-    if(k==='height') continue;
     const isTape=!!output.paths[k];
-    const item=document.createElement(isTape?'button':'div');
+    const enabled=isTape || !!output.lengths?.[k];
+    const item=document.createElement(enabled?'button':'div');
     item.className='row';
     const n=document.createElement('b');n.textContent=metrics[k].toFixed(1);
     item.append(label,n);
-    if(isTape){
+    if(enabled){
       item.dataset.section=k;
-      item.onclick=()=>select(viewer.active===k?'main':k);
+      item.onclick=()=>{
+        select(viewer.active===k?'main':k);
+        if(matchMedia('(max-width:720px)').matches)viewer.canvas.scrollIntoView({block:'nearest'});
+      };
     }
     get(!isTape?'lengths':['chest','waist','hip'].includes(k)?'primary':'others').appendChild(item);
   }
   get('warnings').textContent=[...data.diagnostics.warnings,...(data.diagnostics.capture_advice||[])].join(' ');
   if(data.calibration==='geometry') get('credit').textContent='GNM Body V4 · 幾何擬合';
-  Object.assign(viewer,{zoom,yaw,pitch});
   if(active==='slice'){
     viewer.slider.value=level;
     viewer.ruler.open=true;
     viewer.slider.oninput();
   }else select(active);
+  // Restore the same viewpoint after selecting the new fit's landmarks.
+  Object.assign(viewer,{zoom,yaw,pitch});
 }
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewer.view(b.dataset.view));
 get('reset').onclick=()=>{viewer.view('angle');select('main');};

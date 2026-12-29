@@ -26,7 +26,7 @@
 <main class="wrap">
   <div class="heading">
     <div><h1>從兩張剪影到 3D 身形</h1>
-    <p>拖曳旋轉模型，點選圍度查看量測位置，或打開水平皮尺自由量測。</p></div>
+    <p>拖曳旋轉模型，點選尺寸查看量測位置，或打開水平皮尺自由量測。</p></div>
   </div>
   <div class="layout">
     <section class="card preview">
@@ -56,18 +56,14 @@
       </div>
       <div class="between"><h2>網格量測</h2><small>cm</small></div>
       {% macro reading(key) %}
-        {% if key in levels %}
-        <button class="reading" data-site="{{ key }}" data-level="{{ '%.1f'|format(levels[key]) }}">
+        <button class="reading" data-site="{{ key }}"{% if key in levels %} data-level="{{ '%.1f'|format(levels[key]) }}"{% endif %}>
           <span>{{ labels[key] }}</span><b>{{ '%.1f'|format(readings[key]) }}</b>
         </button>
-        {% else %}
-        <div class="reading"><span>{{ labels[key] }}</span><b>{{ '%.1f'|format(readings[key]) }}</b></div>
-        {% endif %}
       {% endmacro %}
       {% set primary = ['chest','waist','hip','natural_waist'] %}
       <div class="primary-sites">{% for key in primary %}{{ reading(key) }}{% endfor %}</div>
       <details><summary>其他尺寸</summary>
-        {% for key in labels if key not in primary and key != 'height' %}{{ reading(key) }}{% endfor %}
+        {% for key in labels if key not in primary %}{{ reading(key) }}{% endfor %}
       </details>
       <p>參考腰圍位於下腹部。四肢取左側，肢段長度和肩寬取關節中心距離。重要尺寸請用皮尺複核。</p>
     </aside>
@@ -82,6 +78,7 @@
 <script>{{ asset('english.js')|safe }}</script>
 <script>{{ asset('language.js')|safe }}</script>
 <script>{{ asset('viewer.js')|safe }}</script>
+<script>{{ asset('dimensions.js')|safe }}</script>
 <script>
 const payload={{ payload|tojson }};
 {{ asset('demo.js')|safe }}

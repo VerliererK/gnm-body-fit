@@ -273,6 +273,19 @@ footer .link { font-size: inherit; }
 .rotate { display: flex; align-items: center; gap: 6px; position: absolute; left: 12px; bottom: 12px; font-size: .77rem; color: var(--muted); pointer-events: none; }
 .views { gap: 6px; }
 .views button { flex: 1; padding: 9px 4px; font-size: .9rem; }
+#line-picker { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+#line-picker label { display: flex; align-items: center; gap: 6px; color: var(--green); font-size: .9rem; font-weight: 600; }
+#measure-line { min-width: 0; flex: 1; width: 0; padding-inline: 9px; color: var(--green); }
+#length-note { margin-top: 9px; }
+.stage:has([data-dimension]) .rotate, .stage:has([data-dimension])::before { display: none; }
+@media (max-width: 460px) {
+    :lang(en) #line-picker label { font-size: .83rem; }
+    :lang(en) #line-picker label i { display: none; }
+}
+@media (max-width: 360px) {
+    :lang(en) #line-picker { align-items: stretch; flex-direction: column; gap: 5px; }
+    :lang(en) #measure-line { width: 100%; flex: auto; }
+}
 .unit { color: var(--muted); }
 #primary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; margin: 18px 0 12px; }
 #primary > * { display: grid; place-items: center; background: #f0f6ef; padding: 15px 6px; border: 1px solid #e6ede5; border-radius: 14px; color: var(--green); font-weight: 500; gap: 3px; }

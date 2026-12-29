@@ -25,6 +25,7 @@ uv sync --locked
 | 去背 | 一般照片使用 PP-MattingV2 和單執行緒 ONNX Runtime Web WASM。透明與黑白圖可跳過這一步。正式擬合重新取得剪影 |
 | 檢查 | 提取最大連通區的 200 層輪廓，檢查截邊、手臂間隙、腳距與視角。正式照片另用兩個[研究模型](../models/README.md)檢查頭腳缺漏和俯仰。提醒限於可見輪廓，無法確認實際關節或鏡頭角度 |
 | 擬合 | Rust WASM 由兩張剪影、身高和選填體重求解 115 維 GNM 參數。支援 SIMD 和純量版。PP-MattingV2 的 Web runtime 需要 SIMD |
+| 量測位置 | 3D 模型上的 11 條皮尺顯示圍度，8 項長度與高度用尺寸線和虛線標出量測點 |
 | 輪廓對照 | 把模型軀幹和皮尺投影到正面與側面。預設顯示擬合用的剪影，按「對照原圖」才會顯示照片，切回 3D 會關閉原圖。水平皮尺可在兩種檢視間同步調整 |
 | 匯出 | 以完成的網格顯示 3D 皮尺。GLB 和 OBJ 採用公尺，CSV、JSON 顯示公分。JSON 含身高、選填體重與診斷資訊。匯出檔請妥善保存 |
 
@@ -88,6 +89,21 @@ uv sync --locked
 
 若原圖本身有裁切，請重拍。俯拍或仰拍提醒由正側面合併判斷，可能誤報。網站不會自動改動剪影或套用透視校正。JSON 的 `diagnostics.capture_advice` 單獨列出拍攝提示代碼。提醒模型無法下載時，仍可建模。
 
+## 在模型上看尺寸
+
+按「試用範例」，從 3D 模型下方的「量測位置」選擇尺寸。也可展開「其餘 16 項尺寸」，點選任一項回到模型。輪廓對照使用正側面投影，選擇長度時會切回 3D。
+
+| 尺寸 | 量測方式 |
+| --- | --- |
+| 身高、胯高 | 從腳底最低點量到頭頂，或量到胯下指定區域的最低點。只取垂直高度。尺寸線放在模型右側，兩端以虛線連回網格。 |
+| 肩關節寬 | 左右肩關節中心的直線距離，尺寸線位於頭頂上方。從正面看最清楚。 |
+| 上臂長、前臂長、手臂長 | 取左肩至左肘、左肘至左腕的關節中心距離。手臂長是兩段相加，折點標在手肘。 |
+| 大腿長、小腿長 | 取左髖至左膝、左膝至左腳踝的關節中心距離。 |
+
+旋轉時畫面上的線段會隨視角縮短，公分數採用 3D 量測結果。放大時會保留量測點和標籤，長度不同，可放大的倍率也不同。切換到圍度或水平皮尺，會移除長度標註。若要匯出含長度標註的互動報告，可使用 Python 工作台完整 ZIP 裡的 `viewer.html`。GLB 和 OBJ 只含網格，CSV 與 JSON 保留 19 項讀數。
+
+建置只封裝公開的關節與網格頂點索引。擬合後由 worker 讀取 WASM 的雙精度座標，[檢視器](../scripts/web/static/dimensions.js)依模型的旋轉、位置和縮放投影量測點，再用 SVG 繪製尺寸線。標註不參與求解，清除時會移除座標與圖層。
+
 ## 可重跑的測試
 
 [數值驗證](../wasm/README.md)需要 Node.js 22 以上。下列瀏覽器測試另外需要已安裝的 Chromium 和 `playwright-core`。將 `CHROMIUM_EXECUTABLE` 設為已安裝瀏覽器的絕對路徑，若 Node.js 無法解析套件，另設 `PLAYWRIGHT_CORE`。
@@ -103,6 +119,7 @@ for lens in portrait standard landscape; do
   .venv/bin/python scripts/gnm_pose_check.py --count 64 --seed 854211 --lens "$lens"
 done
 node tests/pages_smoke.mjs http://127.0.0.1:8766/
+node tests/pages_dimensions.mjs http://127.0.0.1:8766/
 node tests/pages_camera.mjs http://127.0.0.1:8766/
 node tests/pages_safe_area.mjs http://127.0.0.1:8766/
 node tests/pages_guidance.mjs http://127.0.0.1:8766/
@@ -123,9 +140,10 @@ node tests/pages_fallbacks.mjs http://127.0.0.1:8766/
 node tests/pages_offline.mjs outputs/samples/pages
 ```
 
-- `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸。HSRD-100 圖片不會打包到網站。
+- `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸及 8 組長度標註的每個 3D 量測點。HSRD-100 圖片不會打包到網站。
 - `--virtual-camera` 以公開 BodyM 剪影和 COMFI 彩色影格生成 8 fps 的 Y4M 串流，在 loopback 網站透過 Chromium 虛擬攝影機與原生 `getUserMedia` 連拍，全程不使用實體鏡頭。一次只暫存一部影片，需約 290 MB 可用空間。BodyM 測直式、遠距 2 倍中央取景、橫式和定時拍，比對原始像素與取景範圍。COMFI 以定時拍擷取兩張彩色影像，將相同快門影格送進 Python 與瀏覽器版 PP-MattingV2，逐像素核對去背結果。每組都檢查鏡頭釋放與下載的 JSON。本機 Chromium 159 的八張二值影像與兩張彩色照的剪影均相符，19 項尺寸對 Python 最大差在 0.0000466 cm 內。JSON 的 cm 值保留四位小數。實際手機的鏡頭、感測器、音量與動作仍需另行驗收。
 - `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、修正剪影、皮尺、正側面輪廓疊圖、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
+- `pages_dimensions.mjs` 用 BodyM 和 COMFI 範例測試 WebGL 及 Canvas 2D。從 WebGL 讀回投影參數，核對虛線、端點與模型是否對齊。兩種繪圖方式都會檢查身高線和肩寬線是否在模型外，並測試旋轉、最大縮放、直橫式切換、雙語、皮尺切換和清除後重新建模。
 - `pages_mask.mjs` 檢查二值筆畫與復原紀錄大小。`pages_editor.mjs` 用公開剪影驗證雙指縮放、單筆修改、取消、鍵盤復原與重做、重新擬合、還原結果與匯出的修改標記。
 - `pages_guidance.mjs` 驗證正側面任一張先拍、身高與體重欄位導引、姿勢局部對照、重拍取消與從結果返回。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查水平儀與權限、自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。

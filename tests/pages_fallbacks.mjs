@@ -98,7 +98,13 @@ try {
         await page.locator('[data-view=side]').click();
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
         assert.notDeepEqual(await pixels(),front);
+        await el('measure-line').selectOption('height');
+        const height=page.locator('[data-dimension=height]');
+        await height.waitFor();
+        assert.equal(await height.locator('text').textContent(),'174.0 cm');
+        assert.equal(await height.locator('[data-anchor]').count(),2);
         await page.locator('#ruler summary').click();
+        await height.waitFor({state:'detached'});
         await el('ruler-target').fill('105.1');
         await click('ruler-set');
         await click('outline-mode');
@@ -109,7 +115,7 @@ try {
         assert.equal(await page.locator('[data-example=comfi]').isVisible(),false);
         await page.keyboard.press('Escape');
         await close();
-        console.log('Scalar fitting, skipped photo downloads, software rotation, ruler and overlay passed.');
+        console.log('Scalar fitting, skipped photo downloads, software rotation, height, ruler and overlay passed.');
     }
     {
         const {page,el,click,card,close}=await open('absent');

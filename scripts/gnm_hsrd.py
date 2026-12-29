@@ -16,7 +16,7 @@ from PIL import Image
 from threadpoolctl import threadpool_limits
 
 from gnm_datasets import DATA
-from gnm_export import export_files, viewer_html, viewer_payload
+from gnm_export import viewer_assets, viewer_html, viewer_payload
 from gnm_model import body
 from gnm_paths import output_dir
 from gnm_photos import MATTING, from_mask, read_view
@@ -249,7 +249,7 @@ def evaluate(scan):
                 "flags": fit.flags,
             }
             if source == "rgb":
-                files = export_files(reconstruction, include_viewer=False)
+                files = viewer_assets(reconstruction)
                 # Extra ratio paths exist only in this dedicated study page.
                 files["sections.json"] = json.dumps(
                     {**json.loads(files["sections.json"]), **paths}

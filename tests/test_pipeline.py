@@ -14,7 +14,7 @@ import numpy as np
 import trimesh
 
 from gnm_export import LABELS, bundle, export_files, report
-from gnm_measure import measure
+from gnm_measure import length_guides, measure
 from gnm_model import body
 from gnm_photo_fit import save_run
 from gnm_photos import from_mask, read_view
@@ -49,6 +49,31 @@ class PipelineTest(unittest.TestCase):
         )
         for k in ("chest", "waist", "hip"):
             self.assertLess(abs(mesh.measurements[k] - self.result.constraints[k]), 0.005)
+
+    def test_length_guides_follow_the_measured_mesh_and_joint_chains(self):
+        fit = self.result.fit
+        lines = length_guides(self.b, fit)
+        self.assertEqual(set(lines), set(LABELS) - set(fit.tapes))
+        self.assertEqual(len(lines), 8)
+        for key, line in lines.items():
+            points = np.array(line["points"])
+            self.assertEqual(points.shape, (3 if key == "arm_length" else 2, 3))
+            if key in ("height", "crotch_height"):
+                expected = points[1, 1] - points[0, 1]
+                self.assertEqual(points[0, 1], fit.vertices[:, 1].min())
+            else:
+                expected = np.linalg.norm(np.diff(points, axis=0), axis=1).sum()
+            self.assertAlmostEqual(100 * expected, line["cm"], places=10)
+            self.assertAlmostEqual(line["cm"], self.info["measurements_cm"][key], places=4)
+        arm = lines["arm_length"]["points"]
+        self.assertEqual(arm[:2], lines["upper_arm_length"]["points"])
+        self.assertEqual(arm[1:], lines["forearm_length"]["points"])
+        self.assertEqual(arm[0], fit.joints[self.b.jid["left_arm"]].tolist())
+        self.assertEqual(lines["height"]["points"][1][1], fit.vertices[:, 1].max())
+        self.assertIn(lines["crotch_height"]["points"][1], fit.vertices[self.b.crotch].tolist())
+        self.assertNotIn("lengths.json", self.files)
+        self.assertNotIn("lengths", self.info)
+        self.assertEqual(len(self.info["section_heights_cm"]), 11)
 
     def test_projected_tapes_use_the_fitted_camera_and_exact_masks(self):
         from gnm_export import _overlay

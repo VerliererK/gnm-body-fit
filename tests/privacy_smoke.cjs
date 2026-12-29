@@ -52,6 +52,8 @@ async function run(browser,noTemplate){
       if(viewer.torso.length || viewer.paths.slice || viewer.slice || viewer.positions || viewer.edges ||
           projectionView.slice || viewer.target.value || viewer.target.min || viewer.target.max ||
           viewer.hint.textContent || viewer.message.textContent)present.push('ruler data');
+      if(viewer.dimension || Object.keys(viewer.lengths).length ||
+          document.querySelector('[data-dimension]'))present.push('length guides');
       if(document.querySelector('.thumb[src], #overlay img[src], #retake img[src], #ruler polygon[points]'))present.push('image');
       if(document.querySelector('#ruler-height[aria-valuetext], #ruler-height[min], #ruler-height[max]'))present.push('range');
       for(const item of document.querySelectorAll('#ruler b, #retake td, #weight-check td, #status, #scale span, #selected')){
@@ -82,6 +84,9 @@ async function run(browser,noTemplate){
   await click('#ruler summary');
   await visible('#ruler-height[aria-valuetext]');
   await page.locator('#ruler-height').press('ArrowRight');
+  await click('[data-tab=table]');
+  await click('#all-values [data-key=arm_length]');
+  await visible('svg[data-dimension=arm_length]');
   assert.equal(await page.evaluate(()=>urls.size),2);
   const [saved]=await Promise.all([page.waitForEvent('download'),click('#glb')]);
   assert.equal(await saved.failure(),null);

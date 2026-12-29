@@ -92,11 +92,18 @@ try {
     }
     await click('build');
     await el('results').waitFor();
+    await el('measure-line').selectOption('arm_length');
+    const arm=page.locator('svg[data-dimension=arm_length]');
+    await arm.waitFor();
+    assert.equal(await arm.locator('[data-anchor]').count(),3);
+    const displayed=Number.parseFloat(await arm.locator('text').textContent());
     const pending = page.waitForEvent('download');
     await page.locator('[data-save="json"]').click();
     const report = JSON.parse(await readFile(await (await pending).path(),'utf8'));
     assert.equal(report.mesh.vertices,37105);
     assert.equal(report.mesh.triangles,74000);
+    assert.ok(Math.abs(displayed-report.measurements_cm.arm_length)<.0501);
+    assert.equal('lengths' in report,false);
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({...output,measurements_cm:report.measurements_cm}));
 } finally {

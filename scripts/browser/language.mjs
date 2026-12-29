@@ -65,6 +65,7 @@ const words = {
     renderer: ['這個瀏覽器無法顯示模型，仍可查看尺寸或下載 GLB。', 'The model cannot be displayed here. You can still read the measurements or download the GLB.'],
     rotate: ['拖曳旋轉', 'Drag to rotate'],
     three: ['三圍', 'All three'],
+    showLine: ['量測位置','Show on model'],
     ruler: ['水平皮尺', 'Move the tape'],
     perimeter: ['圍度', 'Girth'],
     width: ['寬度', 'Width'],

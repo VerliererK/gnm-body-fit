@@ -15,7 +15,9 @@ class DemoTest(unittest.TestCase):
             [call.args[1] for call in read.call_args_list],
             ["sample.json", "front.png", "side.png"],
         )
-        self.assertEqual(page.count('data-site="'), 11)
+        self.assertEqual(page.count('data-site="'), 19)
+        self.assertEqual(page.count('data-level="'), 11)
+        self.assertIn('data-site="height"', page)
         self.assertEqual(page.count('src="data:image/png;base64,'), 2)
         self.assertIn("CC BY-NC 4.0", page)
         self.assertIn("default-src 'none'", page)

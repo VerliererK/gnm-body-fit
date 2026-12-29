@@ -198,23 +198,51 @@ def torso_profile(b, vertices, joints, measurements, paths):
     return rows
 
 
+LIMB_SEGMENTS = {
+    "upper_arm_length": ("left_arm", "left_elbow"),
+    "forearm_length": ("left_elbow", "left_hand"),
+    "thigh_length": ("left_leg", "left_knee"),
+    "shin_length": ("left_knee", "left_foot"),
+}
+SHOULDERS = ("left_arm", "right_arm")
+
+
+def length_sites(b):
+    """Public topology only. The viewer gets positions from the finished fit."""
+    chains = {
+        **LIMB_SEGMENTS,
+        "arm_length": (*LIMB_SEGMENTS["upper_arm_length"], LIMB_SEGMENTS["forearm_length"][1]),
+        "shoulder_width": SHOULDERS,
+    }
+    return {
+        "joints": {key: [b.jid[k] for k in names] for key, names in chains.items()},
+        "crotch": b.crotch.tolist(),
+    }
+
+
+def length_guides(b, fit):
+    """Open chains in metres. For height and crotch height only Y is measured."""
+    v = fit.vertices
+    floor = v[:, 1].argmin()
+    crotch = b.crotch[v[b.crotch, 1].argmin()]
+    paths = {k: fit.joints[ids] for k, ids in length_sites(b)["joints"].items()}
+    paths["height"] = v[[floor, v[:, 1].argmax()]]
+    paths["crotch_height"] = v[[floor, crotch]]
+    return {
+        k: {"points": points.tolist(), "cm": fit.measurements[k] * 100}
+        for k, points in paths.items()
+    }
+
+
 def measure(b, vertices, joints):
     """Measure a concrete mesh in metres; retain the exact tape paths for display."""
     paths = tapes(b, vertices, joints, GIRTHS)
     metrics = {key: tape.value for key, tape in paths.items()}
     metrics["height"] = float(np.ptp(vertices[:, 1]))
-    for label, first, last in (
-        ("upper_arm_length", "arm", "elbow"),
-        ("forearm_length", "elbow", "hand"),
-        ("thigh_length", "leg", "knee"),
-        ("shin_length", "knee", "foot"),
-    ):
-        metrics[label] = float(
-            np.linalg.norm(joints[b.jid["left_" + first]] - joints[b.jid["left_" + last]])
-        )
+    for label, (first, last) in LIMB_SEGMENTS.items():
+        metrics[label] = float(np.linalg.norm(joints[b.jid[first]] - joints[b.jid[last]]))
     metrics["arm_length"] = metrics["upper_arm_length"] + metrics["forearm_length"]
-    metrics["shoulder_width"] = float(
-        np.linalg.norm(joints[b.jid["left_arm"]] - joints[b.jid["right_arm"]])
-    )
+    left, right = (joints[b.jid[k]] for k in SHOULDERS)
+    metrics["shoulder_width"] = float(np.linalg.norm(left - right))
     metrics["crotch_height"] = float(vertices[b.crotch, 1].min() - vertices[:, 1].min())
     return metrics, paths

@@ -15,7 +15,7 @@ Open the browser app on a phone or computer to take photos, choose images or try
 1. Open the [English app](https://verliererk.github.io/gnm-body-fit/?lang=en). Select **Try a sample** to fit the public BodyM silhouettes. Use the adjacent arrow to try background removal on COMFI photos.
 2. For your own photos, enter barefoot height in cm. Weight in kg is optional. Open the [photo guide](https://verliererk.github.io/gnm-body-fit/?lang=en#guide) and set the phone level at waist height about 3–4 m away.
 3. For a hands-free session, choose **Take both** → **Open camera** → **Start pair**. Face the camera and turn 90° in place after two quick beeps. You can also take individual shots or choose existing images. Select **Inspect** to check the photos before accepting. Then review both masks against the originals.
-4. Select **Build 3D model** and choose a girth to locate it. Open **Outlines** to check the front and side views. Zoom in, compare the original photos or **Move the tape** to a different height. Download GLB, OBJ, CSV or JSON before clearing the session.
+4. Select **Build 3D model**. Under **Show on model**, choose **Height** or **Arm length** and follow the dashed lines to the measurement points. Open **Outlines** to zoom in, compare the original photos or **Move the tape** to a different height. Download GLB, OBJ, CSV or JSON before clearing the session.
 
 First use downloads about 106 MB for photos or 56 MB for binary or transparent inputs. Live tips use about 21 MB on first use, sharing about 15 MB with photo processing. **Offline access** lets you download all public assets (about 114 MB) over Wi-Fi. Large files download in parts of up to 7 MiB. You can pause and resume, and updates reuse verified parts that have not changed. Wait for confirmation before disconnecting. The browser may evict caches under storage pressure or when clearing site data. When an update is available, save the results you want to keep, close all GNM Body Fit tabs and reopen the site.
 
@@ -31,7 +31,8 @@ Camera capture and background removal need a recent browser with WebAssembly SIM
 
 - Choose **Check pose** to compare a silhouette with an illustrated pose. Focus on arms and waist, torso or feet. Follow the links on capture warnings to review the pose or camera setup.
 - Review the front and side masks against the originals. Pinch to zoom up to 8× and brush along visible edges. Undo, redo or restore the original mask.
-- Explore **19 measurements**, including 11 circumferences. Move a horizontal tape up the torso to see how circumference, width and depth change with height.
+- Select any of the **19 measurements** to see its location. The viewer shows 11 circumferences and eight lengths and heights. Height appears beside the body. Arm length follows the left shoulder, elbow and wrist. The readings stay the same as you rotate or zoom.
+- Move a horizontal tape up the torso to see how circumference, width and depth change with height.
 - Export GLB or OBJ and download CSV or JSON measurements. The Python studio also offers a full ZIP and a standalone offline viewer.
 
 | Photo overlay | Horizontal tape |
@@ -65,7 +66,7 @@ After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/sample
 
 ## Taking the photos
 
-Before your first session, open the [photo guide](https://verliererk.github.io/gnm-body-fit/?lang=en#guide) and select **12 s demo**. Follow the footprints to rehearse the turn. The guide starts muted. Select **Sound** to hear the countdown, turn and finish signals. You can also select **Take both** → **Practice for 12 s · Camera off**. Both versions let you pause, resume or replay without camera access or a model download.
+Before your first session, open the [photo guide](https://verliererk.github.io/gnm-body-fit/?lang=en#guide) and select **12 s demo**. Follow the footprints to rehearse the turn. The guide starts muted. Select **Sound** to hear the countdown, turn and finish signals. If the device supports capture and you have no photos selected, choose **Set up pair** at the end. Camera access starts only after you select **Open camera**. You can also select **Take both** → **Practice for 12 s · Camera off**. Both versions let you pause, resume or replay without camera access or a model download.
 
 For help with the angle, open **Line up a 90° turn**. Use tile seams or flat tape to mark a cross between your feet. Aim one line at the camera. After turning, point your toes along the other line and look straight ahead at a spot at eye level.
 
@@ -105,7 +106,7 @@ The example writes ten files to `outputs/fit/bodym_demo/`.
 | --- | --- |
 | `model.glb`, `model.obj`, `viewer.html` | Mesh in meters, Y up, and a standalone interactive viewer |
 | `measurements.csv`, `measurements.json` | 19 dimensions in cm, including 11 circumferences. JSON also includes diagnostics |
-| `sections.json`, `torso.csv`, `torso.json` | Measurement paths and torso slices at 0.5 cm intervals |
+| `sections.json`, `torso.csv`, `torso.json` | 11 circumference paths and torso slices at 0.5 cm intervals |
 | `overlay.png`, `parameters.npz` | Silhouette comparison and parameters for reconstructing the mesh |
 
 ## How it works

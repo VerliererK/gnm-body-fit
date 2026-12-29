@@ -15,6 +15,8 @@ from threadpoolctl import threadpool_limits
 import gnm_coverage as coverage
 import gnm_perspective as lens
 from gnm_example import SAMPLE, public_file
+from gnm_export import viewer_script
+from gnm_measure import length_sites
 from gnm_model import body
 from gnm_paths import ROOT, output_dir
 from gnm_real_example import DIRECTORY, public_bytes
@@ -215,14 +217,15 @@ def site_assets(site):
     write_icons(site)
     for name in ("NOTICE.md", "GNM-LICENSE.txt", "PP-MattingV2-LICENSE.txt"):
         shutil.copyfile(ROOT / "models" / "licenses" / name, site / name)
-    shutil.copyfile(SOURCE.parent / "web" / "static" / "viewer.js", site / "viewer.js")
+    (site / "viewer.js").write_text(viewer_script(), encoding="utf-8")
     shutil.copyfile(WASM / "mesh.mjs", site / "mesh.mjs")
     for simd in (False, True):
         build(site, simd=simd)
         if not simd:
             (site / "gnm_mesh.wasm").rename(site / "gnm_scalar.wasm")
     with threadpool_limits(limits=1, user_api="blas"):
-        write_model(site / "model.bin", body())
+        model = body()
+        write_model(site / "model.bin", model)
     write_calibration(site / "calibration.bin")
     review = write_review(site / "review.bin")
     shutil.copyfile(MATTE.resolve(), site / "matte.onnx")
@@ -244,6 +247,7 @@ def site_assets(site):
         f"export const assets = {json.dumps(assets, indent=2)};\n"
         f"export const bundles = {json.dumps(bundles, indent=2)};\n"
         f"export const samples = {json.dumps(samples, indent=2)};\n"
+        f"export const lengthSites = {json.dumps(length_sites(model))};\n"
         f"export const review = {json.dumps(review, indent=2)};\n",
         encoding="utf-8",
     )

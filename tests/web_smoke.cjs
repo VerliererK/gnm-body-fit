@@ -78,7 +78,7 @@ async function test(browser) {
   assert.equal(await page.inputValue('#height'), '174');
   assert.equal(await page.inputValue('#weight'), '56.7');
   assert.equal(await page.locator('#all-values button').count(), 19);
-  assert.equal(await page.locator('#all-values button:enabled').count(), 11);
+  assert.equal(await page.locator('#all-values button:enabled').count(), 19);
   assert.equal(await page.locator('#state').innerText(), '範例結果');
   const withWeight = await page.locator('.summary').innerText();
   assert(!withWeight.includes('—'));
@@ -268,7 +268,16 @@ async function test(browser) {
   const actions=await page.locator('.actions').boundingBox();
   assert(canvas.y+canvas.height<=actions.y+1);
   await visible('#primary [data-section=waist]');
+  assert.equal(await page.locator('#lengths button').count(),8);
+  for(const key of ['height','arm_length','shin_length','shoulder_width']){
+    await click('[data-section='+key+']');
+    await visible('svg[data-dimension='+key+']');
+    assert.equal(await page.locator('[data-anchor]').count(),key==='arm_length'?3:2);
+    assert.match(await page.innerText('#section-info'),/\d+\.\d cm/);
+    assert.doesNotMatch(await page.innerText('#section-info'),/離地約/);
+  }
   await click('[data-section=waist]');
+  assert.equal(await page.locator('[data-dimension]').count(),0);
   assert((await page.locator('#section-info').textContent()).includes('離地約'));
   await click('[data-view=side]');
   await click('[data-view=front]');

@@ -98,9 +98,12 @@ try {
     await click('language');
     assert.equal(await page.locator('html').getAttribute('lang'),'en');
     await sampleCheck(page,expected);
+    await el('measure-line').selectOption('height');
+    await page.locator('[data-dimension=height]').waitFor();
     const report = JSON.parse(await download('json'));
     assert.equal(Object.keys(report.measurements_cm).length,19);
     assert.equal(Object.keys(report.section_heights_cm).length,11);
+    assert.equal('lengths' in report,false);
     assert.equal(report.inputs.height_cm,174);
     assert.equal(report.inputs.weight_kg,56.7);
     assert.deepEqual(report.diagnostics.capture_advice,['tilt_low']);
@@ -112,6 +115,8 @@ try {
     const header = JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
     assert.equal(header.accessors[0].count,37105);
     assert.equal(header.accessors[2].count,74000*3);
+    assert.equal(header.meshes[0].primitives.length,1);
+    assert.equal(header.accessors.length,3);
     assert.equal(header.accessors[0].min[1],0);
     assert.ok(Math.abs(header.accessors[0].max[1]-1.74)<1e-6);
     const obj = (await download('obj')).toString();

@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const each = (selector, fn) => document.querySelectorAll(selector).forEach(fn);
-const viewer = new BodyViewer($('mesh'));
+const viewer = new DimensionViewer($('mesh'));
 const retake = new CaptureComparison();
 const angleTrial = new PerspectiveComparison();
 const sideTrial = new SideRefinement();
@@ -120,12 +120,13 @@ function selectTape(key){
   $('tapes').setAttribute('aria-pressed',key!=='none');
   each('[data-key]',btn=>btn.setAttribute('aria-pressed',btn.dataset.key===key));
   const info=$('selected'), level=current?.data.section_heights_cm[key];
-  info.hidden=level==null;
+  info.hidden=level==null && !current?.lengths?.[key];
   info.textContent='';
   if(!info.hidden){
     const label=language.source(document.querySelector('#all-values [data-key="'+key+'"] span'));
     const location=key==='waist'?'下腹部 · ':key==='natural_waist'?'腰部最細處 · ':'';
-    info.textContent=label+' '+current.data.measurements_cm[key].toFixed(1)+' cm\n'+location+'離地約 '+level.toFixed(1)+' cm';
+    info.textContent=label+' '+current.data.measurements_cm[key].toFixed(1)+' cm'+
+        (level==null?'':'\n'+location+'離地約 '+level.toFixed(1)+' cm');
   }
 }
 function tab(id){
@@ -140,7 +141,7 @@ function tab(id){
 }
 function openObject(data){
   if(!data) return;
-  viewer.load(BodyViewer.decode(data.glb),data.paths,data.torso,data.torso_edges,data.data?.ruler_range_cm);
+  viewer.load(BodyViewer.decode(data.glb),data.paths,data.torso,data.torso_edges,data.data?.ruler_range_cm,data.lengths);
   viewer.view('angle');
   selectTape('main');
   $('waiting').hidden=true;
@@ -407,7 +408,7 @@ function showResult(out,switched=false,comparison=null){
   $('overlay').querySelector('img').src=png(out.overlay);
   each('[data-key]',btn=>{
     const key=btn.dataset.key;btn.querySelector('b,strong').textContent=m[key].toFixed(1);
-    btn.disabled=!out.paths[key];
+    btn.disabled=!out.paths[key] && !out.lengths?.[key];
   });
   each('[data-tab]',btn=>btn.disabled=false);
   $('results').hidden=false;

@@ -20,6 +20,11 @@ h1{letter-spacing:-.035em}
 #scale span,.drag{color:#48666d}
 #tapes,#state{color:#36545e}
 #selected{box-shadow:var(--shadow)}
+/* Move the controls clear of the rulers on either side of the body. */
+#model:has([data-dimension]) #mesh{top:55px;height:calc(100% - 106px)}
+#model:has([data-dimension]) :is(#ground,#scale){display:none}
+#model:has([data-dimension]) .zoom{top:9px;right:10px;transform:none;flex-direction:row}
+#model:has([data-dimension]) #selected{left:10px;right:auto;max-width:calc(100% - 138px);text-align:left}
 .controls .number{background:#fbfcfc}
 .controls .number:focus-within{background:white}
 #submit:not(:disabled){box-shadow:0 4px 10px #00635421}

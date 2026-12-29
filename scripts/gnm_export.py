@@ -15,8 +15,8 @@ from threadpoolctl import threadpool_limits
 import gnm_perspective as lens
 from gnm_capture_check import ALIGNMENT, check_alignment
 from gnm_coverage import coverage_advice
-from gnm_labels import LABELS as LABELS
-from gnm_measure import torso_bounds, torso_profile
+from gnm_labels import LABELS
+from gnm_measure import length_guides, torso_bounds, torso_profile
 from gnm_model import body
 from gnm_observations import warnings
 from gnm_pipeline import Reconstruction
@@ -191,9 +191,18 @@ def viewer_payload(files):
         "glb": base64.b64encode(files["model.glb"]).decode(),
         "data": json.loads(files["measurements.json"]),
         "paths": json.loads(files["sections.json"]),
+        "lengths": json.loads(files.get("lengths.json", b"{}")),
         "torso": json.loads(files["torso.json"]),
         "labels": LABELS,
     }
+
+
+def viewer_script():
+    """Bundle the interactive viewer. Archived studies embed only the base script."""
+    return "".join(
+        (WEB / "static" / name).read_text(encoding="utf-8")
+        for name in ("viewer.js", "dimensions.js")
+    )
 
 
 def viewer_html(files, *, comparison=None, study="comparison"):
@@ -227,7 +236,7 @@ def viewer_html(files, *, comparison=None, study="comparison"):
         .replace("/*COMPARISON_JS*/", script)
         .replace("<!--RULER-->", (WEB / "templates" / "ruler.html").read_text())
         .replace("/*RULER_CSS*/", (WEB / "static" / "ruler.css").read_text())
-        .replace("/*VIEWER*/", (WEB / "static" / "viewer.js").read_text())
+        .replace("/*VIEWER*/", viewer_script())
         .replace("/*PAYLOAD*/", json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c"))
         .encode()
     )
@@ -280,8 +289,18 @@ def export_files(result, include_viewer=True, *, projection=None):
             "overlay.png": _overlay(result, projection),
         }
         if include_viewer:
-            files["viewer.html"] = viewer_html(files)
+            # Keep display landmarks in the viewer only. Existing archives,
+            # measurement files and the 11 closed sections retain their format.
+            guides = as_json(length_guides(body(), fit))
+            files["viewer.html"] = viewer_html({**files, "lengths.json": guides})
         return files
+
+
+def viewer_assets(result):
+    """In-memory inputs for the standalone demo and public comparison pages."""
+    files = export_files(result, include_viewer=False)
+    files["lengths.json"] = as_json(length_guides(body(), result.fit))
+    return files
 
 
 def bundle(files):

@@ -29,7 +29,7 @@ from gnm_comfi_data import (
     prepare,
 )
 from gnm_datasets import DATA
-from gnm_export import as_json, export_files, viewer_html, viewer_payload
+from gnm_export import as_json, viewer_assets, viewer_html, viewer_payload
 from gnm_model import body
 from gnm_paths import output_dir
 from gnm_photos import MATTING, read_view
@@ -200,7 +200,7 @@ def estimate(raw, height, weight, *, export=False):
         predictions[mode] = lengths
         flags[mode] = result.fit.flags
         if export and mode in ("height", "height_weight"):
-            example[mode] = export_files(result, include_viewer=False)
+            example[mode] = viewer_assets(result)
     if export:
         example["images"] = display_images(raw, views)
         example["inputs"] = {"height_cm": height, "weight_kg": weight}

@@ -56,6 +56,24 @@ async function inspect(browser, width) {
   await click('#input-pair summary');
   await element('#input-pair img').evaluate(img=>img.decode());
   await shot('overlay');
+  await click('[data-section=arm_length]');
+  await click('[data-view=front]');
+  await click('#in');
+  const armState=await state();
+  const arm=element('svg[data-dimension=arm_length]');
+  await arm.waitFor();
+  const anchors=()=>page.evaluate(()=>viewer.lengths.arm_length.points);
+  const original=await anchors();
+  for(const variant of ['height','both']){
+    await click('[data-input='+variant+']');
+    await arm.waitFor();
+    assert.deepEqual(await state(),armState);
+    assert.equal(await arm.locator('[data-anchor]').count(),3);
+    const reading=await page.evaluate(()=>metrics.arm_length.toFixed(1)+' cm');
+    assert.equal(await arm.locator('text').textContent(),reading);
+    if(variant==='both')assert.deepEqual(await anchors(),original);
+    else assert.notDeepEqual(await anchors(),original);
+  }
   assert.deepEqual(errors,[]);
   console.log('Public comparison passed at '+width+' px');
   await page.close();

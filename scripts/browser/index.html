@@ -124,7 +124,7 @@
             </div>
           </div>
           <div class="stage">
-            <canvas id="model" tabindex="0" data-label="viewer"></canvas>
+            <canvas id="model" tabindex="0" data-label="viewer" aria-describedby="length-note"></canvas>
             <p id="render-error" class="notice" hidden data-t="renderer"></p>
             <div class="rotate"><i data-icon="orbit"></i><span data-t="rotate"></span></div>
           </div>
@@ -134,6 +134,11 @@
             <button class="subtle" data-view="back" data-t="rear"></button>
             <button class="subtle" data-select="main" data-t="three"></button>
           </div>
+          <div id="line-picker" hidden>
+            <label for="measure-line"><i data-icon="ruler"></i><span data-t="showLine"></span></label>
+            <select id="measure-line" aria-describedby="length-note"></select>
+          </div>
+          <p id="length-note" class="hint" role="status" hidden></p>
           <section id="overlay" hidden>
             <div class="compare-stage">
               <canvas id="comparison" width="1" height="1" role="img" data-label="overlayDescription"></canvas>

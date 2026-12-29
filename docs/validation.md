@@ -206,7 +206,7 @@ uv sync --locked --extra research
 .venv/bin/python scripts/gnm_guide.py
 ```
 
-`gnm_report.py` 及 `gnm_guide.py` 依賴上述完整彙總檔。產物位於 `outputs/evaluation/photo/`，可直接在本機開啟。工作台預設停用研究頁面。要在本機查看已產生的報告，請以 `.venv/bin/python scripts/gnm_web.py --research-pages` 啟動。部分互動頁只在符合內建 SHA-256 時才由 Web 服務提供，重建後可能因環境差異無法從網站開啟。
+`gnm_report.py` 及 `gnm_guide.py` 依賴上述完整彙總檔。產物位於 `outputs/evaluation/photo/`，可直接在本機開啟。工作台預設停用研究頁面。要在本機查看已產生的報告，請以 `.venv/bin/python scripts/gnm_web.py --research-pages` 啟動。部分互動頁只在符合內建 SHA-256 時才由 Web 服務提供。使用新版檢視器重建的 COMFI 與 HSRD-100 報告包含長度標註，會與已封存版本的摘要不同，請直接在本機開啟 HTML。保留原報告時，請在獨立副本中重建。
 
 ## 瀏覽器驗收
 
@@ -222,7 +222,7 @@ node tests/privacy_smoke.cjs
 node tests/language_smoke.cjs
 ```
 
-`language_smoke.cjs` 會在離線狀態開啟公開 Demo，再以預設工作台檢查語言切換、量尺與清除功能。若另以 `--research-pages` 啟動服務，可用 `RESEARCH_PAGES=1 node tests/samples_smoke.cjs` 驗收研究入口。
+`language_smoke.cjs` 會在離線狀態開啟公開 Demo，再以預設工作台檢查語言切換、長度標註、量尺與清除功能。`privacy_smoke.cjs` 另檢查清除時會移除 3D 量測點與 SVG 圖層。若另以 `--research-pages` 啟動服務，可用 `RESEARCH_PAGES=1 node tests/samples_smoke.cjs` 驗收研究入口。
 
 若要驗收離線檢視器與量尺，先依 README 的 CLI 範例建立 `bodym_demo`，完成本頁的快速驗證，再執行下列指令。
 
