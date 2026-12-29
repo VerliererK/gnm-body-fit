@@ -72,7 +72,7 @@ export function selfie(confirm, takeOne) {
         const body = panel(title, `
           <p id="pair-reason" class="notice" hidden></p>
           <div class="pair-content">
-          <p>${say('檢查頭頂、指尖和腳底是否清楚入鏡。正面要看得到腰側空隙，側面要轉滿 90°、雙腳對齊。','Check that head, hands and feet are clear. Look for gaps beside your waist in front and aligned feet at 90° from the side.')}</p>
+          <p>${say('確認頭、手、腳都入鏡。正面肩髖正對鏡頭，腰側留空。側身轉滿 90°，腳跟對齊。','Check head, hands and feet. Face the camera squarely with gaps by your waist. Turn 90° and align heels for the side.')}</p>
           <div class="pair-previews review-pair">
             ${slots.map(view=>`<div>
               <div class="pair-shot" id="shot-${view}"></div>

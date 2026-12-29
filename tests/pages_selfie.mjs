@@ -20,6 +20,14 @@ try {
             {name:'Remote',lang:'zh-TW',voiceURI:'network',localService:false},
             {name:'Installed',lang:'zh-TW',voiceURI:'device',localService:true},
         ];
+        window.locks=[];
+        Object.defineProperty(navigator,'wakeLock',{value:{
+            request:async type=>{
+                const token={type,released:false,async release(){this.released=true;}};
+                window.locks.push(token);
+                return token;
+            },
+        }});
         window.cues = [];
         const synth = Object.assign(new EventTarget(),{
             getVoices:()=>list,
@@ -60,6 +68,7 @@ try {
     await click('shoot');
     await el('countdown').waitFor();
     await snap('front');
+    assert.deepEqual(await page.evaluate(()=>window.locks.map(t=>[t.type,t.released])),[['screen',false]]);
     await tip('正面已拍好');
     await snap('turn');
     const spoken = await page.evaluate(()=>window.cues.filter(Array.isArray));
@@ -69,11 +78,17 @@ try {
     await tip('像正面');
     assert.equal(await el('countdown').isVisible(),false);
     await snap('wrong');
-    await change({view:'side'});
+    await change({view:'side',fill:.66});
+    await tip('回到原來的站位');
+    await snap('station');
+    assert.equal(await el('countdown').isVisible(),false);
+    await change({fill:.80});
     await el('countdown').waitFor();
     await snap('side');
+    assert.equal(await page.locator('.reticle img').evaluate(img=>img.classList.contains('mirror')),true);
     await el('pair-confirm').waitFor();
     await snap('review');
+    assert.deepEqual(await page.evaluate(()=>window.locks.map(t=>t.released)),[true]);
     assert.deepEqual(await tracked(),['ended']);
     assert.equal(await page.locator('.pair-shot canvas').count(),2);
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
@@ -136,6 +151,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>window.fixture.tracks.every(t=>t.readyState==='ended'));
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.locks.map(t=>t.released)),[true,true,true]);
     assert.deepEqual(errors,[]);
     console.log('Paired shot passed partial recovery, silent capture, discard and cleanup.');
 } finally {

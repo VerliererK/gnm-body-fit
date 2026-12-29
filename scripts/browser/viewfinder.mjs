@@ -3,11 +3,17 @@ import { panel, message } from './guide.mjs';
 
 export function cue(code, side) {
     const words = {
+        returnNear: ['比正面照小，請靠近一點，回到原來的站位。','You look smaller. Move closer to your original spot.'],
+        returnFar: ['比正面照大，請退後一點，回到原來的站位。','You look larger. Step back towards your original spot.'],
+        returnLeft: ['往畫面左邊移動，回到正面照的站位。','Move left on screen to your original spot.'],
+        returnRight: ['往畫面右邊移動，回到正面照的站位。','Move right on screen to your original spot.'],
         turnFront: ['肩膀和髖部都轉向正前方。','Square your shoulders and hips to the camera.'],
+        square: ['雙腳別一前一後，讓肩膀和髖部正對鏡頭。','Stand with feet even. Square your shoulders and hips to the camera.'],
         turnSide: ['肩膀和髖部一起轉滿 90°。','Turn shoulders and hips together to a full side view.'],
         openArms: ['雙臂再張開一些，讓腰側露出空隙。','Open your arms a little more so your waist is visible.'],
         evenArms: ['放鬆肩膀，兩手保持同樣高度。','Relax your shoulders and level your hands.'],
         wide: ['雙腳稍微靠近，約與髖同寬。','Bring your feet a little closer, about hip-width apart.'],
+        alignment: ['確認原地轉滿 90°，兩腳平行，讓腳跟在畫面上重疊。','Turn a full 90° in place and line up your heels on screen.'],
         step: ['請停下腳步，兩腳平行，腳跟都踩地。','Stand still with feet parallel and both heels down.'],
         lean: ['放鬆肩膀，重心平均放在兩腳。','Relax the shoulders and balance your weight on both feet.'],
         sideArms: ['雙臂自然垂下，手放在大腿旁。','Let your arms hang naturally by your thighs.'],
@@ -19,9 +25,11 @@ export function cue(code, side) {
         moveRight: ['往畫面右邊移動，站在中央。','Move towards the right of the screen to centre yourself.'],
         uncertain: side ? ['請側身站穩，肩膀和髖部一起轉滿 90°。','Turn shoulders and hips 90° and hold still.']
             : ['請面向鏡頭，讓手臂和腰側之間留空。','Face the camera and leave a gap on each side of your waist.'],
-        hold: ['請站穩，保持自然呼吸。','Stand still and breathe normally.'],
+        hold: side ? ['腳跟對齊，視線朝前，保持自然呼吸。','Align heels, look ahead and breathe normally.']
+            : ['肩膀和髖部正對鏡頭，保持自然呼吸。','Face the camera squarely and breathe normally.'],
         ready: ['全身已入鏡，請確認姿勢。','Full body in view. Check your posture.'],
-        steady: ['保持姿勢，倒數後拍照。','Hold your pose for the countdown.'],
+        steady: side ? ['保持側身，視線朝前。','Stay sideways and look ahead.']
+            : ['肩膀和髖部正對鏡頭。','Square shoulders and hips to the camera.'],
     };
     return words[code] ? say(...words[code]) : message(code);
 }
@@ -30,10 +38,12 @@ export function cue(code, side) {
 // description is also kept in the live region for someone helping with the shot.
 const prompts = {
     turnFront: ['面向鏡頭','Face camera'],
+    square: ['身體轉正','Face squarely'],
     turnSide: ['轉滿 90°','Turn 90°'],
     openArms: ['雙臂張開','Arms out'],
     evenArms: ['雙手等高','Level hands'],
     wide: ['雙腳靠近','Feet closer'],
+    alignment: ['轉正，腳跟對齊','Turn · Align heels'],
     step: ['雙腳踩穩','Heels down'],
     lean: ['站直放鬆','Stand tall'],
     sideArms: ['手臂放下','Arms down'],
@@ -51,6 +61,7 @@ const prompts = {
     enter: ['請走進畫面','Step in frame'],
 };
 const samePrompt = {
+    returnNear:'far', returnFar:'near', returnLeft:'moveLeft', returnRight:'moveRight',
     frontOnly:'turnFront', sideOnly:'turnSide', side_pose:'turnSide',
     arms:'openArms', raised:'sideArms', headroom:'near', footroom:'near', cropped:'near', tiny:'far',
 };
@@ -130,8 +141,8 @@ export function drawPose(landmarks,guide,facing,pose,width,height,issue) {
     const points = pose.points;
     const x = p => facing === 'user' ? width-p.x : p.x;
     const arm = ['raised','arms','openArms','evenArms','sideArms'];
-    const leg = ['step','wide','stance'];
-    const torso = ['turnFront','turnSide','lean','side_pose','frontOnly','sideOnly'];
+    const leg = ['step','wide','stance','alignment','square'];
+    const torso = ['turnFront','turnSide','lean','side_pose','frontOnly','sideOnly','square'];
     ctx.lineCap = 'round';
     ctx.shadowColor = '#102d28bb';
     ctx.shadowBlur = 4;

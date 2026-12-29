@@ -17,7 +17,7 @@ export function framing(view, p, width, height, mirrored, pose) {
         issue = (center < 0.5) === mirrored ? 'moveLeft' : 'moveRight';
     else if (p.direction && p.direction !== view) issue = view + 'Only';
     else if (has('raised')) issue = 'raised';
-    else issue = (pose && posture(view,p,pose)) || p.flags.find(code=>code !== 'small') || null;
+    else issue = (pose && posture(view,p,pose,width)) || p.flags.find(code=>code !== 'small') || null;
 
     // A torso centre and the maximum row width do not bound asymmetrical arms.
     // Use the cleaned foreground for the exact box in displayed coordinates.
@@ -32,12 +32,33 @@ export function framing(view, p, width, height, mirrored, pose) {
         }
     }
     return {
-        issue, direction:p.direction,
+        issue, direction:p.direction, aspect:width/height,
         x:(mirrored ? width-right : left)/width, y:top, w:(right-left)/width, h:fill,
         cx:mirrored ? 1-center : center,
+        lower:p.total?.slice(34,71),
         // Sample the outline at the shins, hips, waist and shoulders to catch turns.
         shape:[32,55,90,108,122,138,151,162].map(i=>p.span[i]),
     };
+}
+
+// During a paired shot, compare the two normalised frames only when the
+// camera aspect ratio is unchanged. Leave room for hair, shoes and turning
+// around one foot. These cues indicate an apparent shift, never a distance.
+export function station(front,sample) {
+    if (!front || !sample || sample.issue || sample.direction!=='side' ||
+        Math.abs(front.aspect-sample.aspect)>.025) return null;
+    const relative=sample.h/front.h;
+    if (relative<.88) return 'returnNear';
+    if (relative>1.12) return 'returnFar';
+    if (Math.abs(front.cx-sample.cx)*front.aspect>front.h*.10)
+        return front.cx<sample.cx ? 'returnLeft' : 'returnRight';
+    // Same lower-leg comparison as gnm_capture_check.check_alignment:
+    // the 20th percentile of 37 rows lies 20% from index 7 to index 8.
+    if (front.lower?.length===37 && sample.lower?.length===37) {
+        const excess=Array.from(sample.lower,(width,i)=>2*width-front.lower[i]).sort((a,b)=>a-b);
+        if (.8*excess[7]+.2*excess[8]>.05) return 'alignment';
+    }
+    return null;
 }
 
 function moved(a,b) {

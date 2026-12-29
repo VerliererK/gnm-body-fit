@@ -63,13 +63,13 @@ After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/sample
 
 ## Taking the photos
 
-With **Take both**, keep the phone in one place. Each pose starts its own three-second countdown once you are steady. Two quick beeps mean it is time to turn. One long beep means both photos are ready. If a local voice is available, select **Add on-device voice guidance** to hear posture prompts. Check both photos and retake either before accepting. A helper can also take individual shots.
+With **Take both**, mark your spot on the floor and keep the phone in one place. Each pose starts its own three-second countdown once you are steady. After two quick beeps, turn in place. The app can guide you back to your spot if you move too far while turning. One long beep means both photos are ready. If a local voice is available, select **Add on-device voice guidance** to hear posture prompts. Check both photos and retake either before accepting. A helper can also take individual shots.
 
 **Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.
 
 - Wear close-fitting clothes, remove shoes and tie back long hair. Stand naturally and breathe normally.
 - Keep the camera level at waist height, about 3–4 m away. On supported phones, tap **Level** to check tilt before shooting. Use the standard lens, even lighting and a contrasting background. Leave space above the head and below both feet.
-- **Front** — stand with feet hip-width apart. Hold arms about 25–35° away from your sides so the waist stays visible.
+- **Front** — square your shoulders and hips to the camera. Place your feet side by side, hip-width apart. Hold arms about 25–35° away from your sides so the waist stays visible.
 - **Side** — turn shoulders and hips together by 90° in either direction. Align your feet and relax your arms. Retake the shot if the torso twists or the outline is obscured.
 
 The Python studio accepts JPEG, HEIC/HEIF, PNG, WebP and AVIF. Browser image support varies by device. Both accept transparent images and binary silhouettes.

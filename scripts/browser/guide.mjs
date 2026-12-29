@@ -89,7 +89,7 @@ export function showGuide(first = 'setup', take) {
         {
             heading: say('面向鏡頭，手臂稍微打開', 'Face the camera with arms slightly out'),
             tips: [
-                say('兩腳約髖寬，腳尖朝前，重心平均。', 'Feet hip-width apart. Balance your weight.'),
+                say('肩髖正對鏡頭，兩腳約髖寬，腳尖朝前。', 'Square shoulders and hips. Feet hip-width apart, toes forward.'),
                 say('雙臂離開身體約 25–35°，手掌低於腰線。', 'Arms 25–35° out. Hands below the waist.'),
                 say('確認手臂和腰之間能看見背景。保持自然呼吸。', 'Leave a gap by each arm. Breathe normally.'),
             ],

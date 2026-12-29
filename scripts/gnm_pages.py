@@ -77,6 +77,7 @@ STATIC = (
     "capture.mjs",
     "viewfinder.mjs",
     "signals.mjs",
+    "screen.mjs",
     "spoken.mjs",
     "level.mjs",
     "selfie.mjs",

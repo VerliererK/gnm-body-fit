@@ -3,7 +3,8 @@ import { frame, previewJobs } from './jobs.mjs';
 import { cue, drawPose, promptFor, showView, viewfinder } from './viewfinder.mjs';
 import { Signals } from './signals.mjs';
 import { LevelMeter } from './level.mjs';
-import { framing, PreviewClock, SteadyShot } from './framing.mjs';
+import { CaptureScreen } from './screen.mjs';
+import { framing, PreviewClock, SteadyShot, station } from './framing.mjs';
 
 let active;
 export function stopCamera() { active?.(); }
@@ -38,7 +39,8 @@ export function camera(view, options) {
         roll: say('左右歪，請調平手機','Leaning · Level left to right'),
         level: say('已接近水平，確認鏡頭與腰同高','Nearly level · Check waist height'),
     });
-    let auto, preview, autoLimit, front;
+    const screen = new CaptureScreen();
+    let auto, preview, autoLimit, front, reference;
     let orientation = 0;
     if (sequence || options.steady) timer.value = 'auto';
     const selected = () => timer.value === 'auto';
@@ -89,6 +91,7 @@ export function camera(view, options) {
         }
     };
     function stopStream() {
+        screen.release();
         meter.available(false);
         playing = false;
         streamId++;
@@ -126,14 +129,16 @@ export function camera(view, options) {
                 feedback.prepend(title);
             }
         }
-        const symbol = {moveLeft:'←',moveRight:'→',ready:'✓',hold:'✓'}[status];
+        const symbol = {moveLeft:'←',moveRight:'→',returnLeft:'←',returnRight:'→',ready:'✓',hold:'✓'}[status];
         direction.textContent = symbol || '';
         direction.hidden = !symbol || !count.hidden;
         direction.classList.toggle('ready',good);
         box.hidden = !sample;
         if (auto && signals.enabled) {
             const move = ['moveLeft','moveRight'].includes(status);
-            const text = move && (view === 'side' || facing !== 'user')
+            const text = ['returnLeft','returnRight'].includes(status)
+                ? say('請回到正面照的站位','Return to your original spot')
+                : move && (view === 'side' || facing !== 'user')
                 ? say('請移到畫面中央','Move to the centre') : heading;
             signals.guide.update(good ? null : text);
         }
@@ -174,10 +179,17 @@ export function camera(view, options) {
                 return;
             }
             const sample = framing(view,p,width,height,facing==='user',pose);
+            if (reference) {
+                sample.issue ||= station(reference,sample);
+                // The user may turn to either side. Match the displayed
+                // direction only after the tracker recognises the side pose.
+                if (sample.direction==='side' && !sample.issue)
+                    reticle.querySelector('img').classList.toggle('mirror',(p.facing>0)===(facing==='user'));
+            }
             drawPose(landmarks,guide,facing,pose,width,height,sample.issue);
             if (armed && armed === auto) {
                 const remaining = armed.update(sample,time);
-                if (remaining === 0 && candidate) { photograph(candidate); return; }
+                if (remaining === 0 && candidate) { photograph(candidate,sample); return; }
                 if (remaining !== null) {
                     if (count.hidden || count.textContent !== String(remaining)) signals.play();
                     count.hidden = false;
@@ -205,6 +217,7 @@ export function camera(view, options) {
         if (scanning && ticket === generation) clock.schedule(auto ? 85 : 135,()=>inspect(ticket));
     }
     function stopCountdown() {
+        screen.release();
         clearInterval(counter);
         clearTimeout(autoLimit);
         counter = auto = null;
@@ -268,6 +281,7 @@ export function camera(view, options) {
         }
     }
     function arm() {
+        screen.hold();
         meter.available(false);
         clearTimeout(autoLimit);
         auto = new SteadyShot();
@@ -286,7 +300,7 @@ export function camera(view, options) {
         dispose(!!side);
         if ($('modal').open) sequence(photos,reason);
     }
-    function nextView(candidate) {
+    function nextView(candidate,sample) {
         if (view === 'side') {
             signals.play('done');
             endPair(null,candidate);
@@ -295,6 +309,7 @@ export function camera(view, options) {
         // Reuse the camera and the loaded pose model. A fresh stability gate
         // rejects any front view and movement during the turn.
         front = candidate;
+        reference = {cx:sample.cx,h:sample.h,aspect:sample.aspect,lower:sample.lower};
         view = 'side';
         showView(view,true);
         signals.play('turn');
@@ -307,13 +322,13 @@ export function camera(view, options) {
         const ticket = ++generation;
         clock.schedule(3200,()=>inspect(ticket));
     }
-    function photograph(candidate) {
+    function photograph(candidate,sample) {
         if (!playing || disposed || document.hidden || !$('modal').open) return;
         if (video.paused || video.readyState < 2 || stream.getVideoTracks()[0]?.muted) {
             showFailure('Ended');
             return;
         }
-        if (sequence) { nextView(candidate); return; }
+        if (sequence) { nextView(candidate,sample); return; }
         stopCountdown();
         setLive(false);
         try {
@@ -349,6 +364,7 @@ export function camera(view, options) {
         meter.available(false);
         const seconds = Number(timer.value);
         if (!seconds) { photograph(); return; }
+        screen.hold();
         $('flip').disabled = timer.disabled = true;
         direction.hidden = true;
         shoot.querySelector('span').textContent = t('cancel');

@@ -44,16 +44,43 @@ export function readPose(answers,width) {
             visible:1/(1+Math.exp(-visibility)),
         };
     }
-    // Model-relative depth is used only to corroborate a large turn.
-    function turn(i) {
+    // Positive means the left side of the image appears closer, before
+    // any selfie mirroring. Keep just the direction and relative angle.
+    function depth(i) {
         const k=i*3, v=world.data;
-        return Math.atan2(Math.abs(v[k+2]-v[k+5]),Math.abs(v[k]-v[k+3]))*180/Math.PI;
+        const dz=v[k+2]-v[k+5];
+        const angle=Math.atan2(Math.abs(dz),Math.abs(v[k]-v[k+3]))*180/Math.PI;
+        return angle*Math.sign(dz)*Math.sign(points[i].x-points[i+1].x || 1);
     }
-    const pose = {confidence:confidence.data[0],points,shoulders:turn(11),hips:turn(23)};
+    const upper=depth(11), lower=depth(23);
+    const pose = {confidence:confidence.data[0],points,shoulders:Math.abs(upper),hips:Math.abs(lower),
+        nearer:upper*lower>0 ? Math.sign(upper) : 0};
     return { mask, pose };
 }
 
-export function posture(view,p,pose) {
+// Compare floor contact only when both feet are distinct and the hip and
+// shoulder depth estimates agree. A small roll of the phone slopes shoulder
+// and foot lines the same way. A turn tends to slope them in opposite ways.
+function staggered(p,pose,width) {
+    const {points:m,shoulders,hips,nearer} = pose;
+    if (!nearer || !width || p.direction!=='front' || Math.min(shoulders,hips)<1 ||
+        shoulders+hips<4 || m[27].visible<.85 || m[28].visible<.85) return false;
+    const h=p.height_px;
+    const slope=(m[11].y-m[12].y)*Math.sign(m[11].x-m[12].x);
+    if (nearer*slope<=.001*h) return false;
+    const mid=Math.round(p.left), gap=Math.ceil(h*.025);
+    let left, right;
+    for (let y=p.top+h-1;y>=p.top+h*.91;y--) {
+        const row=p.mask.subarray(y*width,(y+1)*width);
+        const first=row.indexOf(1), last=row.lastIndexOf(1);
+        if (first>=0 && first<mid-gap) left??=y;
+        if (last>mid+gap) right??=y;
+        if (left!==undefined && right!==undefined) return (left-right)*nearer>=.009*h;
+    }
+    return false;
+}
+
+export function posture(view,p,pose,width) {
     const { points:m, shoulders, hips, confidence } = pose;
     const h=p.height_px;
     const clear = (...indices) => indices.every(i=>m[i].visible>0.6);
@@ -63,18 +90,24 @@ export function posture(view,p,pose) {
 
     if (confidence < 0.7 || !clear(11,12,23,24)) return 'uncertain';
     if (view==='front') {
-        if (shoulders>16 && hips>14 || dx(11)<0.12 && dx(23)<0.08) return 'turnFront';
+        // The two relative depths must corroborate each other. A single
+        // narrow span can also mean a tracker missed a visible limb.
+        if (shoulders>10 && hips>14 || dx(11)<0.12 && dx(23)<0.08 && p.direction!=='front') return 'turnFront';
         if (Math.abs(m[11].y-m[12].y)>0.055*h && dy(23)>0.025) return 'lean';
         if (clear(11,12,15,16)) {
             const left = armAngle(11), right = armAngle(12);
             if (Math.max(left,right)>52) return 'raised';
-            if (Math.min(left,right)<15) return 'openArms';
-            if (Math.abs(left-right)>18) return 'evenArms';
+            // When wrists collapse into the torso estimate despite clearly
+            // separated arms, defer to the silhouette instead of chasing them.
+            const wideMask=p.direction==='front' && p.span[100]-dx(15)>.2;
+            if (!wideMask && Math.min(left,right)<15) return 'openArms';
+            if (!wideMask && Math.abs(left-right)>18) return 'evenArms';
         }
         if (clear(27,28)) {
-            if (dx(27)>0.265) return 'wide';
-            if (dx(27)<0.065) return 'stance';
+            if (dx(27)>0.265 || p.span[21]>.305 && p.span[4]>.36) return 'wide';
+            if (dx(27)<0.075 && p.span[21]<0.15) return 'stance';
             if (dy(27)>0.04) return 'step';
+            if (staggered(p,pose,width)) return 'square';
         }
     } else {
         if (dx(11)>0.055 || dx(23)>0.045 || shoulders<60 && hips<62) return 'turnSide';

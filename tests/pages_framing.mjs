@@ -1,7 +1,9 @@
 // No browser or downloads. Exercise pose feedback in camera and screen space.
 import assert from 'node:assert/strict';
 import { inclinations } from '../scripts/browser/level.mjs';
-import { framing, SteadyShot } from '../scripts/browser/framing.mjs';
+import { posture, readPose } from '../scripts/browser/pose.mjs';
+import { CaptureScreen } from '../scripts/browser/screen.mjs';
+import { framing, SteadyShot, station } from '../scripts/browser/framing.mjs';
 
 // Upright portrait is beta ±90°, upright landscape gamma ±90°.
 for (const sign of [1,-1]) {
@@ -45,6 +47,120 @@ assert.equal(check({top:50,height_px:100}).issue,'far');
 assert.equal(check({direction:'side',flags:['arms']}).issue,'frontOnly');
 assert.equal(check({flags:['small','arms']}).issue,'arms');
 assert.equal(check({flags:['multiple','cropped']}).issue,'multiple');
+
+const side = {...good,direction:'side'};
+assert.equal(station(good,side),null);
+assert.equal(station(good,{...side,h:0.71}),null);
+assert.equal(station(good,{...side,h:0.68}),'returnNear');
+assert.equal(station(good,{...side,h:0.91}),'returnFar');
+assert.equal(station(good,{...side,h:0.91,aspect:1.5}),null);
+assert.equal(station(good,{...side,h:0.91,issue:'headroom'}),null);
+assert.equal(station(good,{...side,cx:0.70}),'returnLeft');
+assert.equal(station(good,{...side,cx:0.30}),'returnRight');
+assert.equal(station(good,{...side,cx:0.45}),null);
+assert.equal(station(good,{...side,direction:null,h:0.66}),null);
+assert.equal(station(null,side),null);
+const frontWidths={...good,lower:Array(37).fill(.12)};
+const legSample=(few,rest,limit)=>({
+    ...side, lower:Array.from({length:37},(_,i)=>i<limit?few:rest),
+});
+assert.equal(station(frontWidths,legSample(.06,.06,0)),null);
+assert.equal(station(frontWidths,legSample(.074,.11,7)),'alignment');
+// Suppress a local defect that spans only a few scanlines.
+assert.equal(station(frontWidths,legSample(.06,.14,32)),null);
+// Linear interpolation between sorted samples 7 and 8.
+assert.equal(station(frontWidths,legSample(.08,.10,8)),null);
+assert.equal(station(frontWidths,legSample(.08,.11,8)),'alignment');
+
+const screen = new CaptureScreen();
+await screen.hold(); // Unsupported.
+screen.release();
+let count=0, grant;
+const reject=async()=>{throw Error('Low power');};
+const wakeLock={request:reject};
+Object.defineProperty(navigator,'wakeLock',{value:wakeLock,configurable:true});
+await screen.hold();
+screen.release();
+wakeLock.request=()=>new Promise(resolve=>{grant=resolve;});
+const pending=screen.hold();
+screen.release();
+const sentinel=()=>({released:false,async release(){this.released=true;count++;}});
+wakeLock.request=async()=>sentinel();
+await screen.hold();
+grant(sentinel());
+await pending;
+assert.equal(count,1);
+assert.equal(screen.lock.released,false);
+await screen.hold();
+screen.release();
+screen.release();
+assert.equal(count,2);
+delete navigator.wakeLock;
+
+// Relative shoulder depth alone should not reject a square stance.
+const pose={
+    confidence:.99,shoulders:12,hips:2,
+    points:Array.from({length:29},()=>({x:0,y:0,visible:.99})),
+};
+for (const [i,x,y] of [[11,19,20],[15,48,70],[23,10,60],[27,19,98]]) {
+    pose.points[i].x=-x;
+    pose.points[i+1].x=x;
+    pose.points[i].y=pose.points[i+1].y=y;
+}
+const sample={height_px:200,direction:'front',span:Array(200).fill(.23)};
+assert.equal(posture('front',sample,pose),null);
+assert.equal(posture('front',sample,{...pose,hips:20}),'turnFront');
+assert.equal(posture('front',sample,{...pose,confidence:.6}),'uncertain');
+// If the detector puts both ankles together but the leg outlines are
+// distinctly separated, avoid asking the user to widen a good stance.
+pose.points[27].x=0;
+pose.points[28].x=1;
+assert.equal(posture('front',sample,pose),null);
+sample.span[21]=.11;
+assert.equal(posture('front',sample,pose),'stance');
+sample.span[21]=.33;
+sample.span[4]=.39;
+assert.equal(posture('front',sample,pose),'wide');
+
+// Perspective raises the nearer shoulder and lowers the nearer foot.
+// Roll, uncorroborated depth, low confidence and small offsets must not
+// independently block a front capture. Exercise both raw camera directions.
+for (const sign of [1,-1]) {
+    const width=140;
+    const outline=new Uint8Array(width*256);
+    const subject={...sample,span:Array(200).fill(.24),top:28,left:70,mask:outline};
+    for (let y=185;y<228;y++) {
+        if (y<225 || sign>0) outline.fill(1,y*width+46,y*width+58);
+        if (y<225 || sign<0) outline.fill(1,y*width+82,y*width+94);
+    }
+    const coords=new Float32Array(33*5);
+    const xyz=new Float32Array(33*3);
+    for (const [i,x,y] of [[11,19,50],[15,48,99],[23,10,100],[27,19,215]]) {
+        coords.set([128+x,y,0,5,5],i*5);
+        coords.set([128-x,y,0,5,5],(i+1)*5);
+        xyz.set([x,0,sign*2],i*3);
+        xyz.set([-x,0,0],(i+1)*3);
+    }
+    coords[11*5+1]+=sign;
+    const body=()=>readPose({
+        Identity:{data:coords},Identity_1:{data:[.99]},
+        Identity_2:{data:new Float32Array(256*256)},Identity_4:{data:xyz},
+    },width).pose;
+    const check=()=>posture('front',subject,body(),width);
+    assert.equal(body().nearer,sign);
+    assert.equal(check(),'square');
+    coords[11*5+1]-=2*sign;
+    assert.equal(check(),null);
+    coords[11*5+1]+=2*sign;
+    xyz[23*3+2]*=-1;
+    assert.equal(check(),null);
+    xyz[23*3+2]*=-1;
+    coords[27*5+3]=1;
+    assert.equal(check(),null);
+    coords[27*5+3]=5;
+    outline.fill(1,227*width+46,227*width+94);
+    assert.equal(check(),null);
+}
 
 const gate = new SteadyShot();
 function start() {
