@@ -203,7 +203,7 @@ export function camera(view, options) {
                 auto.reset();
                 count.hidden = true;
             }
-            if (['runtime','network','integrity','worker'].includes(err.code)) {
+            if (['runtime','network','integrity','worker','simdRequired'].includes(err.code)) {
                 const text = say('即時提醒暫時無法使用，仍可手動拍照。','Live tips unavailable. You can still take photos manually.');
                 if (auto) normalTimer(text);
                 else {
@@ -236,6 +236,7 @@ export function camera(view, options) {
         stopStream();
         error.textContent = failure(reason);
         error.hidden = false;
+        $('pick-front').hidden = !sequence || !choose;
         $('reconnect').hidden = false;
         frameBox.hidden = true;
         $('live-controls').hidden = true;
@@ -248,7 +249,7 @@ export function camera(view, options) {
         stopStream();
         setLive(false);
         const id = streamId;
-        error.hidden = $('reconnect').hidden = true;
+        error.hidden = $('pick-front').hidden = $('reconnect').hidden = true;
         timerText();
         $('live-controls').hidden = frameBox.hidden = false;
         reticle.hidden = !guide;
@@ -415,6 +416,10 @@ export function camera(view, options) {
         dispose();
         if (back) back();
         else { $('modal').close(); choose(); }
+    };
+    $('pick-front').onclick = () => {
+        dispose();
+        choose();
     };
     $('reconnect').onclick = connect;
     function dispose(finish = false) {

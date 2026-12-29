@@ -1,11 +1,13 @@
 import { asset, issue, serve } from './worker.mjs';
 import { directMask, modelInput, matteMask } from './pixels.mjs';
 import { poseInput, readPose } from './pose.mjs';
+import { simd } from './support.mjs';
 
 let runtime, session;
 // Each instance is dedicated to either low-latency pose tracking or a
 // high-resolution photo. Termination releases the entire WASM heap.
 async function createSession(name,progress) {
+    if (!simd) throw issue('simdRequired');
     if (session) return;
     if (!runtime) {
         const ort = await import('./ort.wasm.min.mjs');

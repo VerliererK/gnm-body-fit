@@ -2,6 +2,7 @@
 // downloads out of the service worker so there is only one stream to cancel,
 // one byte buffer to fill, and one SHA-256 check before use and storage.
 import { assets } from './assets.mjs';
+import { simd } from './support.mjs';
 
 export function issue(code) {
     return Object.assign(new Error(code), { code });
@@ -112,7 +113,7 @@ export function scratchSpace(names) {
 
 export async function missingAssets(cache,signal,verified) {
     const present = new Set((await cache.keys()).map(request=>request.url));
-    const names = Object.keys(assets);
+    const names = simd ? Object.keys(assets) : ['body','calibration','review','scalar'];
     const check = names.filter(name=>present.has(locationFor(name)) && !verified.has(name));
     const scratch = scratchSpace(check);
     for (const name of check) {

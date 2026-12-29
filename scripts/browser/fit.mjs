@@ -2,13 +2,14 @@ import { asset, serve } from './worker.mjs';
 import { review } from './assets.mjs';
 import { inspect, unpack } from './review.mjs';
 import { createEngine } from './mesh.mjs';
+import { simd } from './support.mjs';
 
 let engine, body, reviewer, calibrated = false;
 
 async function start(progress) {
     if (engine) return;
-    const bytes = await asset('simd', progress);
-    engine = await createEngine(WebAssembly.validate(bytes) ? bytes : await asset('scalar', progress));
+    const bytes = simd && await asset('simd', progress);
+    engine = await createEngine(bytes && WebAssembly.validate(bytes) ? bytes : await asset('scalar', progress));
 }
 
 async function load(progress) {

@@ -92,7 +92,7 @@ function comparison(entry,view,region,reference,target,example) {
     demo.restore();
 }
 
-export function checkPose(view,entry,{pair,reference,edit,retake,guide,back}) {
+export function checkPose(view,entry,{pair,reference,edit,retake,choose,guide,back}) {
     const choices=details(view);
     const issues=viewIssues(view,entry.profile);
     const extra = view==='side' ? ['alignment'] : ['arms','raised'];
@@ -119,7 +119,8 @@ export function checkPose(view,entry,{pair,reference,edit,retake,guide,back}) {
         ${back ? `<button id="pose-back" class="outline">${t('back')}</button>
             <button class="primary" data-close>${say('回到結果','Back to results')}</button>`
         : `<button id="pose-edit" class="outline"><i data-icon="brush"></i>${t('edit')}</button>
-            <button id="pose-retake" class="primary"><i data-icon="camera"></i>${say('重拍'+t(view)+'照','Retake '+t(view).toLowerCase())}</button>`}
+            <button id="pose-retake" class="primary"><i data-icon="${retake?'camera':'photo'}"></i>${retake
+                ? say('重拍'+t(view)+'照','Retake '+t(view).toLowerCase()) : t('album')}</button>`}
       </div>`,'pose-check');
     const mask=$('pose-mask'), demo=$('pose-sample');
     const modal=$('modal');
@@ -149,7 +150,7 @@ export function checkPose(view,entry,{pair,reference,edit,retake,guide,back}) {
         selected=tab.dataset.part;
         render();
     };
-    for (const [key,action] of Object.entries({edit,retake,help:guide,back})) {
+    for (const [key,action] of Object.entries({edit,retake:retake || choose,help:guide,back})) {
         const button=$('pose-'+key);
         if (button) button.onclick=()=>{ clear(); action(view); };
     }

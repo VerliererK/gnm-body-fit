@@ -19,7 +19,9 @@ Open the browser app on a phone or computer to take photos, choose images or try
 
 First use downloads about 106 MB for photos or 56 MB for binary or transparent inputs. Live tips use about 21 MB on first use, sharing about 15 MB with photo processing. **Offline access** lets you download all public assets (about 114 MB) over Wi-Fi. You can pause and resume from the last verified file. Wait for confirmation before disconnecting. The browser may evict caches under storage pressure or when clearing site data. When an update is available, save the results you want to keep, close all GNM Body Fit tabs and reopen the site.
 
-GitHub Pages serves static files. The app keeps your photos, inputs and model in this tab without uploading or caching them. Reloading loses the session. Keep any downloads private. Use a recent browser with WebAssembly SIMD. Try JPEG or PNG if your browser cannot open HEIC.
+GitHub Pages serves static files. The app keeps your photos, inputs and model in this tab without uploading or caching them. Reloading loses the session. Keep any downloads private.
+
+Camera capture and background removal need a recent browser with WebAssembly SIMD. Without SIMD you can still fit black-and-white silhouettes, transparent cutouts and the BodyM example. Try JPEG or PNG if your browser cannot open HEIC.
 
 ![The local Python studio showing two COMFI photos, a fitted mesh and measurement lines](docs/real-en.png)
 

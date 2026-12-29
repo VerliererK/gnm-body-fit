@@ -124,6 +124,7 @@ export function viewfinder(view, {sequence,back,voice}) {
         <button id="file-instead" class="link">${back
             ? '<i data-icon="back"></i>'+say('返回','Back')
             : '<i data-icon="photo"></i>'+t('album')}</button>
+        <button id="pick-front" class="link" hidden><i data-icon="photo"></i>${say('選正面照','Choose front')}</button>
         <button id="reconnect" class="link" hidden>${say('重新開啟相機','Retry camera')}</button>
         <small class="hint" id="live-note">${say('外框只供參考，無需貼合體型。','Use the drawing for posture. Your shape can differ.')}</small>
       </div>`, 'camera-dialog');

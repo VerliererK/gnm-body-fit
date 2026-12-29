@@ -32,6 +32,18 @@ uv sync --locked
 
 「離線使用」可先下載全部公開資產，建議使用 Wi-Fi。開啟面板時會逐檔核對模型大小和 SHA-256。暫停、關閉或中斷後，已驗證的完整檔案會保留，未完成的檔案從頭下載。看到「已備妥」再離線。無法使用 Cache Storage 時，仍可在線上建模。瀏覽器可能因儲存空間不足而移除檔案。
 
+## 裝置相容性
+
+| 缺少的功能 | 還能使用的功能 |
+| --- | --- |
+| 相機權限 | 連拍開啟失敗時可直接選擇正面照。也可回到首頁，從相簿各選一張。 |
+| 相機 API | 在相機 App 拍好再選圖，仍可去背、檢查與建模。 |
+| WebGL | 改用 Canvas 2D 軟體繪圖，仍可旋轉、量測與下載。 |
+| WebAssembly SIMD | 可用純量 WASM 處理黑白剪影、透明背景圖和 BodyM 範例。此模式的「離線使用」只下載建模、校正及輪廓檢查所需的檔案，約 56 MB。 |
+| WebAssembly、Web Worker、Web Crypto 任一必要功能 | 網頁會停用建模。請在 HTTPS 或 loopback 使用新版瀏覽器，或使用本機 Python 工作台。 |
+
+## 資料與拍攝操作
+
 模型檔名帶有內容摘要，版本間能重用相同的檔案。[載入程式](../scripts/browser/resources.mjs)在裝置上逐檔檢查快取與下載內容，只儲存建置清單中的公開檔案。若快取中的模型未通過完整性檢查，連線時會重新下載這個檔案。GNM 身形基底與校正係數直接讀入 WASM 的目標區段，再對該段核對摘要。
 
 「清除」會關閉運算 worker、移除當次結果、清空縮圖與欄位。切到背景時相機會停止。相簿原檔、主動下載的 CSV、JSON、GLB、OBJ 繼續由使用者保管。
@@ -71,6 +83,7 @@ node tests/pages_spoken.mjs
 node tests/pages_live.mjs http://127.0.0.1:8766/
 node tests/pages_selfie.mjs http://127.0.0.1:8766/
 node tests/pages_recovery.mjs http://127.0.0.1:8766/
+node tests/pages_fallbacks.mjs http://127.0.0.1:8766/
 node tests/pages_offline.mjs outputs/samples/pages
 ```
 
@@ -82,6 +95,7 @@ node tests/pages_offline.mjs outputs/samples/pages
 - `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
 - `pages_spoken.mjs` 驗證只使用本機語音，檢查提示節奏、取消與語音失效的處理。`pages_selfie.mjs` 驗證正側面連拍、轉身前等待、單張重拍、只用正面與取消。`pages_recovery.mjs` 在隔離的 Chromium 中模擬中斷與不完整下載、姿勢模型失效、相機中途關閉及切到背景。
 - `pages_offline.mjs` 直接讀取網站目錄，在獨立的 loopback 站點測試暫停續傳、下載中斷、空間不足、同大小錯誤內容、截短檔案、選擇性修復、兩分頁等待更新和斷網後重新建模。
+- `pages_fallbacks.mjs` 在既有 Chromium 關閉 WebGL，模擬缺少 SIMD、相機 API 或 WebAssembly，以及拒絕權限。實際載入純量 WASM 建模，檢查畫面、水平皮尺、模型請求與選圖。
 - 接受網址的指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，用新的 Chromium 使用者環境驗收已發布的版本。
 - 同剪影與 Python 的胸、參考腰、臀圍各需在 0.1 cm 內，其他各項在 0.2 cm 內。此門檻是數值一致性要求。與人體實測的差異請見[驗證指南](validation.md#如何解讀)。
 

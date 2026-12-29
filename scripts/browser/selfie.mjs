@@ -7,7 +7,7 @@ import { camera } from './capture.mjs';
 
 const slots = ['front','side'];
 
-export function selfie(confirm, takeOne) {
+export function selfie(confirm, takeOne, choose) {
     let sound = true, voice = null;
     function prepare(reason = '') {
         const body = panel(t('selfie'), `
@@ -61,7 +61,7 @@ export function selfie(confirm, takeOne) {
         $('pair-single').onclick = () => { release(); takeOne(); };
         $('pair-start').onclick = () => {
             release();
-            camera('front',{ sequence: review, sound, voice, back: () => prepare() });
+            camera('front',{ sequence: review, sound, voice, choose, back: () => prepare() });
         };
         body.scrollTop = 0;
     }

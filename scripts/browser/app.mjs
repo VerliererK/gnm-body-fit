@@ -10,12 +10,15 @@ import { samples, review } from './assets.mjs';
 import { tiltWarning } from './review.mjs';
 import './info.mjs';
 import { register } from './offline.mjs';
+import { simd } from './support.mjs';
 
 const slots = ['front','side'];
 const cards = {};
 const manual = new Set();
 let views = {}, example = null, pair = {}, version = 0, operation;
 const unsupported = !window.isSecureContext || !window.WebAssembly || !window.Worker || !crypto.subtle;
+const takePhoto = !unsupported && simd && typeof navigator.mediaDevices?.getUserMedia==='function'
+    ? activate : null;
 
 function validation() {
     const height = $('height').valueAsNumber;
@@ -52,7 +55,7 @@ function ready() {
         : fix==='weight' ? say('確認體重','Check weight') : t('build');
     $('build').querySelector('[data-icon="cube"]').hidden = !!fix;
     $('swap').hidden = !!missing.length;
-    $('pair-camera').hidden = missing.length !== 2;
+    $('pair-camera').hidden = !takePhoto || missing.length !== 2;
     $('pose-link').hidden = missing.length !== 1;
     $('pose-link').querySelector('span').textContent = missing.length===1
         ? say(t(missing[0])+'姿勢',t(missing[0])+' pose') : t('poseGuide');
@@ -248,23 +251,27 @@ function addPhotos(sources) {
     process();
 }
 function add(view,source) { addPhotos({[view]:source}); }
+function choosePhoto(view) {
+    if ($('modal').open) $('modal').close();
+    cards[view].querySelector('input').click();
+}
 function activate(view) {
     camera(view,{
         accept: canvas => add(view,canvas),
-        choose: () => cards[view].querySelector('input').click(),
+        choose: () => choosePhoto(view),
     });
 }
 function editView(view) {
     const current = views[view];
     if (current) edit(view,current,entry => update({...views,[view]:entry},example));
-    else showGuide(view,activate);
+    else showGuide(view,takePhoto);
 }
 function poseCheck(view,fromResult=false) {
     if (!views[view]) return;
     checkPose(view,views[view],{
         pair, reference:cards[view].querySelector('.figure'),
-        edit:editView, retake:activate,
-        guide:slot=>showGuide(slot,fromResult ? null : activate),
+        edit:editView, retake:takePhoto, choose:choosePhoto,
+        guide:slot=>showGuide(slot,fromResult ? null : takePhoto),
         back:fromResult ? () => {
             $('modal').close();
             $('back').click();
@@ -276,7 +283,7 @@ for (const box of [$('warnings'),$('pair-notice')]) {
     box.onclick=event=>{
         const view=event.target.closest('button')?.dataset.advice;
         const result=box===$('warnings');
-        if (view==='setup') showGuide('setup',result ? null : activate);
+        if (view==='setup') showGuide('setup',result ? null : takePhoto);
         else if (view) poseCheck(view,result);
     };
 }
@@ -284,6 +291,10 @@ function makeCard(view) {
     const card = $('card').content.firstElementChild.cloneNode(true);
     cards[view] = card;
     card.id = 'card-'+view;
+    if (!takePhoto) {
+        card.querySelector('[data-action="camera"]').hidden = true;
+        card.querySelector('.choose').classList.add('file-only');
+    }
     card.querySelector('.figure').src = './'+view+'.svg';
     const input = card.querySelector('input');
     input.id = 'file-'+view;
@@ -295,7 +306,7 @@ function makeCard(view) {
     card.onclick = event => {
         const action = event.target.closest('button')?.dataset.action;
         if (action === 'compare') poseCheck(view);
-        if (action === 'camera') activate(view);
+        if (action === 'camera') takePhoto?.(view);
         if (action === 'file') input.click();
         if (action === 'edit' || action === 'details') editView(view);
         if (action === 'remove') {
@@ -311,7 +322,7 @@ function makeCard(view) {
         e.preventDefault();
         card.classList.remove('over');
         const file = e.dataTransfer.files[0];
-        if (file && !operation && !$('modal').open) add(view,file);
+        if (file && !unsupported && !operation && !$('modal').open) add(view,file);
     };
     $('cards').append(card);
 }
@@ -358,7 +369,7 @@ function examples() {
           <img alt="" src="bodym-front.png"><span><b>BodyM · ${say('真人剪影','Silhouettes')}</b>
           <small>${say('直接擬合正側面剪影，約 56 MB。','Fit two public masks directly, about 56 MB.')}</small></span><i data-icon="right"></i>
         </button>
-        <button class="sample-choice" data-example="comfi">
+        <button class="sample-choice" data-example="comfi" ${simd ? '' : 'hidden disabled'}>
           <img alt="" src="comfi-front.png"><span><b>COMFI · ${say('實拍去背','Real photos')}</b>
           <small>${say('先去背再擬合，約 106 MB。側面取自行走片段，可觀察姿勢提醒。','Remove the background and fit, about 106 MB. The walking side frame demonstrates pose feedback.')}</small></span><i data-icon="right"></i>
         </button>`, 'info');
@@ -399,13 +410,13 @@ $('clear').onclick = () => {
         window.scrollTo(0,0);
     };
 };
-$('guide').onclick = () => showGuide('setup',activate);
+$('guide').onclick = () => showGuide('setup',takePhoto);
 $('own').onclick = () => {
     clearSession();
     $('height').focus();
 };
-$('pair-camera').onclick = () => selfie(addPhotos,() => activate('front'));
-$('pose-link').onclick = () => showGuide(views.front ? 'side' : 'front',activate);
+$('pair-camera').onclick = () => selfie(addPhotos,() => activate('front'),() => choosePhoto('front'));
+$('pose-link').onclick = () => showGuide(views.front ? 'side' : 'front',takePhoto);
 $('swap').onclick = () => {
     if (!views.front || !views.side) return;
     run(t('swap'),async job => {
@@ -456,9 +467,19 @@ window.addEventListener('pagehide', clearSession);
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => e.preventDefault());
 for (const slot of slots) makeCard(slot);
+if (!unsupported && !takePhoto) {
+    $('limited').hidden = false;
+    $('limited').dataset.t = simd ? 'noCamera' : 'maskOnly';
+}
+if (!unsupported && !simd) {
+    $('instructions').querySelector('span').dataset.t = 'maskSize';
+    $('sample-more').hidden = true;
+    $('sample').classList.add('single');
+}
 language();
 redraw();
 $('unsupported').hidden = !unsupported;
 if (unsupported) {
     for (const el of $('start').querySelectorAll('button, input')) el.disabled = true;
+    $('offline').hidden = true;
 } else register();

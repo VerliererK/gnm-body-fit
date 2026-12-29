@@ -66,6 +66,7 @@ STATIC = (
     "index.html",
     "style.css",
     "app.mjs",
+    "support.mjs",
     "language.mjs",
     "photo.mjs",
     "pixels.mjs",

@@ -2,6 +2,7 @@ import { $, localize, say, t } from './language.mjs';
 import { diagrams } from './diagrams.mjs';
 
 const messages = {
+    simdRequired: ['這張照片需要自動去背。請使用支援 WebAssembly SIMD 的新版瀏覽器，或選擇黑白剪影或透明背景圖。', 'This photo needs background removal. Use a browser with WebAssembly SIMD or choose a black-and-white silhouette or a transparent cutout.'],
     network: ['公開模型下載中斷。請檢查網路後重試，照片仍留在這台裝置。', 'A public model could not be downloaded. Check your connection and try again. Photos stay on this device.'],
     integrity: ['公開模型檔不完整，請連線重試。', 'The model file is incomplete. Reconnect and try again.'],
     worker: ['瀏覽器無法啟動背景處理。請用最新版 Safari、Chrome、Edge 或 Firefox 重試。', 'A background worker could not start. Try the latest Safari, Chrome, Edge or Firefox.'],

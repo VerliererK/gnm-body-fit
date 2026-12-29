@@ -2,6 +2,7 @@ import { $, say, t } from './language.mjs';
 import { assets } from './assets.mjs';
 import { panel } from './guide.mjs';
 import { asset, missingAssets, modelCache, scratchSpace } from './resources.mjs';
+import { simd } from './support.mjs';
 
 export async function register() {
     if (!('serviceWorker' in navigator)) return;
@@ -42,6 +43,7 @@ const mb = bytes => Math.ceil(bytes/1e6)+' MB';
 
 $('offline').onclick = async () => {
     panel(t('offline'),`
+        ${simd ? '' : `<p class="notice">${t('maskOnly')}</p>`}
         <p>${say('連上 Wi-Fi，將公開資產存到這台裝置。之後可用同一瀏覽器離線開啟。儲存空間不足或清除網站資料後，可能需要重新下載。','On Wi-Fi, save public assets to open the app offline in this browser. Storage pressure or clearing site data may remove them.')}</p>
         <div id="offline-state" class="notice" role="status"></div>
         <progress id="offline-progress" aria-label="${t('offline')}" hidden></progress>
@@ -86,7 +88,9 @@ $('offline').onclick = async () => {
             if (!here()) return;
             if (!needed.length) {
                 button.hidden = true;
-                state.textContent = say('已備妥全部公開資產，可離線處理照片與建立模型。','Ready to process photos and fit models offline.');
+                state.textContent = simd
+                    ? say('已備妥全部公開資產，可離線處理照片與建立模型。','Ready to process photos and fit models offline.')
+                    : say('已備妥剪影建模所需的檔案，可離線使用。','Ready to fit silhouettes offline.');
                 return;
             }
             const message = say('還需要下載約 ','Remaining download: ')+mb(remaining(needed));
