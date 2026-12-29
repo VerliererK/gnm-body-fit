@@ -12,7 +12,9 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const root = process.argv[2] || 'outputs/samples/pages';
 const source = await readFile(join(root,'sw.js'),'utf8');
 const entry = key => JSON.parse(source.split('\n').find(line=>line.startsWith('const '+key+' = ')).split(' = ')[1].slice(0,-1));
-const files = entry('shell'), assets = entry('binaries');
+const files = entry('shell'), assets = entry('binaries'), bundles = entry('bundles');
+const parts = name => bundles[name].parts.map(key=>assets[key].url);
+const body = parts('body'), matte = parts('matte');
 const models = Object.values(assets).map(item=>item.url);
 const allowed = new Set([...files,...models,'sw.js']);
 const types = {'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html',
@@ -35,13 +37,13 @@ const app = createServer(async (req,res) => {
         if (name==='sw.js') return res.end(update ? source.replace(/const revision = '[a-z0-9]+';/,"const revision = 'update2';") : source);
         if (name==='front.svg' && failure==='wrong-shell') return res.end('<svg></svg>');
         if (models.includes(name)) requests.push(name);
-        if (name===assets.calibration.url && failure==='stall') {
+        if (name===body[2] && failure==='stall') {
             paused = true;
             res.on('close',()=>{aborted = true;});
             res.write('a');
             return;
         }
-        if (name===assets.matte.url && failure==='offline') return res.writeHead(503).end();
+        if (name===matte[1] && failure==='offline') return res.writeHead(503).end();
         if (name===assets.simd.url && failure==='broken') {
             const bytes = await readFile(path);
             bytes[0] ^= 1;
@@ -128,15 +130,50 @@ try {
     failure=null;
     await click('prepare');
     await ready();
-    assert.equal(requests.filter(name=>name===assets.body.url).length,1);
-    assert.equal(requests.filter(name=>name===assets.calibration.url).length,2);
-    assert.equal(requests.filter(name=>name===assets.matte.url).length,2);
+    for (const url of models) {
+        const attempts = url===body[2] || url===matte[1] ? 2 : 1;
+        assert.equal(requests.filter(name=>name===url).length,attempts,url);
+    }
     await escape();
+    requests.length=0;
+    const checks=await page.evaluate(async()=>{
+        const {asset,scratchSpace}=await import('./resources.mjs');
+        const {assets,bundles}=await import('./assets.mjs');
+        const {createEngine}=await import('./mesh.mjs');
+        const engine=await createEngine(await asset('simd'));
+        const errors=[],progress=[];
+        for (const key of ['body','ort']) {
+            // Leave the individual checksums intact and change only the full digest.
+            const digest=bundles[key].sha256;
+            bundles[key].sha256='0'.repeat(64);
+            try {
+                await asset(key,null,key==='body' ? {install:engine.loadModel} : {});
+            } catch (err) {
+                errors.push(err.code);
+            } finally {
+                bundles[key].sha256=digest;
+            }
+        }
+        await asset('body',(...args)=>progress.push(args),{install:engine.loadModel});
+        return {errors,progress,allocation:scratchSpace(Object.keys(assets)).byteLength};
+    });
+    assert.deepEqual(checks.errors,['integrity','integrity']);
+    assert.equal(checks.allocation,7*1024*1024);
+    assert.deepEqual(requests,[]);
+    let previous=0;
+    for (const [key,n,size] of checks.progress) {
+        assert.equal(key,'body');
+        assert.equal(size,bundles.body.bytes);
+        assert.ok(n>=previous && n<=size);
+        previous=n;
+    }
+    assert.equal(previous,bundles.body.bytes);
     await damage();
     requests.length=0;
     await check();
     assert.equal(await el('prepare').isVisible(),true);
-    assert.match(await el('offline-state').textContent(),/1 MB/);
+    const repair=((assets.simd.bytes+assets.scalar.bytes)/1e6).toFixed(1)+' MB';
+    assert.ok((await el('offline-state').textContent()).includes(repair));
     assert.deepEqual(requests,[]);
     await page.evaluate(()=>{
         window.storeFile=Cache.prototype.put;
@@ -159,16 +196,47 @@ try {
     console.log('Offline downloads passed cancellation, retry, truncation, digest verification and selective repair.');
     // Repair a damaged cache while fitting directly, without opening Offline.
     await damage();
+    await page.evaluate(async url=>{
+        const store=await caches.open((await caches.keys()).find(k=>k.endsWith(':models')));
+        const bytes=new Uint8Array(await (await store.match(url)).arrayBuffer());
+        bytes[100]^=1;
+        await store.put(url,new Response(bytes));
+    },body[3]);
     requests.length=0;
     await click('sample');
     await el('results').waitFor();
     await sampleCheck(page,[89.0,78.0,97.1]);
-    assert.deepEqual(requests,[assets.simd.url]);
+    assert.deepEqual(requests,[assets.simd.url,body[3]]);
     await check();
     await click('prepare');
     await ready();
     await escape();
-    assert.deepEqual(requests,[assets.simd.url,assets.scalar.url]);
+    assert.deepEqual(requests,[assets.simd.url,body[3],assets.scalar.url]);
+    // Simulate the previous release's complete, unsplit downloads. Its GNM
+    // projection differs only in one coefficient in the last part.
+    await page.evaluate(async()=>{
+        const {assets,bundles}=await import('./assets.mjs');
+        const store=await caches.open((await caches.keys()).find(k=>k.endsWith(':models')));
+        for (const [name,bundle] of Object.entries(bundles)) {
+            const blobs=[];
+            for (const key of bundle.parts) {
+                const {url}=assets[key];
+                blobs.push(await (await store.match(url)).blob());
+                await store.delete(url);
+            }
+            let digest=bundle.sha256;
+            if (name==='body') {
+                const last=new Uint8Array(await blobs.at(-1).arrayBuffer());
+                last[300000]^=1;
+                blobs[blobs.length-1]=last;
+                digest='1'.repeat(64);
+            }
+            const suffix=assets[bundle.parts[0]].url.split('.').at(-1);
+            await store.put(bundle.legacy+digest.slice(0,16)+'.'+suffix,new Response(new Blob(blobs)));
+        }
+        const other=await caches.open('gnm-body-fit:/another-app/:models');
+        await other.put('/another-app/keep.bin',new Response('leave intact'));
+    });
     update=true;
     requests.length=0;
     await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update();});
@@ -182,7 +250,22 @@ try {
     // A new shell must activate only after both old clients have closed.
     page = await open('en');
     await check();
+    assert.deepEqual(requests,[]);
+    const tail=assets[bundles.body.parts.at(-1)];
+    assert.ok((await el('offline-state').textContent()).includes((tail.bytes/1e6).toFixed(1)+' MB'));
+    await click('prepare');
     await ready();
+    assert.deepEqual(requests,[tail.url]);
+    requests.length=0;
+    const migrated=await page.evaluate(async()=>{
+        const key='gnm-body-fit:'+new URL('./',location.href).pathname+':models';
+        const store=await caches.open(key);
+        const other=await caches.open('gnm-body-fit:/another-app/:models');
+        return {urls:(await store.keys()).map(r=>r.url.split('/').at(-1)).sort(),
+            other:await (await other.match('/another-app/keep.bin')).text()};
+    });
+    assert.deepEqual(migrated,{urls:[...models].sort(),other:'leave intact'});
+    console.log('Upgrade downloaded',tail.bytes,'of',bundles.body.bytes,'GNM bytes, reused matting and ORT.');
     assert.match(await el('revision').textContent(),/update2/);
     assert.equal(await el('update-note').isVisible(),false);
     await escape();
@@ -202,7 +285,12 @@ try {
     const limited = await browser.newContext({serviceWorkers:'block'});
     const fallback = await limited.newPage();
     fallback.on('pageerror',err=>errors.push(err.message));
-    await fallback.addInitScript(()=>Object.defineProperty(window,'caches',{get(){throw new DOMException('Unavailable','SecurityError');}}));
+    // Apply to the page and workers, including the worker that loads GNM.
+    await limited.route('**/resources.mjs',async route=>{
+        const response=await route.fetch();
+        const denied="Object.defineProperty(self,'caches',{get(){throw new DOMException('Unavailable','SecurityError');}});\n";
+        await route.fulfill({response,body:denied+await response.text()});
+    });
     await fallback.goto(base+'?lang=en');
     await fallback.locator('#offline').click();
     await fallback.waitForFunction(()=>document.getElementById('offline-state')?.textContent.includes('unavailable'));
@@ -210,6 +298,7 @@ try {
     await fallback.locator('#sample').click();
     await fallback.locator('#results').waitFor();
     await sampleCheck(fallback,[89.0,78.0,97.1]);
+    assert.deepEqual(await fallback.evaluate(async()=>(await import('./resources.mjs')).modelCache()),null);
     await limited.close();
     assert.deepEqual(errors,[]);
     console.log('Storage-disabled fallback passed.');

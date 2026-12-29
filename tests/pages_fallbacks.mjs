@@ -70,11 +70,13 @@ try {
         await el('feedback').waitFor();
         assert.match(await el('feedback').innerText(),/WebAssembly SIMD/);
         assert.deepEqual(models,[]);
-        const needed=await page.evaluate(async()=>{
+        const {needed,parts}=await page.evaluate(async()=>{
             const {missingAssets}=await import('./resources.mjs');
-            return missingAssets(await caches.open('fixture'),null,new Set());
+            const {bundles}=await import('./assets.mjs');
+            return {needed:await missingAssets(await caches.open('fixture'),null,new Set()),parts:bundles.body.parts};
         });
-        assert.deepEqual(needed,['body','calibration','review','scalar']);
+        assert.ok(parts.length>1);
+        assert.deepEqual(needed,[...parts,'calibration','review','scalar']);
         await click('sample');
         await el('results').waitFor();
         await sampleCheck(page,[89.0,78.0,97.1]);

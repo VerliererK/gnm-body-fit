@@ -1,7 +1,7 @@
 // Pages and inference workers use the same verified public assets. Keep model
-// downloads out of the service worker so there is only one stream to cancel,
-// one byte buffer to fill, and one SHA-256 check before use and storage.
-import { assets } from './assets.mjs';
+// downloads out of the service worker. Each file is verified before storage,
+// and a split model is also verified in its final allocation before use.
+import { assets, bundles } from './assets.mjs';
 import { simd } from './support.mjs';
 
 export function issue(code) {
@@ -113,7 +113,7 @@ export function scratchSpace(names) {
 
 export async function missingAssets(cache,signal,verified) {
     const present = new Set((await cache.keys()).map(request=>request.url));
-    const names = simd ? Object.keys(assets) : ['body','calibration','review','scalar'];
+    const names = simd ? Object.keys(assets) : [...(bundles.body?.parts || ['body']),'calibration','review','scalar'];
     const check = names.filter(name=>present.has(locationFor(name)) && !verified.has(name));
     const scratch = scratchSpace(check);
     for (const name of check) {
@@ -124,9 +124,7 @@ export async function missingAssets(cache,signal,verified) {
     return names.filter(name=>!verified.has(name));
 }
 
-export async function asset(name, progress, options = {}) {
-    const config = { ...options, progress };
-    const cache = options.cache || await modelCache();
+async function file(name, cache, config) {
     let item = await cached(cache,name,config);
     if (!item) {
         item = await read(name,null,config);
@@ -134,9 +132,65 @@ export async function asset(name, progress, options = {}) {
             try {
                 await cache.put(locationFor(name),new Response(item.data));
             } catch {
-                if (options.required) throw issue('storage');
+                if (config.required) throw issue('storage');
             }
         }
     }
-    return options.install ? item.result : item.data;
+    return config.install ? item.result : item.data;
+}
+
+export async function asset(name, progress, options = {}) {
+    const cache = options.cache || await modelCache();
+    if (!bundles[name]) return file(name,cache,{ ...options,progress });
+    const { parts, bytes, sha256 } = bundles[name];
+    const { install, signal, timeoutMs, required } = options;
+    async function readInto(target) {
+        cancelled(signal);
+        if (parts.reduce((sum,key)=>sum+assets[key].bytes,0)!==bytes) throw issue('integrity');
+        // Overlap network round trips. The offline panel downloads individual
+        // files serially so it can reuse one small scratch buffer.
+        const control = new AbortController();
+        const stop = () => control.abort();
+        signal?.addEventListener('abort',stop,{once:true});
+        let index = 0, offset = 0, received = 0, failure;
+        async function next() {
+            while (index<parts.length && !control.signal.aborted) {
+                const key = parts[index++];
+                const start = offset;
+                offset += assets[key].bytes;
+                let shown = 0;
+                try {
+                    await file(key,cache,{
+                        signal:control.signal,timeoutMs,required,scratch:target.subarray(start,offset),
+                        progress:progress && ((_,n)=>{
+                            // A corrupt cache hit may restart this part over the network.
+                            if (n<=shown) return;
+                            received += n-shown;
+                            shown = n;
+                            progress(name,received,bytes);
+                        }),
+                    });
+                } catch (err) {
+                    failure ??= err;
+                    stop();
+                }
+            }
+        }
+        try {
+            progress?.(name,0,bytes);
+            // Drain all writers before a failed WASM install can be retried.
+            await Promise.all(Array.from({length:Math.min(3,parts.length)},next));
+        } finally {
+            signal?.removeEventListener('abort',stop);
+        }
+        cancelled(signal);
+        if (failure) throw failure;
+        return offset;
+    }
+    // The GNM loader owns its WASM view and checks the complete digest there.
+    if (install) return install({ byteLength:bytes,readInto },sha256);
+    const data = new Uint8Array(bytes);
+    await readInto(data);
+    await verify(data,sha256);
+    return data;
 }

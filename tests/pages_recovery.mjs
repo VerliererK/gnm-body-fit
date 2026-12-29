@@ -14,7 +14,8 @@ try {
     const context = await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const page = await context.newPage();
     const errors = [];
-    let failure = 'network', matte = 0;
+    let failure = 'network';
+    const matte = [];
     page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(40000);
     await page.addInitScript(cameraStream);
@@ -28,9 +29,11 @@ try {
             return route.abort();
         }
         if (url.pathname.includes('/matte-')) {
-            matte++;
-            if (failure === 'network') return route.abort();
-            if (failure === 'corrupt') return route.fulfill({body:'incomplete'});
+            matte.push(url.pathname.split('/').at(-1));
+            if (url.pathname.endsWith(interrupt)) {
+                if (failure === 'network') return route.abort();
+                if (failure === 'corrupt') return route.fulfill({body:'incomplete'});
+            }
         }
         if (url.pathname.includes('/pose-') && failure === 'pose') return route.abort();
         return route.continue();
@@ -44,12 +47,24 @@ try {
         name:'private-name.png', mimeType:'image/png', buffer:image,
     });
     await page.goto(base+'?lang=zh-TW');
+    const parts = await page.evaluate(async()=>{
+        const {assets,bundles} = await import('./assets.mjs');
+        return bundles.matte.parts.map(key=>assets[key].url);
+    });
+    const interrupt = parts.at(-1);
+    const cached = () => page.evaluate(async()=>{
+        const name=(await caches.keys()).find(key=>key.endsWith(':models'));
+        const files=await (await caches.open(name)).keys();
+        return files.map(request=>request.url.split('/').at(-1));
+    });
     await el('height').fill('177');
     await choose('front');
     await el('retry-photo').waitFor();
     assert.match(await el('modal-body').textContent(),/下載中斷/);
     assert.equal(await el('file-front').inputValue(),'');
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
+    const saved=(await cached()).filter(url=>parts.includes(url));
+    assert.ok(saved.length>=2 && !saved.includes(interrupt));
     failure = 'corrupt';
     await click('retry-photo');
     await el('retry-photo').waitFor();
@@ -57,7 +72,10 @@ try {
     failure = null;
     await click('retry-photo');
     await page.locator('#card-front .assessment').waitFor();
-    assert.equal(matte,3);
+    for (const url of saved) assert.equal(matte.filter(key=>key===url).length,1);
+    assert.equal(matte.filter(key=>key===interrupt).length,3);
+    assert.deepEqual((await cached()).filter(url=>parts.includes(url)).sort(),[...parts].sort());
+    const downloads=matte.length;
     assert.equal(await el('height').inputValue(),'177');
     assert.equal(await page.locator('#cards canvas:visible').count(),1);
     await click('clear');
@@ -68,14 +86,13 @@ try {
     // exercise the missing-download path again in the disposable profile.
     await choose('side');
     await page.locator('#card-side .assessment').waitFor();
-    assert.equal(matte,3);
+    assert.equal(matte.length,downloads);
     await click('clear');
     await click('confirm-clear');
-    assert.equal(await page.evaluate(async()=>{
-        const {assets} = await import('./assets.mjs');
+    assert.equal(await page.evaluate(async url=>{
         const name = (await caches.keys()).find(key=>key.endsWith(':models'));
-        return (await caches.open(name)).delete(assets.matte.url);
-    }),true);
+        return (await caches.open(name)).delete(url);
+    },interrupt),true);
     await choose('side');
     await el('retry-photo').waitFor();
     await page.keyboard.press('Escape');

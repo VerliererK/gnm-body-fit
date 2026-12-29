@@ -34,6 +34,42 @@ class Shell(HTMLParser):
 
 
 class PagesTest(unittest.TestCase):
+    def test_large_binaries_round_trip_and_reuse_unchanged_parts(self):
+        def pack(data):
+            tmp = tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            site = Path(tmp.name)
+            path = site / "model.bin"
+            path.write_bytes(data)
+            assets, bundles = {}, {}
+            with patch.object(pages, "PART_BYTES", 8):
+                pages.package_binary(path, "body", assets, bundles)
+            self.assertEqual(set(site.iterdir()), {site / a["url"] for a in assets.values()})
+            self.assertFalse(path.exists())
+            pieces = {}
+            for name, item in assets.items():
+                part = site / item["url"]
+                self.assertEqual(item, pages.describe(part))
+                self.assertIn(item["sha256"][:16], item["url"])
+                self.assertLessEqual(item["bytes"], 8)
+                pieces[name] = part.read_bytes()
+            if len(data) <= 8:
+                self.assertEqual(bundles, {})
+                self.assertEqual(pieces, {"body": data})
+            else:
+                bundle = bundles["body"]
+                self.assertEqual(b"".join(pieces[k] for k in bundle["parts"]), data)
+                self.assertEqual(bundle["bytes"], len(data))
+                self.assertEqual(bundle["sha256"], hashlib.sha256(data).hexdigest())
+            return list(assets.values())
+
+        self.assertEqual(len(pack(bytes(range(8)))), 1)
+        self.assertEqual(len(pack(bytes(range(16)))), 2)
+        first = pack(bytes(range(18)))
+        second = pack(bytes(range(17)) + b"x")
+        self.assertEqual(first[:-1], second[:-1])
+        self.assertNotEqual(first[-1]["url"], second[-1]["url"])
+
     def test_review_bundle_matches_both_verified_detectors(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "review.bin"
@@ -101,7 +137,7 @@ class PagesTest(unittest.TestCase):
             asset = site / "model.bin"
             asset.write_bytes(b"public")
             with patch.object(pages, "SOURCE", source):
-                pages.finish(site, {"body": pages.describe(asset)})
+                pages.finish(site, {"body": pages.describe(asset)}, {})
                 script = (site / "sw.js").read_text()
                 self.assertEqual(
                     {p.name for p in site.iterdir()}, {*pages.STATIC, "sw.js", "model.bin"}
@@ -118,12 +154,12 @@ class PagesTest(unittest.TestCase):
                 self.assertNotIn("private", script)
                 self.assertIn(hashlib.sha256(b"public").hexdigest(), script)
                 (source / "app.mjs").write_text("changed")
-                pages.finish(site, {"body": pages.describe(asset)})
+                pages.finish(site, {"body": pages.describe(asset)}, {})
                 self.assertNotEqual(lines[0], (site / "sw.js").read_text().splitlines()[0])
                 (source / "app.mjs").unlink()
                 (source / "app.mjs").symlink_to(source / "fit.json")
                 with self.assertRaisesRegex(ValueError, "symlink"):
-                    pages.finish(site, {"body": pages.describe(asset)})
+                    pages.finish(site, {"body": pages.describe(asset)}, {})
 
     def test_public_app_uses_local_runtime_and_licences(self):
         self.assertEqual(

@@ -22,6 +22,9 @@ from gnm_wasm_assets import WASM, build, sha256, write_calibration, write_model
 from gnm_weights import CACHE, MATTE, Weights
 
 SOURCE = Path(__file__).with_name("browser")
+# Seven full parts cover the stable vertex basis up to its last 270 kB.
+# The small final part contains the BLAS-sensitive joint coefficients.
+PART_BYTES = 7 * 1024 * 1024
 RUNTIME = CACHE / "gnm-body-fit" / "web" / "1.31.1"
 POSE_REV = "48b10fa505aeb51fbd127fc60a5c660040e823b7"
 POSE_PATH = f"opencv/opencv_zoo/{POSE_REV}/models/pose_estimation_mediapipe"
@@ -151,6 +154,32 @@ def describe(path):
     return {"url": path.name, "sha256": sha256(path), "bytes": path.stat().st_size}
 
 
+def package_binary(path, key, assets, bundles):
+    """Keep a whole-file digest and store each resumable part just once."""
+    item = describe(path)
+    if item["bytes"] <= PART_BYTES:
+        item["url"] = f"{path.stem}-{item['sha256'][:16]}{path.suffix}"
+        path.rename(path.with_name(item["url"]))
+        assets[key] = item
+        return
+    parts = []
+    with path.open("rb") as src:
+        while data := src.read(PART_BYTES):
+            digest = hashlib.sha256(data).hexdigest()
+            part = f"{key}{len(parts)}"
+            url = f"{path.stem}-{len(parts):02d}-{digest[:16]}{path.suffix}"
+            path.with_name(url).write_bytes(data)
+            assets[part] = {"url": url, "sha256": digest, "bytes": len(data)}
+            parts.append(part)
+    path.unlink()
+    bundles[key] = {
+        "bytes": item["bytes"],
+        "sha256": item["sha256"],
+        "parts": parts,
+        "legacy": path.stem + "-",
+    }
+
+
 def write_review(path):
     """Pack the verified, advisory-only endpoint and camera checks without retraining."""
     layout = {}
@@ -199,7 +228,7 @@ def site_assets(site):
     shutil.copyfile(MATTE.resolve(), site / "matte.onnx")
     shutil.copyfile(POSE.resolve(), site / "pose.onnx")
     shutil.copyfile(POSE_LICENSE.resolve(), site / POSE_LICENSE.filename)
-    assets = {}
+    assets, bundles = {}, {}
     for key, name in (
         ("body", "model.bin"),
         ("calibration", "calibration.bin"),
@@ -210,22 +239,18 @@ def site_assets(site):
         ("scalar", "gnm_scalar.wasm"),
         ("ort", "ort-wasm-simd-threaded.wasm"),
     ):
-        path = site / name
-        item = describe(path)
-        # Versioned binaries survive an app upgrade without confusing old and new layouts.
-        item["url"] = f"{path.stem}-{item['sha256'][:16]}{path.suffix}"
-        path.rename(site / item["url"])
-        assets[key] = item
+        package_binary(site / name, key, assets, bundles)
     (site / "assets.mjs").write_text(
         f"export const assets = {json.dumps(assets, indent=2)};\n"
+        f"export const bundles = {json.dumps(bundles, indent=2)};\n"
         f"export const samples = {json.dumps(samples, indent=2)};\n"
         f"export const review = {json.dumps(review, indent=2)};\n",
         encoding="utf-8",
     )
-    return assets
+    return assets, bundles
 
 
-def finish(site, assets):
+def finish(site, assets, bundles):
     for name in STATIC:
         source = SOURCE / name
         if source.is_symlink():
@@ -243,7 +268,8 @@ def finish(site, assets):
         f"const revision = '{revision}';\n"
         f"const shell = {json.dumps(shell)};\n"
         f"const binaries = {json.dumps(assets)};\n"
-        f"const integrity = {json.dumps(integrity)};\n" + worker,
+        f"const integrity = {json.dumps(integrity)};\n"
+        f"const bundles = {json.dumps(bundles)};\n" + worker,
         encoding="utf-8",
     )
 
@@ -254,7 +280,7 @@ def main():
     with TemporaryDirectory(dir=parent) as work:
         stage = Path(work) / "site"
         stage.mkdir()
-        finish(stage, site_assets(stage))
+        finish(stage, *site_assets(stage))
         if dest.exists():
             dest.rename(Path(work) / "previous")
         stage.rename(dest)

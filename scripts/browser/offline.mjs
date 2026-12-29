@@ -39,12 +39,15 @@ function status() {
 }
 
 const remaining = list => list.reduce((sum,key)=>sum+assets[key].bytes,0);
-const mb = bytes => Math.ceil(bytes/1e6)+' MB';
+const sizeText = bytes => {
+    if (bytes && bytes<100000) return Math.ceil(bytes/1000)+' KB';
+    return (bytes<1e7 ? (bytes/1e6).toFixed(1) : Math.ceil(bytes/1e6))+' MB';
+};
 
 $('offline').onclick = async () => {
     panel(t('offline'),`
         ${simd ? '' : `<p class="notice">${t('maskOnly')}</p>`}
-        <p>${say('連上 Wi-Fi，將公開資產存到這台裝置。之後可用同一瀏覽器離線開啟。儲存空間不足或清除網站資料後，可能需要重新下載。','On Wi-Fi, save public assets to open the app offline in this browser. Storage pressure or clearing site data may remove them.')}</p>
+        <p>${say('建議用 Wi-Fi 下載。中斷後可繼續，已驗證的分段會保留。之後可用同一瀏覽器離線開啟。儲存空間不足或清除網站資料後，可能需要重新下載。','Use Wi-Fi to save public files for offline use in this browser. You can resume from the last verified part. Storage pressure or clearing site data may remove these files.')}</p>
         <div id="offline-state" class="notice" role="status"></div>
         <progress id="offline-progress" aria-label="${t('offline')}" hidden></progress>
         <div class="modal-actions">
@@ -93,7 +96,7 @@ $('offline').onclick = async () => {
                     : say('已備妥剪影建模所需的檔案，可離線使用。','Ready to fit silhouettes offline.');
                 return;
             }
-            const message = say('還需要下載約 ','Remaining download: ')+mb(remaining(needed));
+            const message = say('還需要下載約 ','Remaining download: ')+sizeText(remaining(needed));
             offer(reason ? reason+' '+message : message,
                 reason ? say('繼續下載','Resume download') : say('下載公開資產','Download public assets'),download);
         } catch {
@@ -118,7 +121,7 @@ $('offline').onclick = async () => {
                     if (!here()) return;
                     progress.value = offset+n;
                     state.textContent = say('正在下載公開資產','Downloading public assets')+' · '+
-                        mb(offset+n)+' / '+mb(size);
+                        sizeText(offset+n)+' / '+sizeText(size);
                 },{ cache,signal,required:true,scratch });
                 verified.add(key);
                 offset += assets[key].bytes;

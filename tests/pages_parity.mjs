@@ -1,6 +1,7 @@
 // Driven by scripts/gnm_browser_check.py on a locally built Pages directory.
 // Return only measurements and public-example masks. No browser install step.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { json } from 'node:stream/consumers';
@@ -10,10 +11,27 @@ import { chromiumArgs } from './pages_support.mjs';
 
 async function reviews(rows) {
     const root = pathToFileURL(process.argv[2]+'/');
-    const { assets, review } = await import(new URL('assets.mjs',root));
+    const { assets, bundles, review } = await import(new URL('assets.mjs',root));
     const { unpack, inspect, tiltWarning } = await import(new URL('review.mjs',root));
     const { createEngine } = await import(new URL('mesh.mjs',root));
     const read = k => readFile(new URL(assets[k].url,root));
+    // CI builds with a different BLAS and Rust toolchain. Verify its actual
+    // output against the packaged manifest before the Pages artifact is sent.
+    assert.deepEqual(Object.keys(bundles).sort(),['body','matte','ort']);
+    for (const bundle of Object.values(bundles)) {
+        const hash = createHash('sha256');
+        let size = 0;
+        for (const key of bundle.parts) {
+            const part = await read(key);
+            assert.equal(part.length,assets[key].bytes);
+            assert.ok(part.length>0 && part.length<=7*1024*1024);
+            assert.equal(createHash('sha256').update(part).digest('hex'),assets[key].sha256);
+            hash.update(part);
+            size += part.length;
+        }
+        assert.equal(size,bundle.bytes);
+        assert.equal(hash.digest('hex'),bundle.sha256);
+    }
     const model = unpack(await read('review'),review);
     const engine = await createEngine(await read('simd'));
     let max = 0;
