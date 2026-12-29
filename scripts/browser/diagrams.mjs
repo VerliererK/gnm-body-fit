@@ -40,23 +40,32 @@ function arms(index) {
             :'<path d="M21 35V55M16 50L21 55L26 50M91 35V55M86 50L91 55L96 50" stroke="currentColor" stroke-width="2.2"/>'}`;
 }
 
-function feet(index) {
+function feet(index,practice=false) {
     // Viewed from above. Camera at the bottom, both toes point to the right.
     const foot = (sign) => `<g transform="translate(${56+sign*(index===2?14:0)} ${26+sign*12}) scale(1 ${sign})">
         <path d="M-14 -4Q-21 -4 -21 1Q-21 6 -15 6L-2 5Q13 8 14 3Q17 -5 8 -6Q0 -7 -4 -3Z" fill="currentColor"/>
         <g fill="currentColor">
             <circle cx="18" cy="-4.5" r="2.6"/><circle cx="18" cy=".8" r="2"/>
-            <circle cx="16.5" cy="5" r="1.55"/><circle cx="13" cy="7.5" r="1.3"/>
+            <circle cx="16.5" cy="4.7" r="1.55"/><circle cx="13.5" cy="7" r="1.3"/>
+            <circle cx="10.5" cy="8" r="1"/>
         </g>
     </g>`;
     return `<path d="M56 59V8" stroke="#98aaa6" stroke-width="1.4" stroke-dasharray="2 3"/>
-        <g transform="rotate(${index===1?34:0} 56 26)">
+        <g ${practice ? 'class="turn-feet"' : ''} transform="rotate(${index===1?34:0} 56 26)">
             ${foot(-1)}${foot(1)}
-            ${index===0?'<path d="M33 5V46M82 26H96M91 21L96 26L91 31" stroke="currentColor" stroke-width="2"/>':''}
+            ${index===0?'<path d="M33 5V46'+(practice?'':'M82 26H96M91 21L96 26L91 31')+'" stroke="currentColor" stroke-width="2"/>':''}
         </g>
         <rect x="44" y="57" width="24" height="14" rx="3" fill="#304c4b"/>
         <path d="M50 57L52 54H60L62 57" fill="#304c4b"/>
         <circle cx="56" cy="64" r="4" stroke="#f6f8f4" stroke-width="1.6"/>`;
+}
+
+export function turnDiagram() {
+    return `<svg viewBox="10 -11 92 88" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="56" cy="26" r="32" stroke="#bdd3c6" stroke-dasharray="2 3"/>
+        ${feet(0,true)}
+        <path class="turn-arc" d="M72 54A32 32 0 0 0 88 26L83 32M88 26L92 33" stroke="#a45120" stroke-width="2.2"/>
+    </svg>`;
 }
 
 export function diagrams(view) {

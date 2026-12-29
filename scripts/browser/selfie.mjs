@@ -4,11 +4,13 @@ import { $, english, say, t } from './language.mjs';
 import { localVoice } from './spoken.mjs';
 import { panel } from './guide.mjs';
 import { camera } from './capture.mjs';
+import { practice } from './practice.mjs';
 
 const slots = ['front','side'];
 
 export function selfie(confirm, takeOne, choose) {
     let sound = true, voice = null;
+    const onSound = enabled => { sound = enabled; };
     function prepare(reason = '') {
         const body = panel(t('selfie'), `
           <p class="notice" id="pair-reason" hidden></p>
@@ -21,7 +23,8 @@ export function selfie(confirm, takeOne, choose) {
               <p>${t(view+'Tip')}</p>
             </div>`).join('')}
           </div>
-          <p>${say('開啟相機後，按「開始連拍」再入鏡。站穩後每張倒數 3 秒。側身時目視前方，保持自然呼吸。','Press Start pair, then step into view. Hold each pose for the countdown. Look ahead and breathe normally.')}</p>
+          <p>${say('按「開始連拍」再入鏡。站穩後每張倒數 3 秒。','Press Start pair, then step into view. Hold each pose for a 3-second countdown.')}</p>
+          <button id="pair-practice" class="link"><i data-icon="play"></i>${say('先看 12 秒示範，不開相機','Practice for 12 s · Camera off')}</button>
           <div class="sound-options">
           <label class="signals"><input type="checkbox" id="pair-audio" ${sound?'checked':''}>
             <span>${say('提示音 · 快速兩聲再轉身，長聲結束','Sound · Two quick beeps to turn, one long beep to finish')}</span>
@@ -58,10 +61,18 @@ export function selfie(confirm, takeOne, choose) {
         find();
         audio.onchange = () => { sound = audio.checked; find(); };
         speech.onchange = () => { voice = speech.checked ? localVoice(english) : null; find(); };
+        $('pair-practice').onclick = () => {
+            release();
+            practice(sound,voice,enabled=>{
+                sound=enabled;
+                prepare(reason);
+                $('pair-practice').focus({preventScroll:true});
+            });
+        };
         $('pair-single').onclick = () => { release(); takeOne(); };
         $('pair-start').onclick = () => {
             release();
-            camera('front',{ sequence: review, sound, voice, choose, back: () => prepare() });
+            camera('front',{ sequence: review, sound, onSound, voice, choose, back: () => prepare() });
         };
         body.scrollTop = 0;
     }
@@ -100,7 +111,7 @@ export function selfie(confirm, takeOne, choose) {
             button.onclick = () => camera(view,{
                 accept: canvas => review({...photos,[view]:canvas}),
                 back: () => review(photos),
-                sound, voice, steady: !reason,
+                sound, onSound, voice, steady: !reason,
             });
         }
         $('pair-confirm').onclick = () => {

@@ -82,6 +82,7 @@ STATIC = (
     "spoken.mjs",
     "level.mjs",
     "selfie.mjs",
+    "practice.mjs",
     "framing.mjs",
     "pose.mjs",
     "pose-check.mjs",

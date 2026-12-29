@@ -65,6 +65,8 @@ After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/sample
 
 ## Taking the photos
 
+Before your first session, select **Take both** → **Practice for 12 s · Camera off**. Follow the footprints to rehearse the turn and listen for the countdown, turn and finish signals. Replay or mute the demo at any time. It needs no camera access or model download.
+
 With **Take both**, mark your spot on the floor and keep the phone in one place. Each pose starts its own three-second countdown once you are steady. After two quick beeps, turn in place. The app can guide you back to your spot if you move too far while turning. One long beep means both photos are ready. If a local voice is available, select **Add on-device voice guidance** to hear posture prompts. Check both photos and retake either before accepting. A helper can also take individual shots.
 
 **Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.

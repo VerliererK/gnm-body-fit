@@ -1,7 +1,7 @@
 // Exercise paired capture end to end with a single changing canvas stream.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { cameraStream, chromiumArgs } from './pages_support.mjs';
+import { cameraStream, chromiumArgs, monitorTones } from './pages_support.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const base = process.argv[2] || 'http://127.0.0.1:8766/';
@@ -13,6 +13,7 @@ try {
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(cameraStream);
+    await page.addInitScript(monitorTones);
     // Headless builds may have no installed voices. Advertise two synthetic
     // services and ensure the application only ever selects the local one.
     await page.addInitScript(() => {
@@ -45,6 +46,7 @@ try {
     const change = next => page.evaluate(next=>{Object.assign(window.fixture,next);},next);
     const ready = () => page.waitForFunction(()=>document.getElementById('shoot')?.disabled===false);
     const tracked = () => page.evaluate(()=>window.fixture.tracks.map(t=>t.readyState));
+    const durations = () => page.evaluate(()=>window.tones.map(t=>t[2]));
     const snap = async name => {
         if (process.env.PAGES_SCREENSHOTS)
             await page.screenshot({path:process.env.PAGES_SCREENSHOTS+'/pair-'+name+'.png'});
@@ -97,12 +99,23 @@ try {
     await el('shot-front').locator('canvas').evaluate(c=>{c.dataset.tag='first';});
     await page.locator('[data-repeat=side]').click();
     await ready();
+    const firstTones=await durations();
+    assert.equal(firstTones.at(-1),540);
+    await el('timer').selectOption('3');
+    await click('shoot');
+    await el('accept').waitFor();
+    assert.deepEqual((await durations()).slice(firstTones.length),[140,140,140,540]);
+    await click('accept');
+    await page.locator('[data-repeat=side]').click();
+    await ready();
     await el('timer').selectOption('0');
     await click('shoot');
+    await el('accept').waitFor();
+    assert.deepEqual((await durations()).slice(firstTones.length),[140,140,140,540,540]);
     await click('accept');
     await el('pair-confirm').waitFor();
     assert.equal(await el('shot-front').locator('canvas').getAttribute('data-tag'),'first');
-    assert.deepEqual(await tracked(),['ended','ended']);
+    assert.deepEqual(await tracked(),['ended','ended','ended']);
     await click('pair-confirm');
     await page.locator('#card-front .assessment').waitFor();
     await page.locator('#card-side .assessment').waitFor();
@@ -119,6 +132,7 @@ try {
     await click('pair-camera');
     await click('pair-audio');
     const before = await page.evaluate(()=>window.cues.length);
+    const beforeTones=await durations();
     assert.equal(await el('voice-option').isVisible(),false);
     await click('pair-start');
     await ready();
@@ -132,6 +146,7 @@ try {
     assert.ok((await tracked()).every(s=>s==='ended'));
     await snap('partial');
     assert.equal(await page.evaluate(()=>window.cues.length),before);
+    assert.deepEqual(await durations(),beforeTones);
     await click('pair-confirm');
     await page.locator('#card-front .assessment').waitFor();
     assert.equal(await page.locator('#card-side canvas').isVisible(),false);
@@ -151,7 +166,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>window.fixture.tracks.every(t=>t.readyState==='ended'));
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
-    assert.deepEqual(await page.evaluate(()=>window.locks.map(t=>t.released)),[true,true,true]);
+    assert.deepEqual(await page.evaluate(()=>window.locks.map(t=>t.released)),[true,true,true,true]);
     assert.deepEqual(errors,[]);
     console.log('Paired shot passed partial recovery, silent capture, discard and cleanup.');
 } finally {

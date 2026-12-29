@@ -15,24 +15,34 @@ export class Signals {
     }
     render() {
         this.button.setAttribute('aria-pressed', String(this.enabled));
+        this.onchange?.(this.enabled);
     }
     // Call from a click handler, including the Start button on mobile.
-    async start() {
-        if (!this.enabled) return;
+    async start(kind = 'tick') {
+        if (!this.enabled || this.closed) return;
         try {
             this.context ??= new (window.AudioContext || window.webkitAudioContext)();
             await this.context.resume();
-            this.play();
+            this.play(kind);
         } catch {
-            this.enabled = false;
-            this.guide.stop();
-            this.render();
-            this.button.disabled = true;
+            this.unavailable();
         }
+    }
+    unavailable() {
+        if (this.closed) return;
+        this.enabled = false;
+        this.guide.stop();
+        this.button.disabled = true;
+        this.render();
     }
     play(kind = 'tick') {
         const ctx = this.context;
         if (!this.enabled || !ctx || ctx.state !== 'running') return;
+        // Audio is optional. A lost audio device must not interrupt capture.
+        try { this.beep(ctx, kind); }
+        catch { this.unavailable(); }
+    }
+    beep(ctx, kind) {
         for (const offset of kind === 'turn' ? [0, 0.23] : [0]) {
             const tone = ctx.createOscillator(), gain = ctx.createGain();
             const t0 = ctx.currentTime + offset;
@@ -49,6 +59,7 @@ export class Signals {
         }
     }
     close(finish = false) {
+        this.closed = true;
         this.guide.stop();
         const ctx = this.context;
         this.context = null;

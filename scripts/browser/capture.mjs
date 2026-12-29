@@ -32,6 +32,10 @@ export function camera(view, options) {
     const landmarks = $('landmarks');
     const box = $('live-rect'), direction = $('live-cue'), timer = $('timer');
     const signals = new Signals(audio,sound,options.voice);
+    signals.onchange = enabled => {
+        if (audio.disabled) audio.textContent = t('audioUnavailable');
+        options.onSound?.(enabled);
+    };
     const meter = new LevelMeter($('level-toggle'),$('level-display'),{
         waiting: say('固定手機，等待感測器…','Hold the phone still…'),
         unavailable: say('感測器無法使用。請對照門框把手機立直。','Sensor unavailable. Align the phone with a door frame.'),
@@ -314,7 +318,7 @@ export function camera(view, options) {
         view = 'side';
         showView(view,true);
         signals.play('turn');
-        if (signals.enabled) signals.guide.announce(say('原地轉九十度，手臂放鬆，向前看。','Turn to the side. Relax your arms and look ahead.'));
+        if (signals.enabled) signals.guide.announce(t('turnCue'));
         arm();
         landmarks.hidden = box.hidden = direction.hidden = count.hidden = true;
         feedback.classList.add('ready');
@@ -335,7 +339,8 @@ export function camera(view, options) {
         try {
             frozen = candidate || frame(video);
         } catch { showFailure('Empty'); return; }
-        signals.play('done');
+        if (timer.value==='0') signals.start('done');
+        else signals.play('done');
         frozen.className = video.className;
         frameBox.append(frozen);
         video.hidden = reticle.hidden = true;
@@ -357,7 +362,7 @@ export function camera(view, options) {
         if (selected()) {
             signals.start();
             if (signals.enabled) signals.guide.announce(view === 'front'
-                ? say('請面向鏡頭，雙臂微張。','Face the camera, arms slightly out.')
+                ? t('faceCue')
                 : say('請側身站好，雙腳對齊。','Stand sideways with your feet aligned.'));
             arm();
             return;
@@ -377,7 +382,8 @@ export function camera(view, options) {
             if (remaining <= 0) { photograph(); return; }
             if (remaining !== last) {
                 count.textContent = remaining;
-                if (remaining <= 3 || remaining === seconds) signals.play();
+                if (remaining === seconds) signals.start();
+                else if (remaining <= 3) signals.play();
                 last = remaining;
             }
         }

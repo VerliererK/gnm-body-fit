@@ -13,6 +13,20 @@ export async function sampleCheck(page, expected) {
     console.log('Browser measurements (cm)', text.join(' / '));
 }
 
+// Record the actual timing calls while allowing the Web Audio graph to run.
+export function monitorTones() {
+    window.tones = [];
+    const start = OscillatorNode.prototype.start, stop = OscillatorNode.prototype.stop;
+    OscillatorNode.prototype.start = function(time) {
+        this.started = time;
+        return start.call(this,time);
+    };
+    OscillatorNode.prototype.stop = function(time) {
+        window.tones.push([this.frequency.value, Math.round(1000*this.started), Math.round(1000*(time-this.started))]);
+        return stop.call(this,time);
+    };
+}
+
 // Runs in an isolated browser context. The same camera stays live as the fixture turns.
 export function cameraStream() {
     const state = window.fixture = { sample:'comfi', view:'front', x:0.5, y:0.5, fill:0.80, tracks:[] };
