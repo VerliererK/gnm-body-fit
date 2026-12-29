@@ -35,7 +35,7 @@ const messages = {
     feet: ['剪影可能少了腳底。請對照原圖，確認腳跟和腳尖完整，原圖也缺漏時請重拍。', 'Check the heels and toes against the photo. Restore any missing parts or retake it if cropped.'],
     tilt_high: ['輪廓可能受俯拍影響。若鏡頭從上往下拍，請降低到腰部高度，保持水平重拍。', 'The camera may be pointing down. If so, lower it to waist height and retake with the lens level.'],
     tilt_low: ['輪廓可能受仰拍影響。若鏡頭從下往上拍，請升高到腰部高度，保持水平重拍。', 'The camera may be pointing up. If so, raise it to waist height and retake with the lens level.'],
-    edges: ['左右輪廓碰到邊緣，請移到畫面中央，讓指尖也入鏡。', 'Move to the centre and keep both hands and fingertips in frame.'],
+    edges: ['輪廓碰到畫面側邊。請在兩側留白，讓雙手和指尖完整入鏡。', 'Your outline reaches the side of the frame. Leave space on both sides so your hands and fingertips are visible.'],
     multiple: ['偵測到另一個大區塊，請確認只有一人，剪影沒連到背景。', 'Another large region was found. Check that only one person is in frame and the background is clear.'],
     arms: ['腰側和手臂可能重疊。請將雙臂向外張開 25–35°，讓腰側露出空隙。', 'Arms may cover your waist. Hold them 25–35° away so there is space on each side.'],
     raised: ['雙手可能舉得太高，請放低至腰線以下，雙臂稍微離開身體。', 'Lower your hands below your waist, keeping the arms slightly out.'],

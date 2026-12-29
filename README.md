@@ -76,6 +76,8 @@ With **Take both**, mark your spot on the floor and keep the phone in one place.
 
 Before accepting, select **Inspect** on either photo. Check the space above your head, gaps at your waist, shoulder and hip rotation, and heel alignment. Pinch and drag to look closer, or retake just that photo. The back arrow returns to the review with your original shots. Closing the review discards the pair.
 
+If you see **Add light**, **Avoid glare** or **Check lens**, check for obstructions and adjust the lighting or background. **Steady** checks your pose again when the image clears. With **Timer**, the review screen identifies which view to retake.
+
 If you look small at your mark, face the camera and stand still in the centre. **Steady** can crop both shots by the same amount. Cropping cannot add detail or correct perspective. Check that your head, hands and feet are clear and fully visible. To keep the full frame, uncheck **Auto-crop the centre if you look small** before opening the camera.
 
 **Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. In the front view, follow any yellow arrows beside your wrists or ankles with a small movement, then hold still. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.

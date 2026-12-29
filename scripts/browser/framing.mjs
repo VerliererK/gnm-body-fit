@@ -5,19 +5,26 @@ export function framing(view, p, width, height, mirrored, pose) {
     const top = p.top / height, fill = p.height_px / height;
     const bottom = 1 - top - fill, center = p.left / width;
     const has = code => p.flags.includes(code);
+    const recentre = (center < 0.5) === mirrored ? 'moveLeft' : 'moveRight';
     let issue;
     if (has('multiple')) issue = 'multiple';
     else if (fill > 0.94 || (top < 0.04 && bottom < 0.04)) issue = 'near';
     else if (top < 0.04) issue = 'headroom';
     else if (bottom < 0.04) issue = 'footroom';
     else if (has('cropped')) issue = 'cropped';
-    else if (has('edges')) issue = 'edges';
+    else if (has('edges')) {
+        // A centred person can touch both edges with raised hands. Moving
+        // sideways would only clip the other hand. Use the torso position
+        // rather than the centre of a box truncated by the frame.
+        if (Math.abs(center-0.5)>0.08) issue = recentre;
+        else if (view==='front' && has('raised')) issue = 'raised';
+        else issue = 'sideRoom';
+    }
     // Raising both arms makes the subject wider. Asking for a closer
     // shot first can put the hands outside a portrait frame.
     else if (fill < .60 && view==='front' && has('raised')) issue = 'raised';
     else if (fill < 0.60) issue = 'far';
-    else if (Math.abs(center - 0.5) > 0.14)
-        issue = (center < 0.5) === mirrored ? 'moveLeft' : 'moveRight';
+    else if (Math.abs(center - 0.5) > 0.14) issue = recentre;
     else if (p.direction && p.direction !== view) issue = view + 'Only';
     else if (has('raised')) issue = 'raised';
     else issue = (pose && posture(view,p,pose,width)) || p.flags.find(code=>code !== 'small') || null;

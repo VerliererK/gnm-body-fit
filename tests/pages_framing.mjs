@@ -76,6 +76,18 @@ assert.equal(check({left:80},true).issue,'moveRight');
 assert.equal(check({top:0,flags:['cropped']}).issue,'headroom');
 assert.equal(check({top:40,flags:['cropped']}).issue,'footroom');
 assert.equal(check({top:0,height_px:200,flags:['cropped']}).issue,'near');
+// A centred silhouette that fills the width cannot gain room by moving
+// left or right. Correct raised arms first. For a displaced torso show the
+// direction that actually brings it back to the centre of the preview.
+assert.equal(check({flags:['edges']}).issue,'sideRoom');
+assert.equal(check({flags:['edges','raised']}).issue,'raised');
+assert.equal(check({left:59,flags:['edges','raised']}).issue,'moveLeft');
+assert.equal(check({left:59,flags:['edges','raised']},true).issue,'moveRight');
+assert.equal(check({left:30,flags:['edges']}).issue,'moveRight');
+assert.equal(check({left:30,flags:['edges']},true).issue,'moveLeft');
+assert.equal(check({top:0,flags:['edges','raised']}).issue,'headroom');
+assert.equal(check({flags:['edges','multiple','raised']}).issue,'multiple');
+assert.equal(framing('side',{...profile,flags:['edges']},100,200,false).issue,'sideRoom');
 assert.equal(check({top:50,height_px:100}).issue,'far');
 assert.equal(check({top:50,height_px:100,flags:['small','raised']}).issue,'raised');
 assert.equal(check({top:50,height_px:100,flags:['raised','cropped']}).issue,'cropped');
@@ -89,7 +101,7 @@ const crop=new DistanceCrop();
 const distant={...good,issue:'far',direction:null,x:.34,w:.32,y:.31,h:.38,cx:.5};
 const frameAt=(time,changes={},confidence=.95,height=1080)=>
     crop.update({...distant,...changes},confidence,height,time);
-for (const issue of ['multiple','near','cropped','edges','headroom',null])
+for (const issue of ['multiple','near','cropped','sideRoom','headroom',null])
     assert.equal(frameAt(0,{issue}),null);
 assert.equal(frameAt(0,{direction:'side'}),null);
 assert.equal(frameAt(0,{h:.24}),null);
@@ -128,7 +140,7 @@ for (const issue of ['step','side_gap']) {
     assert.equal(station(good,{...side,h:.91,issue}),'returnFar');
     assert.equal(station(good,{...side,issue}),null);
 }
-for (const issue of ['multiple','cropped','edges','turnSide','uncertain'])
+for (const issue of ['multiple','cropped','sideRoom','turnSide','uncertain'])
     assert.equal(station(good,{...side,h:.68,issue}),null);
 assert.equal(station(good,{...side,cx:0.70}),'returnLeft');
 assert.equal(station(good,{...side,cx:0.30}),'returnRight');

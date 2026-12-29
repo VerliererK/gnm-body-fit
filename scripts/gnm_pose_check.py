@@ -29,7 +29,7 @@ LENSES = {
 }
 
 
-def photo(uv, surface, focal_px, frame):
+def render_frame(uv, surface, focal_px, frame):
     """Use one focal length and optical centre, including after a turn."""
     width, height = frame
     size = round(float(np.ptp(uv[:, 1])) * focal_px)
@@ -39,6 +39,11 @@ def photo(uv, surface, focal_px, frame):
     y = round(height / 2 - uv[:, 1].max() * focal_px) - 20
     image = Image.new("L", frame)
     image.paste(Image.fromarray(mask.astype("uint8") * 255), (x, y))
+    return image
+
+
+def encode(image):
+    width, height = image.size
     data = io.BytesIO()
     image.save(data, format="PNG", compress_level=2)
     left, top, right, bottom = image.getbbox()
@@ -46,7 +51,30 @@ def photo(uv, surface, focal_px, frame):
     return {"image": base64.b64encode(data.getvalue()).decode("ascii"), "margin": margin}
 
 
-def cases(seed, lens=None):
+def photo(uv, surface, focal_px, frame):
+    return encode(render_frame(uv, surface, focal_px, frame))
+
+
+def edge_cases(seed, rng, frames):
+    """Keep the pose and scale fixed while changing the horizontal field of view."""
+    for name, frame in frames:
+        for width in (480, 360, 310):
+            for position, shift in (
+                ("left", rng.uniform(-0.25, -0.16)),
+                ("centre", rng.uniform(-0.035, 0.035)),
+                ("right", rng.uniform(0.16, 0.25)),
+            ):
+                left = round(frame.width / 2 - width * (0.5 + shift))
+                yield {
+                    "seed": seed,
+                    "view": "front",
+                    "case": f"{name}_{width}_{position}",
+                    "crop": False,
+                    **encode(frame.crop((left, 0, left + width, frame.height))),
+                }
+
+
+def cases(seed, lens=None, *, edges=False):
     """One subject, one level camera. Full-body masks contain no skin detail."""
     b = body()
     rng = np.random.default_rng(seed)
@@ -72,6 +100,14 @@ def cases(seed, lens=None):
     else:
         frame = FRAME
         focal = float(FRAME[1] * rng.uniform(0.75, 0.82) / np.ptp(base[:, 1]))
+    if edges:
+        raised = render(rng.uniform(65, 83), leg, front)
+        views = [("normal", base), ("raised", raised)]
+        frames = (
+            (name, render_frame(uv, b.surface, focal, (1024, FRAME[1]))) for name, uv in views
+        )
+        yield from edge_cases(seed, rng, frames)
+        return
     for view, name, projection in (
         ("front", "guided", base),
         ("side", "guided", render(side_arm, side_leg, side)),
@@ -122,11 +158,33 @@ def capture_summary(rows):
     }
 
 
-def evaluate(site, count, first, lens=None):
+def edge_summary(rows):
+    """Match screen directions in the mirrored selfie preview to the original crop."""
+    offset = [r for r in rows if not r["case"].endswith("_centre")]
+    centred = [r for r in rows if r["case"].endswith("_centre")]
+    raised = [r for r in centred if r["case"].startswith("raised_")]
+    normal = [r for r in centred if r["case"].startswith("normal_")]
+    # A subject on the left of the raw frame is on screen-right after mirroring.
+    return {
+        "offset": len(offset),
+        "towards_centre": sum(
+            r["cue"] == ("moveLeft" if r["case"].endswith("_left") else "moveRight") for r in offset
+        ),
+        "centred_raised": len(raised),
+        "lower_arms": sum(r["cue"] == "raised" for r in raised),
+        "centred_normal": len(normal),
+        "suggest_more_space": sum(r["cue"] == "sideRoom" for r in normal),
+        "space_cue_before_edge": sum(r["cue"] == "sideRoom" and r["margin"] > 0 for r in normal),
+        "touches_edge": sum(r["margin"] <= 0 for r in rows),
+        "clear_at_edge": sum(not r["cue"] and r["margin"] <= 0 for r in rows),
+    }
+
+
+def evaluate(site, count, first, lens=None, *, edges=False):
     records = []
     with serve(site) as url:
         for batch in batched(range(first, first + count), 8 if lens else 32):
-            samples = [row for seed in batch for row in cases(seed, lens)]
+            samples = [row for seed in batch for row in cases(seed, lens, edges=edges)]
             result = subprocess.run(
                 ["node", ROOT / "tests" / "pages_posture.mjs", url],
                 input=json.dumps(samples),
@@ -147,7 +205,7 @@ def evaluate(site, count, first, lens=None):
         "browser": values["browser"],
         "lens": lens,
         "camera": LENSES.get(lens),
-        "capture": capture_summary(records),
+        "capture": edge_summary(records) if edges else capture_summary(records),
         "summary": summarize(records),
         "rows": records,
     }
@@ -157,7 +215,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, default=16, help="number of synthetic subjects")
     parser.add_argument("--seed", type=int, default=SEED, help="first subject seed")
-    parser.add_argument("--lens", choices=LENSES, help="固定視角並啟用連拍的中央取景")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--lens", choices=LENSES, help="固定視角並啟用連拍的中央取景")
+    mode.add_argument("--edges", action="store_true", help="檢查窄畫面、舉手和左右偏移的提示")
     args = parser.parse_args()
     if args.count <= 0 or args.seed < 0:
         parser.error("--count 須為正整數，--seed 須非負。")
@@ -165,8 +225,8 @@ def main():
     if not (site / "assets.mjs").is_file():
         parser.error("請先執行 .venv/bin/python scripts/gnm_pages.py")
     with threadpool_limits(limits=1, user_api="blas"):
-        report = evaluate(site, args.count, args.seed, args.lens)
-    print("Guided pairs", report["capture"])
+        report = evaluate(site, args.count, args.seed, args.lens, edges=args.edges)
+    print("Framing cues" if args.edges else "Guided pairs", report["capture"])
     for name, values in report["summary"].items():
         print(f"{name}: {values['clear']}/{values['total']} clear", values["cues"])
     parent = output_dir("evaluation") / "pose"

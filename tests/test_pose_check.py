@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from threadpoolctl import threadpool_limits
 
-from gnm_pose_check import FRAME, LENSES, SEED, capture_summary, cases, summarize
+from gnm_pose_check import FRAME, LENSES, SEED, capture_summary, cases, edge_summary, summarize
 
 
 def extent(sample, frame=FRAME):
@@ -22,6 +22,49 @@ def extent(sample, frame=FRAME):
 
 
 class PoseCheckTest(unittest.TestCase):
+    def test_edge_cases_shift_the_same_pose_without_changing_height(self):
+        with threadpool_limits(limits=1, user_api="blas"):
+            samples = list(cases(SEED, edges=True))
+        self.assertEqual(len(samples), 18)
+        self.assertEqual(len({row["case"] for row in samples}), 18)
+        for row in samples:
+            self.assertFalse(row["crop"])
+            self.assertEqual(row["view"], "front")
+            _, width, position = row["case"].split("_")
+            height, _ = extent(row, (int(width), 640))
+            self.assertTrue(0.73 < height / 640 < 0.84)
+            with Image.open(io.BytesIO(base64.b64decode(row["image"]))) as img:
+                # The crown stays visible even if a hand falls outside the crop.
+                top = img.getbbox()[1]
+                head = np.nonzero(np.array(img)[top : top + 27])[1]
+                x = head.mean() / img.width
+                if position == "centre":
+                    self.assertLess(abs(x - 0.5), 0.08)
+                else:
+                    self.assertTrue(x < 0.4 if position == "left" else x > 0.6)
+
+    def test_mirrored_screen_directions_and_safety_margins(self):
+        rows = [
+            {"case": name, "cue": cue, "margin": margin}
+            for name, cue, margin in [
+                ("normal_480_left", "moveLeft", 0),
+                ("normal_360_right", "moveRight", 0.01),
+                ("raised_310_right", "moveLeft", 0),
+                ("raised_360_centre", "raised", 0),
+                ("normal_480_centre", "sideRoom", 0.01),
+                ("normal_310_centre", "sideRoom", 0),
+                ("normal_360_centre", None, 0),
+            ]
+        ]
+        summary = edge_summary(rows)
+        self.assertEqual(summary["offset"], 3)
+        self.assertEqual(summary["towards_centre"], 2)
+        self.assertEqual(summary["lower_arms"], 1)
+        self.assertEqual(summary["suggest_more_space"], 2)
+        self.assertEqual(summary["space_cue_before_edge"], 1)
+        self.assertEqual(summary["touches_edge"], 5)
+        self.assertEqual(summary["clear_at_edge"], 1)
+
     def test_fixed_focal_length_reduces_height_only_after_step(self):
         with threadpool_limits(limits=1, user_api="blas"):
             samples = list(cases(SEED))

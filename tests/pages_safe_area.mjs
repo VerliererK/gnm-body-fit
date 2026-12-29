@@ -73,6 +73,26 @@ try {
         await check('camera',[...header,'#level-toggle','#shoot','#audio','#flip','#live','#file-instead']);
         await close();
         await page.waitForFunction(()=>window.fixture.tracks.every(track=>track.readyState==='ended'));
+        // The side toolbar has an extra button. A blocked camera keeps a
+        // multi-line correction visible instead of starting a countdown.
+        await page.evaluate(()=>{ window.fixture.cover='#888'; });
+        await click('#card-side [data-action=camera]');
+        await page.waitForFunction(()=>document.querySelector('#shoot')?.disabled===false);
+        await check('side',[...header,'#outline','#turn','#flip','#live','#timer','#shoot','#audio','#file-instead']);
+        await page.locator('#timer').selectOption('auto');
+        await click('#shoot');
+        await page.locator('#camera-feedback strong').waitFor();
+        await check('steady',[...header,'#camera-feedback','#shoot','#audio']);
+        assert.equal(await page.locator('#countdown').isVisible(),false);
+        await click('#shoot');
+        await page.locator('#timer').selectOption('0');
+        await click('#shoot');
+        await page.locator('#accept').waitFor();
+        assert.match(await page.locator('#camera-feedback').textContent(),/看不清輪廓|No clear outline/);
+        await check('review',[...header,'#camera-feedback','#retake','#accept','#file-instead']);
+        await close();
+        await page.evaluate(()=>{ window.fixture.cover=null; });
+        assert.ok(await page.evaluate(()=>window.fixture.tracks.every(track=>track.readyState==='ended')));
         await page.locator('#file-front').setInputFiles({
             name:'fixture.png',mimeType:'image/png',
             buffer:await readFile(new URL('../examples/bodym/front.png',import.meta.url)),
@@ -84,7 +104,7 @@ try {
         await close();
     }
     assert.deepEqual(errors,[]);
-    console.log('Safe areas passed 9 layouts in both languages, including asymmetric cutouts and rotation.');
+    console.log('Safe areas passed 9 layouts in both languages, including side controls, live guidance and review.');
 } finally {
     await browser.close();
 }

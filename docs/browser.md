@@ -54,6 +54,8 @@ uv sync --locked
 
 單張相機預設是一般 10 秒倒數。單張倒數和定時連拍都會等待新的相機畫面，停格或轉向時會中止。開啟「即時提醒」後，程式先準備模型，再讀取下一幀來檢查姿勢。拍正面時，黃色箭頭會提示張開或放低手臂、調整腳距。關節不清楚或箭頭太靠近畫面邊緣時會省略。箭頭和關節標記只出現在預覽裡，按「疊框」可隱藏。
 
+左右輪廓碰到邊緣時，先看軀幹位置。若軀幹偏離中央超過畫面寬度的 8%，箭頭會指向畫面中央，自拍鏡像也會一併考慮。人已置中且正面雙手舉太高時，會先提醒放低手臂。其餘兩側空間不足的情況，請先確認身後有空間再退半步，並檢查指尖是否都入鏡。
+
 即時提醒若顯示「請補光」、「避開強光」或「檢查鏡頭」，請先確認鏡頭沒被擋住，再調整光線與背景。此時站穩拍會停止倒數，待恢復後重新確認姿勢。一般單拍與定時連拍會在確認照片前提醒，可只重拍有問題的那一張。這項檢查在裝置內完成，無需額外下載模型。
 
 曝光檢查取樣整張照片或姿勢模型讀取的區域，略過預覽補上的黑邊。在 0–255 的亮度範圍內，去掉明暗兩端各 0.5% 的像素後，最高值低於 32、最低值高於 223 或亮度跨度小於 8 時才提醒。這能辨識部分極端曝光和低反差，無法判斷局部逆光、模糊或整體拍攝品質。選圖時完全單色且不透明的空白圖會直接提示，透明背景和有效黑白剪影可照常使用。一般照片若仍能取出有效剪影，提醒不會修改剪影或阻止建模。JSON 會以 `front_dark`、`side_bright` 或 `side_flat` 等代碼記錄視角與問題。
@@ -94,6 +96,7 @@ PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.
 .venv/bin/python scripts/gnm_browser_check.py --photos
 .venv/bin/python scripts/gnm_browser_check.py --virtual-camera
 .venv/bin/python scripts/gnm_pose_check.py --count 128 --seed 541298
+.venv/bin/python scripts/gnm_pose_check.py --edges --count 64 --seed 918453
 for lens in portrait standard landscape; do
   .venv/bin/python scripts/gnm_pose_check.py --count 64 --seed 854211 --lens "$lens"
 done
@@ -107,6 +110,7 @@ node tests/pages_framing.mjs
 node tests/pages_spoken.mjs
 node tests/pages_live.mjs http://127.0.0.1:8766/
 node tests/pages_lighting.mjs http://127.0.0.1:8766/
+node tests/pages_orientation.mjs http://127.0.0.1:8766/
 node tests/pages_practice.mjs http://127.0.0.1:8766/
 node tests/pages_selfie.mjs http://127.0.0.1:8766/
 node tests/pages_distance.mjs http://127.0.0.1:8766/
@@ -123,9 +127,10 @@ node tests/pages_offline.mjs outputs/samples/pages
 - `pages_mask.mjs` 檢查二值筆畫與復原紀錄大小。`pages_editor.mjs` 用公開剪影驗證雙指縮放、單筆修改、取消、鍵盤復原與重做、重新擬合、還原結果與匯出的修改標記。
 - `pages_guidance.mjs` 驗證正側面任一張先拍、身高與體重欄位導引、姿勢局部對照、重拍取消與從結果返回。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查水平儀與權限、自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
-- `pages_safe_area.mjs` 使用 Chromium DevTools Protocol 的 `Emulation.setSafeAreaInsetsOverride`，切換九組直橫式、對稱及單側挖孔的模擬版面。檢查中英文首頁、圖解、示範、連拍、相機、姿勢對照及剪影編輯的主要按鈕能在安全區內點擊。這項測試需要支援該指令的 Chromium。
+- `pages_safe_area.mjs` 使用 Chromium DevTools Protocol 的 `Emulation.setSafeAreaInsetsOverride`，切換九組直橫式、對稱及單側挖孔的模擬版面。檢查中英文首頁、圖解、示範、連拍、正側相機、即時提醒、照片確認、姿勢對照及剪影編輯的主要按鈕能在安全區內點擊。這項測試需要支援該指令的 Chromium。
 - `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
 - `pages_lighting.mjs` 以公開剪影製造全黑、全白、純灰和偏暗的照片，檢查空白圖不下載模型，並驗證單拍重拍、0/1 剪影、透明背景、交換、擬合、匯出與清除。`pages_live.mjs` 另測鏡頭被遮住時取消站穩倒數及恢復，`pages_timed.mjs` 檢查一張過亮時保留另一張與補拍。
+- `pages_orientation.mjs` 逐像素核對 JPEG 的八種 EXIF 方向，再用 4,032 × 3,024 測試圖檢查轉正與長邊縮放。最後將公開 BodyM 正側面剪影各向不同方向橫轉，寫入 JPEG 方向標記，透過選圖建立模型。測試限於 Chromium 的 JPEG 解碼，HEIC 等格式需另在目標裝置檢查。
 - `pages_practice.mjs` 驗證圖解直達連結、地面十字的腳尖方向、連拍示範的 Web Audio 計時、暫停、繼續、靜音、重播、切到背景、聲音權限失效，以及中英文直橫式介面。檢查全程未要求相機或下載模型。實機音量仍須另測。
 - `pages_spoken.mjs` 驗證只使用本機語音，檢查提示節奏、取消與語音失效的處理。`pages_selfie.mjs` 驗證正側面連拍、轉身前等待、單張重拍、只用正面與取消。`pages_recovery.mjs` 在隔離的 Chromium 中模擬中斷與不完整下載、姿勢模型失效、相機中途關閉及切到背景。
 - `pages_distance.mjs` 以佔畫面高度約 38% 的公開素材模擬遠距連拍，檢查置中、前後偏離站位、裁切倍率、留白、姿勢複檢、單張重拍、擬合和關閉自動取景。
@@ -156,6 +161,18 @@ node tests/pages_offline.mjs outputs/samples/pages
 | 側面，比正面遠 80 cm | 0 | 128 |
 
 鏡頭近似水平時，轉身會讓靠近鏡頭的肩膀看起來偏高、同一側的腳底偏低。正面檢查會交叉核對這個現象和肩、髖相對深度，無法直接從剪影還原轉角。合成資料的動作和背景都很單純。真人的衣物、身體不對稱、鏡頭歪斜、光線與遮擋都可能造成漏報或誤報，亦可能無法區分背面與正面。仍需按[手機拍攝驗收](phone-check.md)實測連續畫面和使用體驗。
+
+### 窄畫面與手部觸邊
+
+`--edges` 會固定相機距離與人物大小，將同一個正面姿勢水平移到不同位置，確認自拍預覽的方向箭頭。使用從 918453 起算的 64 個 seed，每人測兩個手臂角度、三種位置和三種取景寬度。以下為本機 Chromium 159 的 1,152 張合成剪影結果。各列共用同一批身形。
+
+| 情境 | 480 × 640 | 360 × 640 | 310 × 640 |
+| --- | ---: | ---: | ---: |
+| 畫面左右偏移 16–25%，箭頭指回中央 | 256 / 256 | 256 / 256 | 256 / 256 |
+| 置中，雙臂舉至 65–83°，提示放低 | 64 / 64 | 64 / 64 | 64 / 64 |
+| 置中，雙臂張開 25–35°，提醒兩側留白 | 0 / 64 | 7 / 64 | 48 / 64 |
+
+置中時仍保留左右各最多 3.5% 的隨機偏移。以原始渲染的像素檢查，963 張碰到邊界的影像都收到提醒。正常張臂、置中的 55 張留白提醒中，38 張已觸邊，另 17 張原圖仍有 1–3 px 空隙。模型在縮小的預覽上檢查，提醒可能提早出現。此測試只評估單幀的提示，沒有量測真人依照箭頭移動後的效果。
 
 ### 固定視角與中央取景
 

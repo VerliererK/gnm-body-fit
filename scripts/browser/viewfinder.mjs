@@ -24,6 +24,7 @@ export function cue(code, side) {
         near: ['退後半步，頭頂和腳底都要留白。', 'Step back. Leave space above your head and below your feet.'],
         headroom: ['頭頂太靠上，退後半步，讓頭頂上方留白。', 'Step back to leave space above your head.'],
         footroom: ['腳底太靠下，退後半步，讓腳底下方留白。', 'Step back to leave space below your feet.'],
+        sideRoom: ['兩側空間不足。確認身後有空間，再退半步讓指尖也入鏡。', 'Leave room on both sides. If safe, step back a little to include your fingertips.'],
         moveLeft: ['往畫面左邊移動，站在中央。','Move towards the left of the screen to centre yourself.'],
         moveRight: ['往畫面右邊移動，站在中央。','Move towards the right of the screen to centre yourself.'],
         uncertain: side ? ['請側身站穩，肩膀和髖部一起轉滿 90°。','Turn shoulders and hips 90° and hold still.']
@@ -66,13 +67,12 @@ const prompts = {
     multiple: ['只留一人','One person'],
     stance: ['雙腳分開','Feet apart'],
     side_gap: ['雙腳對齊','Align feet'],
-    edges: ['移到中央','Centre yourself'],
     enter: ['請走進畫面','Step in frame'],
 };
 const samePrompt = {
     returnNear:'far', returnFar:'near', returnLeft:'moveLeft', returnRight:'moveRight',
     frontOnly:'turnFront', sideOnly:'turnSide', side_pose:'turnSide',
-    arms:'openArms', headroom:'near', footroom:'near', cropped:'near', tiny:'far',
+    arms:'openArms', headroom:'near', footroom:'near', sideRoom:'near', cropped:'near', tiny:'far',
 };
 export function promptFor(status,view) {
     const key = status==='uncertain' ? (view==='front' ? 'turnFront' : 'turnSide') : samePrompt[status] || status;

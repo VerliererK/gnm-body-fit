@@ -54,6 +54,20 @@ try {
     await tip('全身已入鏡');
     assert.deepEqual(await arrows(),[0,0]);
     await snap('ready');
+    // Crop one outstretched hand. The arrow must point back to centre in
+    // mirrored display coordinates even when the box touches an edge.
+    for (const [x,text,arrow] of [[.76,'畫面右邊','→'],[.24,'畫面左邊','←']]) {
+        await change({x});
+        await tip(text);
+        assert.equal(await el('live-cue').textContent(),arrow);
+        assert.ok(await el('live-rect').evaluate(box=>{
+            const {left,width}=box.style;
+            return parseFloat(left)<2 || parseFloat(left)+parseFloat(width)>98;
+        }));
+    }
+    await snap('hand-edge');
+    await change({x:.5});
+    await tip('全身已入鏡');
     await change({sample:'comfi',x:0.26,fill:0.72});
     await tip('畫面左邊');
     assert.equal(await el('live-cue').textContent(),'←');
