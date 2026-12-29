@@ -47,8 +47,14 @@ try {
     await click('shoot');
     await tip('畫面右邊');
     assert.equal(await crop(),1);
+    assert.equal(await el('landmarks').isVisible(),false);
     await snap('recentre');
-    await change({x:.5});
+    await change({x:.5,y:.37});
+    await tip('上下置中');
+    assert.equal(await crop(),1);
+    assert.equal(await el('countdown').isVisible(),false);
+    await snap('height');
+    await change({y:.5});
     await tip('調整中央取景');
     assert.equal(await el('countdown').isVisible(),false);
     await snap('framing');
@@ -57,6 +63,7 @@ try {
     assert.ok(zoom>=1.75 && zoom<=2.2);
     assert.equal(await el('countdown').isVisible(),false);
     await el('countdown').waitFor();
+    assert.equal(await el('landmarks').isVisible(),true);
     await snap('front');
     await tip('正面已拍好');
     // Deliberately take a step away. A second, moving crop would hide it.
@@ -82,7 +89,31 @@ try {
         assert.ok(Math.abs(photo.height-.38*zoom)<.01);
         assert.ok(photo.margin>.04);
     }
+    await click('shot-front');
+    await page.locator('[data-area=torso]').click();
+    await snap('torso');
+    assert.match(await el('shot-tip').innerText(),/手臂和腰/);
+    await click('shot-in');
+    await page.keyboard.press('Escape');
+    assert.equal(await el('pair-confirm').isVisible(),true);
+    assert.deepEqual((await shot('front')).size,expected);
+    await page.locator('[data-repeat=front]').click();
+    await ready();
+    assert.equal(await page.locator('#modal .close').getAttribute('aria-label'),'回到確認');
+    await page.locator('#modal .close').click();
+    assert.equal(await page.locator('#modal .close').getAttribute('aria-label'),'關閉');
+    assert.equal(await el('pair-confirm').isVisible(),true);
+    assert.deepEqual((await shot('front')).size,expected);
     await page.locator('[data-repeat=side]').click();
+    await ready();
+    await page.keyboard.press('Escape');
+    assert.equal(await el('pair-confirm').isVisible(),true);
+    assert.deepEqual((await shot('side')).size,expected);
+    await click('shot-side');
+    await page.locator('[data-area=feet]').click();
+    assert.match(await el('shot-tip').innerText(),/腳跟重疊/);
+    await snap('feet');
+    await click('shot-repeat');
     await ready();
     assert.equal(await crop(),zoom);
     await change({fill:.45});

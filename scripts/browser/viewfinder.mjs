@@ -4,6 +4,7 @@ import { panel, message } from './guide.mjs';
 export function cue(code, side) {
     const words = {
         framing: ['人物偏小，正在調整中央取景。請保持站位。','Adjusting the crop. Stay on your mark.'],
+        centreHeight: ['請把手機固定在腰部高度，保持水平，讓頭頂和腳底的留白接近。','Set the camera level at waist height. Leave similar space above your head and below your feet.'],
         returnNear: ['比正面照小，請靠近一點，回到原來的站位。','You look smaller. Move closer to your original spot.'],
         returnFar: ['比正面照大，請退後一點，回到原來的站位。','You look larger. Step back towards your original spot.'],
         returnLeft: ['往畫面左邊移動，回到正面照的站位。','Move left on screen to your original spot.'],
@@ -39,6 +40,8 @@ export function cue(code, side) {
 // description is also kept in the live region for someone helping with the shot.
 const prompts = {
     framing: ['原地站穩','Stay in place'],
+    centreHeight: ['上下置中','Centre vertically'],
+    raised: ['手臂降低','Lower arms'],
     turnFront: ['面向鏡頭','Face camera'],
     square: ['身體轉正','Face squarely'],
     turnSide: ['轉滿 90°','Turn 90°'],
@@ -65,7 +68,7 @@ const prompts = {
 const samePrompt = {
     returnNear:'far', returnFar:'near', returnLeft:'moveLeft', returnRight:'moveRight',
     frontOnly:'turnFront', sideOnly:'turnSide', side_pose:'turnSide',
-    arms:'openArms', raised:'sideArms', headroom:'near', footroom:'near', cropped:'near', tiny:'far',
+    arms:'openArms', headroom:'near', footroom:'near', cropped:'near', tiny:'far',
 };
 export function promptFor(status,view) {
     const key = status==='uncertain' ? (view==='front' ? 'turnFront' : 'turnSide') : samePrompt[status] || status;
@@ -81,7 +84,7 @@ export function showView(view, pair) {
     $('turn').hidden = view==='front';
 }
 
-export function viewfinder(view, {sequence,back,voice}) {
+export function viewfinder(view, {sequence,back,voice,timed}) {
     const body = panel(t(view + 'Title'), `
       <p class="pose-note">${t(view + 'Tip')}</p>
       <div class="camera-window">
@@ -106,7 +109,7 @@ export function viewfinder(view, {sequence,back,voice}) {
           <button class="subtle" id="outline" aria-pressed="true"><i data-icon="frame"></i>${say('疊框','Guide')}</button>
           <button class="subtle" id="turn" hidden><i data-icon="swap"></i>${say('轉向','Turn')}</button>
           <button class="subtle" id="flip"><i data-icon="flip"></i>${say('換鏡頭','Flip')}</button>
-          <button class="subtle" id="live" aria-pressed="false"><i data-icon="scan"></i>${say('即時提醒','Live tips')}</button>
+          <button class="subtle" id="live" aria-pressed="false" ${timed?'hidden':''}><i data-icon="scan"></i>${say('即時提醒','Live tips')}</button>
         </div>
         <div class="shutter-row">
           <label ${sequence?'hidden':''}>${say('倒數','Timer')} <select id="timer">

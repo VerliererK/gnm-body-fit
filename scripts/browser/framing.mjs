@@ -12,6 +12,9 @@ export function framing(view, p, width, height, mirrored, pose) {
     else if (bottom < 0.04) issue = 'footroom';
     else if (has('cropped')) issue = 'cropped';
     else if (has('edges')) issue = 'edges';
+    // Raising both arms makes the subject wider. Asking for a closer
+    // shot first can put the hands outside a portrait frame.
+    else if (fill < .60 && view==='front' && has('raised')) issue = 'raised';
     else if (fill < 0.60) issue = 'far';
     else if (Math.abs(center - 0.5) > 0.14)
         issue = (center < 0.5) === mirrored ? 'moveLeft' : 'moveRight';
@@ -50,7 +53,7 @@ export function station(front,sample) {
     // On a small side view the ankle landmarks may separate even with
     // aligned feet. Correct a visible change of position first, then
     // recheck the stance. Framing and orientation warnings still take priority.
-    if (sample.issue && !['step','side_gap'].includes(sample.issue)) return null;
+    if (sample.issue && !['step','side_gap','far'].includes(sample.issue)) return null;
     const relative=sample.h/front.h;
     if (relative<.88) return 'returnNear';
     if (relative>1.12) return 'returnFar';
@@ -92,6 +95,9 @@ export class DistanceCrop {
             this.reset();
             if (Math.abs(cx-.5)*sample.aspect>.05*h)
                 return {issue:cx<.5?'moveRight':'moveLeft'};
+            // Moving closer would also enlarge the part already too near
+            // an edge. Address that obstruction before asking for a step.
+            if (vertical>h*2/3) return {issue:'centreHeight'};
             return null;
         }
         if (!this.anchor || moved(this.anchor,sample) || time<=this.last || time-this.last>1400) {

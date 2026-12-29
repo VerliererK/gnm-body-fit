@@ -153,6 +153,22 @@ try {
     assert.equal(await el('build').isEnabled(),false);
     await click('clear');
     await click('confirm-clear');
+    await click('pair-camera');
+    await click('pair-start');
+    await ready();
+    await click('shoot');
+    await tip('正面已拍好');
+    assert.equal(await page.locator('#modal .close').getAttribute('aria-label'),'回到確認');
+    await page.keyboard.press('Escape');
+    await el('pair-confirm').waitFor();
+    assert.equal(await page.locator('#modal .close').getAttribute('aria-label'),'關閉');
+    assert.equal(await page.locator('.pair-shot canvas').count(),1);
+    assert.ok((await tracked()).every(s=>s==='ended'));
+    await click('shot-front');
+    await click('shot-back');
+    await page.keyboard.press('Escape');
+    assert.equal(await el('modal').isVisible(),false);
+    assert.equal(await page.locator('#cards canvas:visible').count(),0);
     await click('language');
     await page.setViewportSize({width:320,height:568});
     await click('pair-camera');
@@ -166,7 +182,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>window.fixture.tracks.every(t=>t.readyState==='ended'));
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
-    assert.deepEqual(await page.evaluate(()=>window.locks.map(t=>t.released)),[true,true,true,true]);
+    assert.deepEqual(await page.evaluate(()=>window.locks.map(t=>t.released)),[true,true,true,true,true]);
     assert.deepEqual(errors,[]);
     console.log('Paired shot passed partial recovery, silent capture, discard and cleanup.');
 } finally {

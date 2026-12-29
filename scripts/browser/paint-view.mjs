@@ -1,6 +1,6 @@
 // Transform the display only. Brush callbacks always receive source pixels.
 export function paintView(target,controls) {
-    const { zoomIn,zoomOut,reset,loupe,canPaint,draw,finish,locked } = controls;
+    const { zoomIn,zoomOut,reset,loupe,canPaint=()=>false,draw,finish,locked=()=>false } = controls;
     const viewport = target.parentElement;
     const w = target.width, h = target.height;
     const points = new Map();
@@ -84,7 +84,7 @@ export function paintView(target,controls) {
             // restores that tentative change and keeps the redo stack.
             if (stroke) finish(false);
             stroke=null;
-            loupe.hidden=true;
+            if (loupe) loupe.hidden=true;
             const { mid,span }=pair();
             pinch={ anchor:image(mid),span,zoom };
         } else if (canPaint()) {
@@ -113,7 +113,7 @@ export function paintView(target,controls) {
         }
         points.delete(event.pointerId);
         pinch=stroke=null;
-        loupe.hidden=true;
+        if (loupe) loupe.hidden=true;
     }
     viewport.onpointerup=viewport.onpointercancel=viewport.onlostpointercapture=end;
     const observer=new ResizeObserver(resize);
@@ -121,10 +121,18 @@ export function paintView(target,controls) {
     observer.observe(viewport);
     return {
         get active() { return points.size>0; },
+        // Normalised source coordinates. Fit a suggested area while
+        // keeping the image inside the same zoom and pan bounds as touch.
+        focus(cx,cy,sw,sh) {
+            if (points.size || locked()) return;
+            const fit=Math.min(width/w,height/h);
+            const next=Math.min(width/(sw*w),height/(sh*h))/fit;
+            position(next,{x:cx*w,y:cy*h});
+        },
         dispose() {
             observer.disconnect();
             points.clear();
-            loupe.width=loupe.height=1;
+            if (loupe) loupe.width=loupe.height=1;
         },
     };
 }

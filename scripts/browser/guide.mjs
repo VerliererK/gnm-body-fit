@@ -79,6 +79,31 @@ export function panel(title, html, kind = '') {
     return body;
 }
 
+// While inspecting or retaking, the header and Escape return to the pair.
+// Only the review panel itself should offer to discard accepted shots.
+export function backToPair(back) {
+    const modal = $('modal');
+    const header = modal.querySelector('.modal-head');
+    const button = header.querySelector('.close');
+    const icon = button.querySelector('[data-icon]');
+    function navigate(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        back();
+    }
+    button.dataset.label = 'backToPair';
+    icon.dataset.icon = 'back';
+    localize(header);
+    button.addEventListener('click',navigate);
+    modal.addEventListener('cancel',navigate);
+    return () => {
+        button.removeEventListener('click',navigate);
+        modal.removeEventListener('cancel',navigate);
+        button.dataset.label = icon.dataset.icon = 'close';
+        localize(header);
+    };
+}
+
 export function showGuide(first = 'setup', take) {
     const tabs = ['setup', 'front', 'side'];
     const data = [

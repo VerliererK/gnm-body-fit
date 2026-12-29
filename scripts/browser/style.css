@@ -44,6 +44,7 @@ button {
     transition: background .17s, border-color .17s, color .17s, transform .17s;
 }
 button:active:not(:disabled) { transform: scale(.98); }
+button[aria-pressed] { transition-property: transform; }
 button:disabled { cursor: default; }
 button[aria-pressed="true"], button.primary {
     color: white;
@@ -436,9 +437,12 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .selfie p { font-size: .91rem; }
 .selfie .hint { font-size: .84rem; }
 .selfie .notice { margin-bottom: 10px; }
+.pair-method { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pair-method button { min-height: 43px; }
+#pair-how { margin-block: 9px; color: var(--deep); }
 .sound-options { margin: 12px 0; background: var(--tint); border-radius: 12px; padding: 2px 11px; }
 .selfie .signals { display: flex; gap: 9px; align-items: center; min-height: 42px; padding-block: 8px; color: var(--green); cursor: pointer; }
-.signals + .signals { border-top: 1px solid #cddfd3; }
+.signals:not([hidden]) + .signals { border-top: 1px solid #cddfd3; }
 .signals input { flex: none; width: 19px; height: 19px; margin: 0; }
 .pair-previews { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px; margin: 14px 0; }
 .pair-previews > div > img, .pair-shot { width: 100%; height: clamp(104px, 23dvh, 205px); background: #ecf3ec; border-radius: 13px; display: block; object-fit: contain; }
@@ -448,7 +452,22 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .review-pair { text-align: center; }
 .pair-shot { height: clamp(156px, 39dvh, 334px); overflow: hidden; }
 .pair-shot canvas, .pair-shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.review-pair button { font-size: .86rem; width: 100%; padding: 6px; }
+.review-pair [data-repeat] { font-size: .86rem; width: 100%; padding: 6px; }
+button.pair-shot { width: 100%; padding: 0; position: relative; border: 0; }
+button.pair-shot span {
+    position: absolute;
+    right: 5px;
+    top: 5px;
+    border-radius: 8px;
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    background: #102826e6;
+    padding: 5px 7px;
+    color: white;
+    font-size: .77rem;
+}
+button.pair-shot i { width: 14px; height: 14px; }
 #pair-camera { gap: 6px; font-weight: 650; }
 #pair-practice { text-decoration: underline; text-underline-offset: 4px; }
 #pair-practice + .sound-options { margin-top: 3px; }
@@ -546,6 +565,7 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 @media (orientation: landscape) and (max-height: 500px) {
     .selfie .pair-content { display: grid; gap: 6px 18px; grid-template-columns: 1fr 1fr; align-items: center; }
     .selfie .pair-previews { grid-area: 1/1/6/2; align-self: start; margin: 0; }
+    .selfie .pair-content > :not(.pair-previews) { grid-column: 2; }
     .selfie .pair-content p { font-size: .8rem; line-height: 1.4; }
     .selfie .pair-content .hint { font-size: .74rem; }
     .selfie .sound-options { margin: 0; }
@@ -575,7 +595,22 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 }
 .edit-preview:active { cursor: grabbing; }
 .edit-preview.paint { cursor: crosshair; }
-#painting { position: absolute; top: 0; left: 0; max-width: none; }
+#painting, #shot-preview canvas { position: absolute; top: 0; left: 0; max-width: none; }
+.shot-review #modal-body { grid-template-rows: minmax(150px,1fr) auto; }
+#shot-preview { background: #162e2c; }
+.shot-review .shot-parts { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; margin-top: 0; }
+.shot-review .shot-parts button { padding-inline: 3px; font-size: .86rem; }
+.shot-review .shot-zoom { border-top: 1px solid var(--line); gap: 4px; margin-top: 7px; }
+.shot-zoom small { color: var(--muted); margin-right: auto; }
+.shot-zoom button { min-width: 42px; }
+#shot-reset { min-width: 54px; }
+#shot-tip { font-size: .88rem; min-height: 3.1em; line-height: 1.45; margin-top: 10px; }
+.shot-review .modal-actions { margin-top: 6px; flex-wrap: nowrap; gap: 7px; }
+.shot-review .modal-actions button { padding-inline: 8px; flex: 1; }
+@media (max-width: 370px) {
+    .shot-review .shot-parts button { font-size: .78rem; }
+    #shot-tip { font-size: .8rem; }
+}
 #loupe {
     position: absolute;
     width: min(102px,35%);
@@ -941,6 +976,7 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
     }
     .editing .hint { display: none; }
     .edit-controls { align-self: center; }
+    .shot-controls { align-self: center; }
     .editing .modal-actions button { min-height: 42px; padding: 6px; }
     .editing .toolbar button { font-size: .8rem; padding: 6px 3px; gap: 3px; }
     .editing .zoom-row { grid-template-columns: 38px 47px 38px repeat(2,minmax(0,1fr)); }

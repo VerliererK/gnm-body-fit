@@ -14,7 +14,7 @@ Open the browser app on a phone or computer to take photos, choose images or try
 
 1. Open the [English app](https://verliererk.github.io/gnm-body-fit/?lang=en). Select **Try a sample** to fit the public BodyM silhouettes. Use the adjacent arrow to try background removal on COMFI photos.
 2. For your own photos, enter barefoot height in cm. Weight in kg is optional. Select **See guide** and set the phone level at waist height about 3–4 m away.
-3. For a hands-free session, choose **Take both** → **Open camera** → **Start pair**. Face the camera and turn 90° in place after two quick beeps. You can also take individual shots or choose existing images. Review both masks against the originals.
+3. For a hands-free session, choose **Take both** → **Open camera** → **Start pair**. Face the camera and turn 90° in place after two quick beeps. You can also take individual shots or choose existing images. Select **Inspect** to check the photos before accepting. Then review both masks against the originals.
 4. Select **Build 3D model** and choose a girth to locate it. Open **Outlines** to check the front and side views. Zoom in, compare the original photos or **Move the tape** to a different height. Download GLB, OBJ, CSV or JSON before clearing the session.
 
 First use downloads about 106 MB for photos or 56 MB for binary or transparent inputs. Live tips use about 21 MB on first use, sharing about 15 MB with photo processing. **Offline access** lets you download all public assets (about 114 MB) over Wi-Fi. You can pause and resume from the last verified file. Wait for confirmation before disconnecting. The browser may evict caches under storage pressure or when clearing site data. When an update is available, save the results you want to keep, close all GNM Body Fit tabs and reopen the site.
@@ -67,9 +67,14 @@ After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/sample
 
 Before your first session, select **Take both** → **Practice for 12 s · Camera off**. Follow the footprints to rehearse the turn and listen for the countdown, turn and finish signals. Replay or mute the demo at any time. It needs no camera access or model download.
 
-With **Take both**, mark your spot on the floor and keep the phone in one place. Each pose starts its own three-second countdown once you are steady. After two quick beeps, turn in place. The app can guide you back to your spot if you move too far while turning. One long beep means both photos are ready. If a local voice is available, select **Add on-device voice guidance** to hear posture prompts. Check both photos and retake either before accepting. A helper can also take individual shots.
+With **Take both**, mark your spot on the floor and keep the phone in one place. Turn in place after two quick beeps or when you see **Turn 90°**. One long beep means both photos are ready. If a local voice is available, select **Add on-device voice guidance**. A helper can also take individual shots.
 
-If you look small at your mark, face the camera and stand still in the centre. The app can crop both shots by the same amount. Cropping cannot add detail or correct perspective. Check that your head, hands and feet are clear and fully visible. To keep the full frame, uncheck **Auto-crop the centre if you look small** before opening the camera.
+- **Steady** is the default. Each pose starts its own three-second countdown once you are steady. The app can guide you back to your spot if you move too far while turning.
+- If the camera has trouble recognising your pose, choose **Timer**. Select **Start timer** to take the front photo in 10 seconds and the side photo 8 seconds later. Check your position and margins first. This mode skips pose checks and auto-cropping.
+
+Before accepting, select **Inspect** on either photo. Check the space above your head, gaps at your waist, shoulder and hip rotation, and heel alignment. Pinch and drag to look closer, or retake just that photo. The back arrow returns to the review with your original shots. Closing the review discards the pair.
+
+If you look small at your mark, face the camera and stand still in the centre. **Steady** can crop both shots by the same amount. Cropping cannot add detail or correct perspective. Check that your head, hands and feet are clear and fully visible. To keep the full frame, uncheck **Auto-crop the centre if you look small** before opening the camera.
 
 **Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.
 

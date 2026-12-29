@@ -4,7 +4,7 @@ import { panel } from './guide.mjs';
 import { turnDiagram } from './diagrams.mjs';
 import { Signals } from './signals.mjs';
 
-export function practice(sound,voice,back) {
+export function practice(sound,voice,back,timed=false) {
     const phases=[
         {
             label:t('front'),
@@ -24,7 +24,10 @@ export function practice(sound,voice,back) {
         {
             label:say('完成','Done'),
             title:say('示範結束','Practice complete'),
-            cue:say('實拍時，每張都會等站穩再倒數。拍完可以只重拍其中一張。','During capture, each countdown waits for a steady pose. You can retake either photo.'),
+            cue:timed
+                ? say('定時實拍時，10 秒拍正面，轉身後再拍側面。兩張相隔 8 秒，不檢查姿勢。',
+                    'The real timer takes the front at 10 s and the side 8 s later, without pose checks.')
+                : say('實拍時，每張都會等站穩再倒數。拍完可以只重拍其中一張。','During capture, each countdown waits for a steady pose. You can retake either photo.'),
         },
     ];
     const body=panel(say('連拍示範 · 相機關閉','Practice · Camera off'),`

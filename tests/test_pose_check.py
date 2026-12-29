@@ -8,13 +8,13 @@ import numpy as np
 from PIL import Image
 from threadpoolctl import threadpool_limits
 
-from gnm_pose_check import FRAME, SEED, cases, summarize
+from gnm_pose_check import FRAME, LENSES, SEED, capture_summary, cases, summarize
 
 
-def extent(sample):
+def extent(sample, frame=FRAME):
     raw = base64.b64decode(sample["image"], validate=True)
     with Image.open(io.BytesIO(raw)) as img:
-        assert img.size == FRAME
+        assert img.size == frame
         data = np.array(img)
     assert set(np.unique(data)) == {0, 255}
     rows, columns = np.where(data != 0)
@@ -48,3 +48,49 @@ class PoseCheckTest(unittest.TestCase):
         self.assertEqual(counts["side/guided"]["clear"], 1)
         self.assertEqual(counts["side/guided"]["total"], 5)
         self.assertEqual(counts["side/guided"]["cues"]["turnSide"], 2)
+
+    def test_camera_focal_length_and_original_margins(self):
+        with threadpool_limits(limits=1, user_api="blas"):
+            for lens, (frame, _) in LENSES.items():
+                front, side = list(cases(SEED, lens))[:2]
+                self.assertTrue(front["crop"])
+                for sample in (front, side):
+                    height, width = extent(sample, frame)
+                    self.assertGreater(height, 280)
+                    self.assertGreater(sample["margin"], 0)
+                    self.assertLessEqual(sample["margin"], 0.5 * (1 - height / frame[1]) + 1e-8)
+                    self.assertLessEqual(sample["margin"], 0.5 * (1 - width / frame[0]) + 1e-8)
+                if lens != "landscape":
+                    self.assertLess(extent(front, frame)[0], frame[1] * 0.6)
+
+    def test_accepted_pairs_use_both_views_with_unclipped_margins(self):
+        rows = [
+            {
+                "case": "guided",
+                "view": view,
+                "seed": seed,
+                "cue": issue,
+                "margin": margin,
+                "zoom": zoom,
+            }
+            for seed, view, issue, margin, zoom in [
+                (1, "front", None, 0.06, 1.8),
+                (1, "side", None, 0.12, 1.8),
+                (2, "front", None, 0.02, 1.0),
+                (2, "side", "turnSide", 0.02, 1.0),
+                (3, "front", "cropped", 0.0, 1.0),
+                (3, "side", None, 0.03, 1.0),
+            ]
+        ]
+        self.assertEqual(
+            capture_summary(rows),
+            {
+                "pairs": 3,
+                "clear_pairs": 1,
+                "cropped_pairs": 1,
+                "min_margin": 0.06,
+                "touches_edge": 0,
+            },
+        )
+        rows[0]["margin"] = -0.02
+        self.assertEqual(capture_summary(rows)["touches_edge"], 1)

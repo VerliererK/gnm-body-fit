@@ -5,17 +5,28 @@ import { localVoice } from './spoken.mjs';
 import { panel } from './guide.mjs';
 import { camera } from './capture.mjs';
 import { practice } from './practice.mjs';
+import { reviewShot } from './shot-review.mjs';
 
 const slots = ['front','side'];
 
 export function selfie(confirm, takeOne, choose) {
-    let sound = true, voice = null, autoCrop = true;
+    let sound = true, voice = null, autoCrop = true, timed = false;
+    // Focus presets follow their exact shutter frame, including on retakes.
+    const marks=new WeakMap();
+    function remember(photo,{cx,y,h},facing) {
+        marks.set(photo,{cx:facing==='user'?1-cx:cx,y,h});
+    }
     const onSound = enabled => { sound = enabled; };
     function prepare(reason = '') {
         const body = panel(t('selfie'), `
           <div class="pair-scroll">
           <p class="notice" id="pair-reason" hidden></p>
           <div class="pair-content">
+          <div class="pair-method" role="group" aria-label="${say('拍攝方式','Capture method')}">
+            <button class="subtle" id="pair-steady" aria-describedby="pair-how">${say('站穩拍','Steady')}</button>
+            <button class="subtle" id="pair-timed" aria-describedby="pair-how">${say('定時拍','Timer')}</button>
+          </div>
+          <p id="pair-how" role="status"></p>
           <p>${say('手機固定在腰部高度，鏡頭保持水平。站在約 3–4 m 外，兩張都在同一處拍。','Secure the phone level at waist height. Stand about 3–4 m away for both photos.')}</p>
           <div class="pair-previews">
             ${slots.map((view,i)=>`<div>
@@ -24,7 +35,6 @@ export function selfie(confirm, takeOne, choose) {
               <p>${t(view+'Tip')}</p>
             </div>`).join('')}
           </div>
-          <p>${say('按「開始連拍」再入鏡。站穩後每張倒數 3 秒。','Press Start pair, then step into view. Hold each pose for a 3-second countdown.')}</p>
           <button id="pair-practice" class="link"><i data-icon="play"></i>${say('先看 12 秒示範，不開相機','Practice for 12 s · Camera off')}</button>
           <div class="sound-options">
           <label class="signals"><input type="checkbox" id="pair-crop" ${autoCrop?'checked':''}>
@@ -38,7 +48,7 @@ export function selfie(confirm, takeOne, choose) {
              <span>${say('加上本機語音指引','Add on-device voice guidance')}</span>
           </label>
           </div>
-          <p class="hint">${say('連拍會在裝置上檢查姿勢，首次約 21 MB。可取消或單獨重拍，確認後才使用。','On-device pose checks use about 21 MB on first use. Retake either before confirming.')}</p>
+          <p class="hint">${say('可取消或單獨重拍，確認後才使用。','Cancel or retake either photo before confirming.')}</p>
           </div>
           </div>
           <div class="modal-actions">
@@ -50,6 +60,20 @@ export function selfie(confirm, takeOne, choose) {
             $('pair-reason').textContent = reason;
         }
         const audio = $('pair-audio'), speech = $('pair-voice');
+        const select = useTimer => {
+            timed = useTimer;
+            $('pair-steady').setAttribute('aria-pressed',String(!timed));
+            $('pair-timed').setAttribute('aria-pressed',String(timed));
+            $('pair-crop').closest('label').hidden = timed;
+            $('pair-how').textContent = timed
+                ? say('按「開始定時」後，10 秒拍正面，再過 8 秒拍側面。不檢查姿勢，不自動取景。',
+                    'Press Start timer for a front photo in 10 s and a side photo 8 s later. No pose checks or auto-crop.')
+                : say('按「開始連拍」再入鏡。每張站穩後倒數 3 秒。首次姿勢檢查約 21 MB。',
+                    'Press Start pair, then step into view. Hold each pose for a 3-second countdown. First pose check uses about 21 MB.');
+        };
+        $('pair-steady').onclick = () => select(false);
+        $('pair-timed').onclick = () => select(true);
+        select(timed);
         const synth = globalThis.speechSynthesis;
         const find = () => {
             const available = globalThis.SpeechSynthesisUtterance && localVoice(english);
@@ -73,12 +97,13 @@ export function selfie(confirm, takeOne, choose) {
                 sound=enabled;
                 prepare(reason);
                 $('pair-practice').focus({preventScroll:true});
-            });
+            },timed);
         };
         $('pair-single').onclick = () => { release(); takeOne(); };
         $('pair-start').onclick = () => {
             release();
-            camera('front',{ sequence: review, autoCrop, sound, onSound, voice, choose, back: () => prepare() });
+            camera('front',{ sequence: review, remember, timed, autoCrop: autoCrop && !timed,
+                sound, onSound, voice, choose, back: () => prepare() });
         };
         body.scrollTop = 0;
     }
@@ -93,7 +118,11 @@ export function selfie(confirm, takeOne, choose) {
           <p>${framing.zoom>1 ? `<strong>${say('中央取景','Centre crop')} ${framing.zoom}×</strong> · ` : ''}${say('確認頭、手、腳都入鏡。正面肩髖正對鏡頭，腰側留空。側身轉滿 90°，腳跟對齊。','Check head, hands and feet. Face the camera squarely with gaps by your waist. Turn 90° and align heels for the side.')}</p>
           <div class="pair-previews review-pair">
             ${slots.map(view=>`<div>
-              <div class="pair-shot" id="shot-${view}"></div>
+              ${photos[view]
+                ? `<button class="pair-shot" id="shot-${view}" aria-label="${t(view+'Title')} · ${say('放大檢查','Inspect photo')}">
+                     <span><i data-icon="expand"></i>${say('放大','Inspect')}</span>
+                   </button>`
+                : `<div class="pair-shot" id="shot-${view}"><img src="side.svg" alt=""></div>`}
               <h3>${t(view+'Title')}</h3>
               <button class="subtle" data-repeat="${view}"><i data-icon="camera"></i>${photos[view]?say('重拍','Retake'):say('補拍','Take photo')}</button>
             </div>`).join('')}
@@ -112,16 +141,21 @@ export function selfie(confirm, takeOne, choose) {
         for (const view of slots) {
             const photo = photos[view];
             const slot = $('shot-'+view);
-            if (photo) slot.append(photo);
-            else slot.innerHTML = '<img src="side.svg" alt="">';
             const button = body.querySelector('[data-repeat="'+view+'"]');
             button.setAttribute('aria-label',button.textContent+' · '+t(view+'Title'));
             button.onclick = () => camera(view,{
                 accept: (canvas,next) => review({...photos,[view]:canvas},null,next),
                 back: () => review(photos,reason,framing),
-                framing,
-                sound, onSound, voice, steady: !reason,
+                framing, remember,
+                sound, onSound, voice, steady: !timed && !reason,
             });
+            if (photo) {
+                slot.prepend(photo);
+                slot.onclick=()=>reviewShot(view,photo,marks.get(photo),()=>{
+                    review(photos,reason,framing);
+                    $('shot-'+view).focus();
+                },button.onclick);
+            }
         }
         $('pair-confirm').onclick = () => {
             $('modal').close();

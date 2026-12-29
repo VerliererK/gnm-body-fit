@@ -1,4 +1,5 @@
 import { $, say, t } from './language.mjs';
+import { backToPair } from './guide.mjs';
 import { frame, previewJobs } from './jobs.mjs';
 import { cue, drawPose, promptFor, showView, viewfinder } from './viewfinder.mjs';
 import { Signals } from './signals.mjs';
@@ -10,6 +11,8 @@ let active;
 export function stopCamera() { active?.(); }
 
 function failure(reason) {
+    if (reason === 'Interrupted')
+        return say('畫面暫停或方向改變，定時拍已停止。請固定手機再試。','Video paused or rotated. The timer stopped. Secure the phone and retry.');
     if (['NotAllowedError','SecurityError'].includes(reason))
         return say('相機權限未開啟。可在瀏覽器的網站設定允許相機，或直接選照片。', 'Allow camera access in site settings or choose an existing photo.');
     if (reason === 'Hidden' || reason === 'Ended')
@@ -21,7 +24,7 @@ function failure(reason) {
 
 export function camera(view, options) {
     stopCamera();
-    const { sequence, accept, choose, back, sound } = options;
+    const { sequence, accept, choose, back, sound, timed } = options;
     const body = viewfinder(view, options);
     const video = body.querySelector('video');
     const frameBox = body.querySelector('.camera-frame');
@@ -55,12 +58,18 @@ export function camera(view, options) {
         crop?.reset();
         auto?.reset();
     }
-    let auto, preview, autoLimit, front;
+    let auto, preview, autoLimit, front, timing;
     let reference = options.framing?.reference;
     let orientation = 0;
     if (sequence || options.steady) timer.value = 'auto';
     const selected = () => timer.value === 'auto';
     function timerText() {
+        if (timed) {
+            $('live-note').textContent = say('定時拍不檢查姿勢。請先確認頭、手、腳都入鏡。',
+                'No pose checks. Include your head, hands and feet.');
+            shoot.querySelector('span').textContent = say('開始定時','Start timer');
+            return;
+        }
         if (sequence) {
             $('live-note').textContent = say('站穩後自動倒數。正面拍好後，請原地轉 90°。',
                 'Hold still for the countdown. After the front photo, turn 90° in place.');
@@ -90,6 +99,7 @@ export function camera(view, options) {
         frameBox.style.height = Math.floor(video.videoHeight * scale) + 'px';
     }
     const clock = new PreviewClock(video, () => {
+        if (timing && !disposed) { showFailure('Interrupted'); return; }
         if (disposed || !scanning) return;
         crop?.reset();
         auto?.reset();
@@ -100,6 +110,7 @@ export function camera(view, options) {
     const observer = new ResizeObserver(fitFrame);
     observer.observe(area);
     video.onresize = () => {
+        if (timing && !disposed) { showFailure('Interrupted'); return; }
         orientation++;
         crop?.reset();
         fitFrame();
@@ -128,6 +139,8 @@ export function camera(view, options) {
         feedback.classList.remove('ready');
         feedback.textContent = enabled
             ? say('準備即時提醒，首次需下載約 21 MB…','Preparing live tips. First download is about 21 MB…')
+            : timed ? say('10 秒拍正面，再過 8 秒拍側面。看到「原地轉 90°」或聽見快速兩聲再轉身。',
+                'Front in 10 s, side 8 s later. Wait for “Turn 90°” or two quick beeps to turn.')
             : sequence ? say('固定手機，按「開始連拍」後再退到畫面中央。','Secure the phone. Press Start pair and step into the centre.')
             : say('頭頂、腳底靠近兩條橫線。可選「站穩拍」自拍。', 'Frame head and feet near the lines. Choose Steady for hands-free capture.');
         if (enabled) clock.schedule(0,()=>inspect(generation));
@@ -216,7 +229,9 @@ export function camera(view, options) {
                 if (sample.direction==='side' && !sample.issue)
                     reticle.querySelector('img').classList.toggle('mirror',(p.facing>0)===(facing==='user'));
             }
-            drawPose(landmarks,guide,facing,pose,width,height,sample.issue);
+            // A tiny figure may have a reliable outline but unreliable
+            // left/right limbs. Draw the box alone until framing is usable.
+            drawPose(landmarks,guide && sample.h>=.60,facing,pose,width,height,sample.issue);
             if (armed && armed === auto) {
                 const remaining = armed.update(sample,time);
                 if (remaining === 0 && candidate) { photograph(candidate,sample); return; }
@@ -235,7 +250,10 @@ export function camera(view, options) {
                 count.hidden = true;
             }
             if (['runtime','network','integrity','worker','simdRequired'].includes(err.code)) {
-                const text = say('即時提醒暫時無法使用，仍可手動拍照。','Live tips unavailable. You can still take photos manually.');
+                const text = sequence && !front
+                    ? say('即時提醒暫時無法使用。可選「定時拍」連拍兩張，或改拍單張。',
+                        'Live tips unavailable. Choose Timer to take both or take a single photo.')
+                    : say('即時提醒暫時無法使用，仍可手動拍照。','Live tips unavailable. You can still take photos manually.');
                 if (auto) normalTimer(text);
                 else {
                     setLive(false);
@@ -249,6 +267,8 @@ export function camera(view, options) {
     }
     function stopCountdown() {
         screen.release();
+        if (timing) clock.cancel();
+        timing = false;
         clearInterval(counter);
         clearTimeout(autoLimit);
         counter = auto = null;
@@ -314,19 +334,56 @@ export function camera(view, options) {
             if (id === streamId && !disposed) showFailure(err.name);
         }
     }
+    // A fixed timer is opt-in. Count on fresh video frames so that a
+    // suspension or a frozen stream cannot silently take a stale photo.
+    function timedPair() {
+        timing = true;
+        const seconds = view === 'front' ? 10 : 8;
+        let last = performance.now(), displayed;
+        const deadline = last+seconds*1000;
+        if (!front) feedback.innerHTML = say('<strong>正對鏡頭</strong>雙臂微張，腰側留空，雙腳與髖同寬。',
+            '<strong>Face camera</strong>Open your arms slightly. Keep feet hip-width apart.');
+        function tick() {
+            if (!timing || disposed || !playing || document.hidden) return;
+            const now = performance.now();
+            if (now-last>1400) { showFailure('Interrupted'); return; }
+            last = now;
+            const remaining = Math.ceil((deadline-now)/1000);
+            if (remaining<=0) {
+                let next;
+                try { next = frame(video,1800); }
+                catch { showFailure('Empty'); return; }
+                photograph(next);
+                return;
+            }
+            if (remaining!==displayed) {
+                if (front && remaining<=5 && displayed>5) {
+                    feedback.innerHTML = say('<strong>保持側身</strong>腳跟對齊，雙手放鬆，視線朝身體前方。',
+                        '<strong>Hold side pose</strong>Align heels, relax arms and look ahead.');
+                }
+                displayed = remaining;
+                count.hidden = false;
+                count.textContent = remaining;
+                if (remaining<=3) signals.play();
+            }
+            clock.schedule(40,tick);
+        }
+        tick();
+    }
     function arm() {
         screen.hold();
         meter.available(false);
-        clearTimeout(autoLimit);
-        auto = new SteadyShot();
-        autoLimit = setTimeout(()=>normalTimer(sequence
-            ? say('未能確認姿勢，可再試一次或改用一般倒數。','Could not confirm the pose. Try again or use the regular timer.')
-            : say('這次未能確認姿勢，已切回 10 秒倒數。按拍照再試。',
-                'Could not confirm the pose. Switched back to a 10-second timer. Press Camera to try again.')
-        ),90000);
         body.classList.add('hands-free');
         $('flip').disabled = timer.disabled = live.disabled = true;
         shoot.querySelector('span').textContent = t('cancel');
+        if (timed) { timedPair(); return; }
+        clearTimeout(autoLimit);
+        auto = new SteadyShot();
+        autoLimit = setTimeout(()=>normalTimer(sequence
+            ? say('未能確認姿勢，可再試一次或選「定時拍」。','Could not confirm the pose. Retry or choose Timer.')
+            : say('這次未能確認姿勢，已切回 10 秒倒數。按拍照再試。',
+                'Could not confirm the pose. Switched back to a 10-second timer. Press Camera to try again.')
+        ),90000);
         if (!scanning) setLive(true);
     }
     function endPair(reason, side) {
@@ -340,18 +397,19 @@ export function camera(view, options) {
             endPair(null,candidate);
             return;
         }
-        // Reuse the camera and the loaded pose model. A fresh stability gate
-        // rejects any front view and movement during the turn.
+        // Keep one camera. Start a new countdown or stability check.
         front = candidate;
         view = 'side';
+        restoreClose = backToPair(returnToPair);
         showView(view,true);
         signals.play('turn');
         if (signals.enabled) signals.guide.announce(t('turnCue'));
-        arm();
         landmarks.hidden = box.hidden = direction.hidden = count.hidden = true;
         feedback.classList.add('ready');
         feedback.innerHTML = say('<strong>原地轉 90°</strong>正面已拍好。肩髖一起轉，雙手放鬆。',
             '<strong>Turn 90°</strong>Front done. Turn shoulders and hips together. Relax your arms.');
+        arm();
+        if (timed) return;
         const ticket = ++generation;
         clock.schedule(3200,()=>inspect(ticket));
     }
@@ -366,6 +424,7 @@ export function camera(view, options) {
         if (view === 'front') reference = sample && {
             cx:sample.cx, h:sample.h, aspect:sample.aspect, lower:sample.lower, facing,
         };
+        if (candidate && sample) options.remember?.(candidate,sample,facing);
         if (sequence) { nextView(candidate); return; }
         stopCountdown();
         setLive(false);
@@ -385,14 +444,14 @@ export function camera(view, options) {
         $('accept').focus({preventScroll:true});
     }
     shoot.onclick = () => {
-        if (auto) {
+        if (auto || timing) {
             if (front) { endPair(); return; }
             stopCountdown();
             setLive(false);
             return;
         }
         if (counter) { stopCountdown(); return; }
-        if (selected()) {
+        if (sequence || selected()) {
             signals.start();
             if (signals.enabled) signals.guide.announce(view === 'front'
                 ? t('faceCue')
@@ -452,6 +511,7 @@ export function camera(view, options) {
         accept(canvas,{zoom,facing,reference});
     };
     $('file-instead').onclick = () => {
+        if (front) { endPair(); return; }
         dispose();
         if (back) back();
         else { $('modal').close(); choose(); }
@@ -461,9 +521,21 @@ export function camera(view, options) {
         choose();
     };
     $('reconnect').onclick = connect;
+    // Leaving a side capture or a single retake should not discard a
+    // checked front photo. The review panel offers the discard action.
+    const modal = $('modal');
+    let restoreClose = options.framing && backToPair(returnToPair);
+    function returnToPair() {
+        if (front) endPair();
+        else { dispose(); back(); }
+    }
+    function onClose() {
+        if (!modal.open) dispose();
+    }
     function dispose(finish = false) {
         if (disposed) return;
         disposed = true;
+        timing = false;
         body.classList.remove('hands-free');
         generation++;
         clearInterval(counter);
@@ -476,12 +548,13 @@ export function camera(view, options) {
         front = null;
         signals.close(finish === true);
         document.removeEventListener('visibilitychange',hidden);
-        $('modal').removeEventListener('close',dispose);
+        restoreClose?.();
+        modal.removeEventListener('close',onClose);
         frozen?.remove();
         active = null;
     }
     active = dispose;
     document.addEventListener('visibilitychange',hidden);
-    $('modal').addEventListener('close',dispose);
+    modal.addEventListener('close',onClose);
     connect();
 }

@@ -79,6 +79,7 @@ const words = {
     offline: ['離線使用', 'Offline access'],
     sources: ['資料與授權', 'Credits & licences'],
     close: ['關閉', 'Close'],
+    backToPair: ['回到確認', 'Back to review'],
     busyHint: ['照片只在此裝置處理，請保持本頁開啟。', 'Processing on this device. Keep this page open.'],
     cancel: ['取消', 'Cancel'],
     next: ['下一步', 'Continue'],
