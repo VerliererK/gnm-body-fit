@@ -65,7 +65,9 @@ After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/sample
 
 ## Taking the photos
 
-Before your first session, select **Take both** → **Practice for 12 s · Camera off**. Follow the footprints to rehearse the turn and listen for the countdown, turn and finish signals. Replay or mute the demo at any time. It needs no camera access or model download.
+Before your first session, select **Take both** → **Practice for 12 s · Camera off**. Follow the footprints to rehearse the turn and listen for the countdown, turn and finish signals. You can pause, resume, replay or mute the demo. It needs no camera access or model download.
+
+For help with the angle, open **Line up a 90° turn**. Use tile seams or flat tape to mark a cross between your feet. Aim one line at the camera. After turning, point your toes along the other line and look straight ahead at a spot at eye level.
 
 With **Take both**, mark your spot on the floor and keep the phone in one place. Turn in place after two quick beeps or when you see **Turn 90°**. One long beep means both photos are ready. If a local voice is available, select **Add on-device voice guidance**. A helper can also take individual shots.
 

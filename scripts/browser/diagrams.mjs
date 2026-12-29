@@ -63,9 +63,27 @@ function feet(index,practice=false) {
 export function turnDiagram() {
     return `<svg viewBox="10 -11 92 88" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="56" cy="26" r="32" stroke="#bdd3c6" stroke-dasharray="2 3"/>
+        <path d="M56 -6V53M24 26H88" stroke="#809d93" stroke-width="1.5"/>
+        <circle cx="56" cy="26" r="2.5" fill="#a45120"/>
         ${feet(0,true)}
         <path class="turn-arc" d="M72 54A32 32 0 0 0 88 26L83 32M88 26L92 33" stroke="#a45120" stroke-width="2.2"/>
     </svg>`;
+}
+
+export function floorGuide() {
+    return `<details class="floor-guide">
+        <summary>${say('用地面十字對準 90°','Line up a 90° turn')}<i data-icon="down"></i></summary>
+        <div class="floor-info">
+        <p>${say('用地磚接縫或平貼的膠帶做十字。交點在兩腳之間，一條線指向鏡頭。',
+            'Use tile seams or tape to mark a cross between your feet. Point one line at the camera.')}</p>
+        <div class="floor-steps">
+          <figure>${turnDiagram()}<figcaption>1 · ${say('腳尖朝鏡頭','Face the camera')}</figcaption></figure>
+          <figure>${turnDiagram()}<figcaption>2 · ${say('腳尖朝左或右','Face left or right')}</figcaption></figure>
+        </div>
+        <p>${say('在側方選個與眼睛同高的目標。肩髖一起轉，腳尖順著橫線。平視目標，別回頭看手機。',
+            'Pick an eye-level spot along the other line. Turn shoulders, hips and toes to face it. Keep looking ahead.')}</p>
+        </div>
+    </details>`;
 }
 
 export function diagrams(view) {

@@ -1,5 +1,5 @@
 import { $, localize, say, t } from './language.mjs';
-import { diagrams } from './diagrams.mjs';
+import { diagrams, floorGuide } from './diagrams.mjs';
 
 const messages = {
     simdRequired: ['這張照片需要自動去背。請使用支援 WebAssembly SIMD 的新版瀏覽器，或選擇黑白剪影或透明背景圖。', 'This photo needs background removal. Use a browser with WebAssembly SIMD or choose a black-and-white silhouette or a transparent cutout.'],
@@ -73,6 +73,10 @@ export function panel(title, html, kind = '') {
     // Only static app markup and formatted numbers enter this function.
     body.innerHTML = html;
     localize(body);
+    const mark = body.querySelector('.floor-guide');
+    if (mark) mark.ontoggle = () => {
+        if (mark.open) mark.scrollIntoView({block:'nearest'});
+    };
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
     body.scrollTop = 0;
@@ -149,6 +153,7 @@ export function showGuide(first = 'setup', take) {
                 <ul class="checks">${item.tips.map(line=>`<li><i data-icon="check"></i>${line}</li>`).join('')}</ul></div>
             </div>
             ${diagrams(view)}
+            ${view==='front' ? '' : floorGuide()}
             <div class="notice">${item.avoid}</div>
             <p class="hint">${say('圖示只幫助對齊姿勢，不必讓體型和外框一致。', 'Match the pose. Your body shape can differ.')}</p>
             </div>

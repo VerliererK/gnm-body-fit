@@ -48,6 +48,15 @@ try {
         assert.match(await el('demo-shot').textContent(),view==='side'?/側面/:/正面/);
         await close();
     };
+    await click('guide');
+    await page.locator('.floor-guide summary').click();
+    assert.equal(await page.locator('.floor-guide figure').count(),2);
+    await snap('ground');
+    await page.locator('[data-tab="2"]').click();
+    await page.locator('.floor-guide summary').click();
+    assert.match(await el('modal-body').textContent(),/平視目標/);
+    await snap('ground-side');
+    await close();
     await upload('front');
     await guide('side');
     await card('front','compare').click();

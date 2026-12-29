@@ -48,20 +48,21 @@ export function practice(sound,voice,back,timed=false) {
         <button id="practice-audio" class="subtle" aria-label="${say('聲音','Sound')}">
             <i data-icon="speaker"></i><span>${say('聲音','Sound')}</span>
         </button>
+        <button id="practice-pause" class="outline">${say('暫停','Pause')}</button>
         <button id="practice-again" class="outline" hidden><i data-icon="reset"></i>${say('再看一次','Replay')}</button>
         <button id="practice-back" class="primary">${say('返回連拍設定','Back to setup')}</button>
       </div>`,'selfie practice');
     const box=$('practice'), countdown=$('practice-count'), again=$('practice-again');
-    const button=$('practice-audio'), tone=$('practice-tone');
+    const button=$('practice-audio'), tone=$('practice-tone'), pause=$('practice-pause');
     const signals=new Signals(button,sound,voice);
     const modal=$('modal');
-    let timer, stopped=false;
+    let timer, stopped=false, paused=false, secondNow=0;
     const tones=[say('倒數 · 每秒一聲','Countdown · 1 beep/s'),
         say('轉身 · 快速兩聲','Turn · 2 quick beeps'),
         say('倒數 · 每秒一聲','Countdown · 1 beep/s'),
         say('完成 · 一聲長音','Done · 1 long beep')];
     const describe=()=>{
-        tone.textContent=button.disabled ? t('audioUnavailable')
+        tone.textContent=paused ? say('已暫停','Paused') : button.disabled ? t('audioUnavailable')
             : signals.enabled ? tones[box.dataset.phase] : say('聲音已關閉','Sound off');
     };
     signals.onchange=describe;
@@ -80,13 +81,15 @@ export function practice(sound,voice,back,timed=false) {
         describe();
     }
     function tick(second) {
-        if (stopped || !modal.open || box!==$('practice')) return;
+        if (stopped || paused || !modal.open || box!==$('practice')) return;
+        secondNow=second;
         const count=second>=2 && second<5 ? 5-second : second>=9 && second<12 ? 12-second : 0;
         countdown.hidden=!count;
         countdown.textContent=count || '';
         if (count) signals.play();
         if (second===0) {
             show(0);
+            pause.hidden=false;
             again.hidden=true;
             signals.start();
             if (signals.enabled) signals.guide.announce(t('faceCue'));
@@ -101,6 +104,8 @@ export function practice(sound,voice,back,timed=false) {
             signals.guide.stop();
             signals.play('done');
             again.hidden=false;
+            if (document.activeElement===pause) again.focus({preventScroll:true});
+            pause.hidden=true;
             return;
         }
         timer=setTimeout(()=>tick(second+1),1000);
@@ -120,6 +125,21 @@ export function practice(sound,voice,back,timed=false) {
     function hidden() { if (document.hidden) leave(); }
     modal.addEventListener('close',stop);
     document.addEventListener('visibilitychange',hidden);
+    pause.onclick=()=>{
+        paused=!paused;
+        pause.textContent=paused ? say('繼續','Resume') : say('暫停','Pause');
+        describe();
+        // Keep the footprints and the spoken countdown at the same step.
+        const feet=box.querySelector('.turn-feet');
+        for (const motion of feet.getAnimations?.() || []) {
+            if (paused) motion.pause();
+            else motion.play();
+        }
+        if (paused) {
+            clearTimeout(timer);
+            signals.guide.stop();
+        } else timer=setTimeout(()=>tick(secondNow+1),1000);
+    };
     again.onclick=()=>{ $('practice-back').focus({preventScroll:true}); tick(0); };
     $('practice-back').onclick=leave;
     $('practice-back').focus({preventScroll:true});

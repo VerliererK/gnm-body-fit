@@ -3,6 +3,7 @@
 import { $, english, say, t } from './language.mjs';
 import { localVoice } from './spoken.mjs';
 import { panel } from './guide.mjs';
+import { floorGuide } from './diagrams.mjs';
 import { camera } from './capture.mjs';
 import { practice } from './practice.mjs';
 import { reviewShot } from './shot-review.mjs';
@@ -36,6 +37,7 @@ export function selfie(confirm, takeOne, choose) {
             </div>`).join('')}
           </div>
           <button id="pair-practice" class="link"><i data-icon="play"></i>${say('先看 12 秒示範，不開相機','Practice for 12 s · Camera off')}</button>
+          ${floorGuide()}
           <div class="sound-options">
           <label class="signals"><input type="checkbox" id="pair-crop" ${autoCrop?'checked':''}>
             <span>${say('人物偏小時，自動放大中央取景','Auto-crop the centre if you look small')}</span>
