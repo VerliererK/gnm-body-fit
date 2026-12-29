@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import time
 from datetime import datetime
+from itertools import batched
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -21,7 +22,15 @@ from gnm_paths import output_dir
 from gnm_photos import read_view
 from gnm_pipeline import reconstruct
 from gnm_wasm_assets import TARGET, WASM, build, sha256, write_calibration, write_json, write_model
-from gnm_wasm_parity import OTHER_CM, PRIMARY_CM, check_pairs, references, write_pairs
+from gnm_wasm_parity import (
+    OTHER_CM,
+    PRIMARY_CM,
+    check_pairs,
+    references,
+    simulation_cases,
+    write_cases,
+    write_pairs,
+)
 from gnm_weights import BODY
 
 LIMIT_MM = 0.003  # Pointwise 3D displacement, derived from test_identity_map's 3e-6 m.
@@ -142,7 +151,9 @@ def check_tapes(b, coords, measured):
         # The exported Python XZ paths are quantized to one micrometre.
         actual_xz = np.asarray(row["path_xz_m"])
         expected_xz = np.asarray(baseline["path_xz_m"])
-        distance = 1000 * max(path_error(actual_xz, expected_xz), path_error(expected_xz, actual_xz))
+        distance = 1000 * max(
+            path_error(actual_xz, expected_xz), path_error(expected_xz, actual_xz)
+        )
         if not np.isfinite(distance) or distance > LIMIT_MM:
             raise ValueError(f"水平皮尺路徑偏差 {distance:.6g} mm。")
     if not all(np.isfinite(d) and d <= LIMIT_MM for d in delta.values()):
@@ -213,15 +224,19 @@ def read_mesh(path, reference):
     return actual
 
 
-def evaluate(engine, folder, b, reference, pair_refs):
-    path = folder / "mesh.bin"
+def run_engine(engine, folder, warmup, repeats):
     runner = Path(__file__).with_suffix(".mjs")
     process = subprocess.run(
-        ["node", runner, folder, engine, str(WARMUP), str(REPEATS)],
+        ["node", runner, folder, engine, str(warmup), str(repeats)],
         check=True,
         stdout=subprocess.PIPE,
     )
-    stats = json.loads(process.stdout)
+    return json.loads(process.stdout)
+
+
+def evaluate(engine, folder, b, reference, pair_refs):
+    path = folder / "mesh.bin"
+    stats = run_engine(engine, folder, WARMUP, REPEATS)
     stats.update(summarize(stats.pop("times_ms")))
     actual = read_mesh(path, {**reference, **pair_refs[1]})
     stats["cases"] = compare(b, reference, actual, stats.pop("measured"))
@@ -250,6 +265,43 @@ def evaluate(engine, folder, b, reference, pair_refs):
     return stats
 
 
+def stress_test(folder, b, inputs, count, seed):
+    """Replay synthetic pairs in small batches without retaining gigabytes of meshes."""
+    results = {}
+    manifest = {
+        "parameters": {},
+        "coefficients_sha256": inputs["coefficients_sha256"],
+        "model_sha256": inputs["model_sha256"],
+    }
+    with TemporaryDirectory(dir=folder) as tmp:
+        scratch = Path(tmp)
+        for name in ("gnm_mesh.wasm", "model.bin", "calibration.bin"):
+            shutil.copyfile(folder / name, scratch / name)
+        for batch in batched(range(seed, seed + count), 4):
+            pairs = write_cases(scratch, simulation_cases(batch))
+            write_json(scratch / "parameters.json", {**manifest, "pairs": pairs})
+            refs = references(scratch, pairs)
+            stats = run_engine("node", scratch, 0, 0)
+            mesh = read_mesh(scratch / "mesh.bin", {"faces": b.faces, **refs[1]})
+            np.testing.assert_array_equal(mesh["faces"], b.faces)
+            results.update(check_pairs(b, refs, mesh, stats["pairs"]))
+            del refs, mesh, stats
+            print(
+                f"模擬身形 {batch[-1] - seed + 1}/{count}，累計 {len(results)} 次擬合", flush=True
+            )
+    write_json(folder / "stress_fits.json", results)
+    fits = results.values()
+    return {
+        "seed": seed,
+        "count": count,
+        "fits": len(results),
+        "different_steps": sum(v["steps"] != v["python_steps"] for v in fits),
+        "max_primary_cm": max(v["max_primary_cm"] for v in fits),
+        "max_all_cm": max(v["max_all_cm"] for v in fits),
+        "max_projection_px": max(max(v["projection_px"].values()) for v in fits),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", action="store_true", help="另以現有 Chromium 執行同一份 WASM")
@@ -257,7 +309,13 @@ def main():
     parser.add_argument(
         "--extended", action="store_true", help="另驗證第二組剪影、鏡像、模擬拍攝及純幾何模式"
     )
+    parser.add_argument(
+        "--stress", type=int, default=0, metavar="N", help="另用 Node.js 分批驗證 N 種模擬身形"
+    )
+    parser.add_argument("--seed", type=int, default=791071, help="模擬身形起始 seed")
     args = parser.parse_args()
+    if args.stress < 0 or args.seed < 0:
+        parser.error("--stress 和 --seed 請使用非負整數。")
     missing = [tool for tool in ("cargo", "rustc", "node") if shutil.which(tool) is None]
     if missing:
         parser.error(f"請先將 {', '.join(missing)} 加入 PATH，詳見 wasm/README.md。")
@@ -313,6 +371,9 @@ def main():
             report["same_mesh_bytes"] = (
                 report["node"]["mesh_sha256"] == report["chromium"]["mesh_sha256"]
             )
+        if args.stress:
+            report["stress"] = stress_test(folder, b, inputs, args.stress, args.seed)
+            print(f"批次驗證通過 {report['stress']}")
         write_json(folder / "report.json", report)
         folder.rename(dest)
     print(f"比對通過，結果在 {dest / 'report.json'}")

@@ -37,9 +37,22 @@ def _samples(views, info, extended):
 
 
 def write_pairs(folder, views, info, *, extended):
+    return write_cases(folder, _samples(views, info, extended), extended=extended)
+
+
+def simulation_cases(seeds):
+    from gnm_simulation import SCENES, synthetic_case
+
+    for seed in seeds:
+        for scene in SCENES:
+            pair, sizes, mass, _, _ = synthetic_case(seed, scene)
+            yield f"{seed}_{scene}", pair, 100 * sizes["height"], mass
+
+
+def write_cases(folder, cases, *, extended=False):
     pairs = []
     with (folder / "masks.bin").open("wb") as stream:
-        for key, data, height, mass in _samples(views, info, extended):
+        for key, data, height, mass in cases:
             jobs = []
             pair = {"key": key, "height_cm": height, "jobs": jobs}
             for view, image in zip(("front", "side"), data, strict=True):
@@ -138,7 +151,7 @@ def _arc_distance(points, line):
     return float(gap.min(axis=1).max())
 
 
-def projection_errors(actual, expected):
+def projection_errors(actual, expected, case=""):
     if not actual or (actual["width"], actual["height"]) != (expected["width"], expected["height"]):
         raise ValueError("投影畫布大小不符。")
     errors = {"image": 0.0, "outline": 0.0, "tape": 0.0}
@@ -152,7 +165,7 @@ def projection_errors(actual, expected):
                     errors["tape"], _arc_distance(measured, arc), _arc_distance(arc, measured)
                 )
     if max(errors.values()) > 0.1:
-        raise ValueError(f"輪廓或量測線投影差異超過 0.1 px，實際差異 {errors}")
+        raise ValueError(f"{case} 輪廓或量測線投影差異超過 0.1 px，實際差異 {errors}")
     return errors
 
 
@@ -212,7 +225,7 @@ def check_pairs(b, references, actual, results):
                 "max_target_error_m": prediction,
                 "max_parameter_error": _delta(fit["parameters"], baseline["parameters"]),
                 "max_camera_error": _delta(fit["cameras"], baseline["cameras"]),
-                "projection_px": projection_errors(fit["projection"], baseline["projection"]),
+                "projection_px": projection_errors(fit["projection"], baseline["projection"], key),
                 "steps": fit["steps"],
                 "python_steps": baseline["steps"],
                 "flags": fit["flags"],

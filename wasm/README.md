@@ -22,6 +22,7 @@ rustup target list --installed
 ```bash
 .venv/bin/python scripts/gnm_wasm.py --browser
 .venv/bin/python scripts/gnm_wasm.py --browser --simd --extended
+.venv/bin/python scripts/gnm_wasm.py --simd --stress 128
 ```
 
 每次通過會在 `outputs/evaluation/wasm/mesh_<時間戳>/` 留下獨立結果。失敗時以非零狀態結束。相關測試可分開執行，最後一行使用最近一次成功的結果。
@@ -48,6 +49,8 @@ node tests/wasm_smoke.mjs "$(printf '%s\n' outputs/evaluation/wasm/mesh_* | sort
 `bodym` 使用 [BodyM 第一組公開剪影](../examples/bodym/sample.json)、174 cm 和 56.7 kg，`bodym_height` 省略體重。Python 只讀通過摘要驗證的 `sample.json`、`front.png`、`side.png`，不讀掃描標註。`zero` 是全零向量，`synthetic` 以固定 seed 2026 產生。模型資產、生成網格與評估報告保留在 Git 以外。BodyM 範例與校正限非商業研究，授權見[第三方聲明](../models/licenses/NOTICE.md)。
 
 預設另做 2 次完整擬合。`--extended` 包括同一個人的第二組剪影、左右翻轉的側面、4 組[模擬拍攝](../scripts/gnm_simulation.py)及第一組的純幾何模式，均比較有、無體重，共 16 次。所有輸入的長寬、位移與任務順序見 `parameters.json` 的 `pairs`。
+
+額外的 `--stress N` 在 Node.js 以連續的 N 個 seed，分批跑正常引導、近拍、低機位、手臂貼身四種情境，分別輸入身高和身高加模擬體重。每種身形共 8 次擬合。預設從 791071 開始，`--stress 1 --seed 791165` 可重跑一個曾接近求解器收斂門檻的案例。程式將逐筆結果保存在 `stress_fits.json`，彙總寫入 `report.json` 的 `stress`。批次的中間遮罩及網格驗證後即釋放，避免佔用數 GB 的空間。模擬體重由封閉網格體積換算，只供測試輸入。
 
 [模型](../scripts/gnm_model.py) 的 `fit.x` 依序含 15 個 skeletal PCA 與 100 個 body 係數。SVD 方向可能因環境而異，請配對同一次輸出的基底與參數。工作台 `parameters.npz` 的 352 維 `identity` 由 `fit.x @ b.mapping` 得到，無法直接傳給這個介面。相機參數和體重不參與這一步。
 
@@ -79,6 +82,8 @@ const rows = body.torsoProfile(bounds); // 0.5 cm 間距，維度為 cm，path_x
 模組沒有 host imports。JS 用 Web Crypto 核對摘要，WASM 檢查格式、有限值與索引範圍。頂點和關節都是 `Float64Array` 的 XYZ 三元組，以 m 為單位，+Y 向上、+Z 向前。`body.faces` 和 `body.torsoEdges` 使用從 0 起算的 `Uint16Array`。每次呼叫都可能重用或擴展 WASM memory，保留網格、關節或索引時先 `.slice()`。每個案例鍵的前 37,105 列是頂點，後 64 列是關節。用 `np.load(..., allow_pickle=False)` 讀取。
 
 擬合後的 `projection` 與 [Python 投影](../scripts/gnm_projection.py) 共用 720 × 640 的座標系，左半為正面、右半為側面。`image_rect` 表示來源圖在畫布上的 `[x, y, width, height]`。`boundary` 是軀幹左右邊界，`lines` 將胸、參考腰、最細腰與臀圍各分為 `near`、`far` 兩段弧線。要投影自訂皮尺，將 `rows` 的截面還原成 `[x, height_cm / 100, z]` 點列後交給 `projectTape(path, view.camera)`。無法產生投影時仍能使用 3D 網格與量測結果。
+
+網格位移的輸入係數、基底和輸出位移以 f32 表示。WASM 內積使用 f64 累加，最後一次捨入至 f32。不同 BLAS 的 reduction 順序會影響 Python 最低幾個有效位，當相鄰兩步的成本改善接近門檻時，有可能影響停止步數。報告記錄兩邊的迭代次數，並檢驗實際輸出差異。
 
 `model.bin` 使用 little-endian 與 C 順序。開頭是 `GNM4` 及 11 個 `u32`，依序為版本 2、參數數量 P、頂點數 V、關節數 J、三角形數 F、皮膚頂點數、胯下頂點數和 4 組邊的數量。後續陣列按 [Rust Model](src/lib.rs) 排列。
 

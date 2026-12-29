@@ -76,6 +76,22 @@ class WasmTest(unittest.TestCase):
                     if name.startswith("bodym"):
                         self.assertAlmostEqual(float(np.ptp(coords[: len(b.base), 1])), 1.74, 6)
 
+    def test_stress_seeds_cover_all_camera_conditions_and_both_weight_modes(self):
+        with TemporaryDirectory() as tmp, threadpool_limits(limits=1, user_api="blas"):
+            cases = parity.simulation_cases([791165])
+            pairs = parity.write_cases(Path(tmp), cases)
+            self.assertEqual(
+                [p["key"] for p in pairs],
+                ["791165_guided", "791165_near", "791165_low", "791165_arms"],
+            )
+            self.assertEqual(len({p["height_cm"] for p in pairs}), 1)
+            self.assertEqual(len({p["jobs"][0]["weight_kg"] for p in pairs}), 1)
+            for p in pairs:
+                self.assertEqual(len(p["jobs"]), 2)
+                self.assertGreater(p["jobs"][0]["weight_kg"], 0)
+                self.assertIsNone(p["jobs"][1]["weight_kg"])
+                self.assertFalse(any(job["geometry"] for job in p["jobs"]))
+
     def test_fit_limits_in_centimetres_for_each_dimension(self):
         values = {key: 0.9 for key in (*parity.PRIMARY, *range(16))}
         for key in values:

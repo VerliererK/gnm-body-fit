@@ -105,18 +105,24 @@ impl Model {
     }
 }
 
-// Four shorter sums reduce f32 rounding drift and allow LLVM to use simd128
-// when requested. The remaining three coefficients matter for the V4 basis.
-fn dot<const N: usize>(a: &[f32; N], b: &[f32; N]) -> f32 {
+// Accumulate in f64, then round the delta once to the Python f32 format.
+// A few ulps of reduction noise per vertex can change the solver's
+// relative-cost stopping decision, even when the visible mesh is identical.
+fn dot<const N: usize>(a: &[f32; N], b: &[f64; N]) -> f32 {
     let (rows, a_tail) = a.as_chunks::<4>();
     let (weights, b_tail) = b.as_chunks::<4>();
-    let mut sums = [0.0; 4];
+    let mut sums = [0.0_f64; 4];
     for (row, w) in rows.iter().zip(weights) {
         for i in 0..4 {
-            sums[i] += row[i] * w[i];
+            sums[i] += f64::from(row[i]) * w[i];
         }
     }
-    sums.iter().sum::<f32>() + a_tail.iter().zip(b_tail).map(|(x, y)| x * y).sum::<f32>()
+    let tail = a_tail
+        .iter()
+        .zip(b_tail)
+        .map(|(&x, &y)| f64::from(x) * y)
+        .sum::<f64>();
+    (sums.iter().sum::<f64>() + tail) as f32
 }
 
 fn project_raw<const N: usize>(
@@ -127,7 +133,8 @@ fn project_raw<const N: usize>(
     jac_j: &[[f64; N]],
     output: &mut [f64],
 ) -> bool {
-    let weights = x.map(|v| v as f32);
+    // Keep Python's input rounding but promote the 115 weights only once.
+    let weights = x.map(|v| f64::from(v as f32));
     if !weights.iter().all(|v| v.is_finite()) {
         return false;
     }
@@ -269,6 +276,12 @@ mod tests {
         weights[P - 3..].copy_from_slice(&[1., -1., 4.]);
         let row = std::array::from_fn(|i| (i + 1) as f32);
         assert_eq!(dot(&row, &weights), 2. + 113. - 114. + 4. * 115.);
+    }
+
+    #[test]
+    fn round_only_after_accumulation() {
+        let row = [1., 0., 0., 0., 1.0e-8, 0., 0., 0., -1., 0., 0., 0.];
+        assert_eq!(dot(&row, &[1.; 12]), 1.0e-8_f32);
     }
 
     #[test]
