@@ -75,7 +75,10 @@ function knownURL(request) {
     if (request.method !== 'GET' || request.headers.has('Range')) return null;
     const url = new URL(request.url);
     if (request.mode === 'navigate') {
+        // Use the cached document even when Chromium includes #guide in the
+        // navigation request. The page still sees its language and fragment.
         url.search = '';
+        url.hash = '';
         if (url.href === root || url.href === index) return index;
     }
     return common.has(url.href) ? url.href : null;

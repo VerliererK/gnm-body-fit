@@ -104,6 +104,24 @@ try {
         assert.ok(fn());
     };
     assert.equal(requests.length,0);
+    // A bookmark or QR code opens a fresh document. A same-tab hash change
+    // would bypass the worker and miss a broken offline navigation.
+    await context.setOffline(true);
+    for (const [path,lang] of [['?lang=zh-TW#guide','zh-Hant'],['index.html?lang=en#guide','en']]) {
+        const guide=await context.newPage();
+        guide.on('pageerror',err=>errors.push(err.message));
+        const response=await guide.goto(base+path);
+        assert.ok(response.fromServiceWorker());
+        await guide.locator('#guide-practice').waitFor();
+        assert.equal(await guide.locator('html').getAttribute('lang'),lang);
+        await guide.keyboard.press('Escape');
+        await guide.waitForFunction(()=>location.hash==='');
+        assert.equal(guide.url(),base+path.split('#')[0]);
+        await guide.close();
+    }
+    await context.setOffline(false);
+    assert.deepEqual(requests,[]);
+    console.log('Offline guide links opened in both languages before any model download.');
     // Missing shell files must be repaired with their pinned digest.
     await page.evaluate(async()=>{
         const store=await caches.open((await caches.keys()).find(k=>!k.endsWith(':models')));

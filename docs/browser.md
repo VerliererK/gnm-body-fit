@@ -156,7 +156,7 @@ node tests/pages_offline.mjs outputs/samples/pages
 - `pages_distance.mjs` 以佔畫面高度約 38% 的公開素材模擬遠距連拍，檢查置中、前後偏離站位、裁切倍率、留白、姿勢複檢、單張重拍、擬合和關閉自動取景。
 - `pages_shot_review.mjs` 以 COMFI 公開影像測試確認前的局部放大、雙指觸控、鍵盤、返回、重拍及像素保存，檢查中英文直橫式視窗。
 - `pages_timed.mjs` 跑完兩段定時倒數，檢查未下載姿勢模型、提示音、靜音、停格、轉向、切到背景、單張重拍與擬合。
-- `pages_offline.mjs` 直接讀取網站目錄，在獨立的 loopback 站點測試分段暫停與續傳、下載中斷、空間不足、同大小錯誤內容、截短檔案、整份模型摘要、選擇性修復、兩分頁等待更新、舊快取轉換和斷網後重新建模。
+- `pages_offline.mjs` 直接讀取網站目錄，在獨立的 loopback 站點安裝 service worker。下載模型前先斷網，用新分頁開啟繁中、英文的 `#guide` 連結，確認圖解可用且關閉後保留語言。接著測試分段暫停與續傳、下載中斷、空間不足、同大小錯誤內容、截短檔案、整份模型摘要、選擇性修復、兩分頁等待更新、舊快取轉換和斷網後重新建模。
 - `pages_fallbacks.mjs` 在既有 Chromium 關閉 WebGL，模擬缺少 SIMD、相機 API 或 WebAssembly，以及拒絕權限。實際載入純量 WASM 建模，檢查畫面、水平皮尺、模型請求與選圖。
 - 接受網址的指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，用新的 Chromium 使用者環境驗收已發布的版本。
 - 同剪影與 Python 的胸、參考腰、臀圍各需在 0.1 cm 內，其他各項在 0.2 cm 內。此門檻是數值一致性要求。與人體實測的差異請見[驗證指南](validation.md#如何解讀)。
