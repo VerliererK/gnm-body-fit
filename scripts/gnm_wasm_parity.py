@@ -5,6 +5,7 @@ import time
 
 import numpy as np
 
+from gnm_capture_check import check_alignment
 from gnm_example import SAMPLE, public_file
 from gnm_features import descriptors
 from gnm_observations import observe
@@ -16,6 +17,7 @@ from gnm_wasm_assets import write_json
 PRIMARY = ("chest", "waist", "hip")
 PRIMARY_CM = 0.1
 OTHER_CM = 0.2
+PROJECTION_PX = 0.1
 
 
 def _samples(views, info, extended):
@@ -56,9 +58,12 @@ def write_cases(folder, cases, *, extended=False):
             jobs = []
             pair = {"key": key, "height_cm": height, "jobs": jobs}
             for view, image in zip(("front", "side"), data, strict=True):
-                h, w = image.mask.shape
+                # For research sweeps also accept a raw mask, before either
+                # implementation has selected a connected component.
+                mask = image if isinstance(image, np.ndarray) else image.mask
+                h, w = mask.shape
                 pair[view] = {"offset": stream.tell(), "width": w, "height": h}
-                image.mask.astype("u1").tofile(stream)
+                mask.astype("u1").tofile(stream)
             for geometry in (False, True) if extended and key == "bodym" else (False,):
                 for weight, mode in ((mass, "hw"), (None, "h")):
                     suffix = "_geometry" if geometry else ""
@@ -73,7 +78,7 @@ def write_cases(folder, cases, *, extended=False):
     return pairs
 
 
-def references(folder, pairs):
+def references(folder, pairs, *, save=True):
     """Independent Python replay from exactly the binary arrays used by WASM."""
     samples, coords, summary = {}, {}, {}
     raw = (folder / "masks.bin").read_bytes()
@@ -90,6 +95,9 @@ def references(folder, pairs):
             ref[view] = np.concatenate([p.width, p.span, p.total, p.centre, p.count])
         obs = observe(views[0].profile, views[1].profile)
         ref["features"] = np.concatenate(descriptors(obs))
+        # In Python this advisory is added at export time (gnm_export).
+        # WASM includes the same independent check in the pair's flags.
+        advice = ["alignment"] if check_alignment(obs.front, obs.side) else []
         for job in pair["jobs"]:
             start = time.perf_counter()
             result = reconstruct(
@@ -100,7 +108,7 @@ def references(folder, pairs):
             coords[key] = np.vstack((fit.vertices, fit.joints))
             ref["fits"][key] = summary[key] = {
                 "values": fit.measurements,
-                "flags": fit.flags,
+                "flags": fit.flags + advice,
                 "targets": result.constraints,
                 "steps": fit.steps,
                 "score": result.capture_score,
@@ -110,8 +118,9 @@ def references(folder, pairs):
                 "time_ms": ms,
             }
         samples[pair["key"]] = ref
-    np.savez(folder / "fit_reference.npz", **coords)
-    write_json(folder / "fit_reference.json", summary)
+    if save:
+        np.savez(folder / "fit_reference.npz", **coords)
+        write_json(folder / "fit_reference.json", summary)
     return samples, coords
 
 
@@ -164,8 +173,8 @@ def projection_errors(actual, expected, case=""):
                 errors["tape"] = max(
                     errors["tape"], _arc_distance(measured, arc), _arc_distance(arc, measured)
                 )
-    if max(errors.values()) > 0.1:
-        raise ValueError(f"{case} 輪廓或量測線投影差異超過 0.1 px，實際差異 {errors}")
+    if max(errors.values()) > PROJECTION_PX:
+        raise ValueError(f"{case} 輪廓或量測線投影差異超過 {PROJECTION_PX} px，實際差異 {errors}")
     return errors
 
 
@@ -193,7 +202,9 @@ def check_pairs(b, references, actual, results):
                 for flag in baseline["flags"]
             }
             if set(fit["flags"]) != flags:
-                raise ValueError(f"{key} 品質提醒與 Python 不同。")
+                raise ValueError(
+                    f"{key} 品質提醒不同。WASM {sorted(fit['flags'])}，Python {sorted(flags)}。"
+                )
             if targets.keys() != expected.keys():
                 raise ValueError(f"{key} 校正分支不同。")
             prediction = _delta([targets[t] for t in expected], list(expected.values()))

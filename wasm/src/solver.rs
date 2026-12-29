@@ -32,15 +32,21 @@ pub struct Fit {
 // Python's final height projection uses f64 matrix products even though
 // the fast mesh path computes vertex deltas in f32.
 fn for_height(m: &Model, height: f64, mut x: Shape) -> Result<Shape, Failure> {
+    // Only x[0] changes in this loop.
+    let single = x[1..].iter().all(|&v| v == 0.);
     for _ in 0..5 {
         let (mut hi, mut lo) = (0, 0);
         let (mut top, mut bottom) = (f64::NEG_INFINITY, f64::INFINITY);
         for i in (1..V * 3).step_by(3) {
-            let delta = m.jac_v[i]
-                .iter()
-                .zip(&x)
-                .map(|(&a, &b)| f64::from(a) * b)
-                .sum::<f64>();
+            let delta = if single {
+                f64::from(m.jac_v[i][0]) * x[0]
+            } else {
+                m.jac_v[i]
+                    .iter()
+                    .zip(&x)
+                    .map(|(&a, &b)| f64::from(a) * b)
+                    .sum::<f64>()
+            };
             let y = f64::from(m.base[i]) + delta;
             if y > top {
                 top = y;
@@ -167,6 +173,7 @@ struct Problem<'a> {
     height: f64,
     weight: Option<f64>,
     prediction: &'a Prediction,
+    xyz: Option<&'a [bool]>,
 }
 
 impl Problem<'_> {
@@ -181,9 +188,10 @@ impl Problem<'_> {
             height: h,
             weight,
             prediction,
+            xyz,
         } = *self;
         let shape: &Shape = x.first_chunk().unwrap();
-        if !project_raw(shape, &m.base, &m.jac_v, &m.joints, &m.jac_j, coords) {
+        if !project_raw(shape, &m.base, &m.jac_v, &m.joints, &m.jac_j, coords, xyz) {
             return Err(Failure::Fit);
         }
         let (v, j) = coords.as_chunks::<3>().0.split_at(V);
@@ -253,12 +261,31 @@ pub fn fit(
     prediction: &Prediction,
     coords: &mut [f64],
 ) -> Result<Fit, Failure> {
+    // Residuals intersect only the torso, leg and arm regions. The optional
+    // mass proxy needs the full surface. The final projected mesh is always
+    // complete, including the neck band, hands, feet and head.
+    let mass = prediction.targets.is_none() && weight.is_some();
+    let xyz = (!mass).then(|| {
+        let mut used = vec![false; V];
+        for &v in m
+            .torso
+            .as_flattened()
+            .iter()
+            .chain(m.leg.as_flattened())
+            .chain(m.arm.as_flattened())
+            .chain(&m.crotch)
+        {
+            used[usize::from(v)] = true;
+        }
+        used
+    });
     let problem = Problem {
         m,
         o,
         height,
         weight,
         prediction,
+        xyz: xyz.as_deref(),
     };
     let mut x = [0.; D];
     x[..P].copy_from_slice(&for_height(m, height, [0.; P])?);

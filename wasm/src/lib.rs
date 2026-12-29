@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 
+mod basis;
 mod features;
 mod inference;
 mod measure;
@@ -105,26 +106,6 @@ impl Model {
     }
 }
 
-// Accumulate in f64, then round the delta once to the Python f32 format.
-// A few ulps of reduction noise per vertex can change the solver's
-// relative-cost stopping decision, even when the visible mesh is identical.
-fn dot<const N: usize>(a: &[f32; N], b: &[f64; N]) -> f32 {
-    let (rows, a_tail) = a.as_chunks::<4>();
-    let (weights, b_tail) = b.as_chunks::<4>();
-    let mut sums = [0.0_f64; 4];
-    for (row, w) in rows.iter().zip(weights) {
-        for i in 0..4 {
-            sums[i] += f64::from(row[i]) * w[i];
-        }
-    }
-    let tail = a_tail
-        .iter()
-        .zip(b_tail)
-        .map(|(&x, &y)| f64::from(x) * y)
-        .sum::<f64>();
-    (sums.iter().sum::<f64>() + tail) as f32
-}
-
 fn project_raw<const N: usize>(
     x: &[f64; N],
     base: &[f32],
@@ -132,6 +113,7 @@ fn project_raw<const N: usize>(
     joints: &[f64],
     jac_j: &[[f64; N]],
     output: &mut [f64],
+    xyz: Option<&[bool]>,
 ) -> bool {
     // Keep Python's input rounding but promote the 115 weights only once.
     let weights = x.map(|v| f64::from(v as f32));
@@ -139,8 +121,22 @@ fn project_raw<const N: usize>(
         return false;
     }
     let (vertices, skeleton) = output.split_at_mut(base.len());
-    for ((v, &origin), row) in vertices.iter_mut().zip(base).zip(jac_v) {
-        *v = f64::from(origin) + f64::from(dot(row, &weights));
+    // The solver starts with only the stature coefficient. The initial
+    // product already has the required f32 precision.
+    let single = N > 0 && weights[1..].iter().all(|&v| v == 0.);
+    for (i, ((v, &origin), row)) in vertices.iter_mut().zip(base).zip(jac_v).enumerate() {
+        // Every Y still competes for the height extrema. Clear unused
+        // coordinates to keep a previous projection out of the workspace.
+        if i % 3 != 1 && xyz.is_some_and(|selected| !selected[i / 3]) {
+            *v = 0.;
+            continue;
+        }
+        let delta = if single {
+            row[0] * weights[0] as f32
+        } else {
+            basis::dot(row, &weights)
+        };
+        *v = f64::from(origin) + f64::from(delta);
     }
     for ((j, &origin), row) in skeleton.iter_mut().zip(joints).zip(jac_j) {
         *j = origin + row.iter().zip(x).map(|(a, b)| a * b).sum::<f64>();
@@ -156,7 +152,7 @@ fn project<const N: usize>(
     jac_j: &[[f64; N]],
     output: &mut [f64],
 ) -> Option<f64> {
-    if !project_raw(x, base, jac_v, joints, jac_j, output) {
+    if !project_raw(x, base, jac_v, joints, jac_j, output, None) {
         return None;
     }
     // Both arrays share one ground translation, determined by the vertices.
@@ -270,18 +266,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn includes_last_three_body_modes() {
-        let mut weights = [0.; P];
-        weights[0] = 2.;
-        weights[P - 3..].copy_from_slice(&[1., -1., 4.]);
-        let row = std::array::from_fn(|i| (i + 1) as f32);
-        assert_eq!(dot(&row, &weights), 2. + 113. - 114. + 4. * 115.);
-    }
-
-    #[test]
-    fn round_only_after_accumulation() {
-        let row = [1., 0., 0., 0., 1.0e-8, 0., 0., 0., -1., 0., 0., 0.];
-        assert_eq!(dot(&row, &[1.; 12]), 1.0e-8_f32);
+    fn partial_projection_keeps_all_heights_selected_xyz_and_joints() {
+        let rows: [[f32; P]; 12] =
+            std::array::from_fn(|i| std::array::from_fn(|k| ((k + 1) * (i + 7) % 19) as f32 / 37.));
+        let xyz = [false, true, true, false];
+        let dense: [f64; P] = std::array::from_fn(|k| (k as f64 - 37.) / 89.);
+        let mut initial = [0.; P];
+        initial[0] = -1.78;
+        for x in [initial, dense] {
+            let mut full = [0.; 15];
+            let mut selected = [f64::NAN; 15];
+            let make = |out: &mut [f64], mask| {
+                project_raw(&x, &[1.; 12], &rows, &[2.; 3], &[[0.3; P]; 3], out, mask)
+            };
+            assert!(make(&mut full, None));
+            assert!(make(&mut selected, Some(&xyz)));
+            for (i, &row) in rows.iter().enumerate() {
+                let expected = 1. + f64::from(basis::dot(&row, &x.map(|v| f64::from(v as f32))));
+                assert_eq!(full[i], expected);
+                assert_eq!(
+                    selected[i],
+                    if i % 3 == 1 || xyz[i / 3] {
+                        expected
+                    } else {
+                        0.
+                    }
+                );
+            }
+            assert_eq!(selected[12..], full[12..]);
+        }
     }
 
     #[test]

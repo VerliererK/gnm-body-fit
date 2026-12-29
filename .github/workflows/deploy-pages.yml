@@ -20,7 +20,7 @@ on:
       - "tests/pages_spoken.mjs"
       - "tests/pages_mask.mjs"
       - "tests/pages_support.mjs"
-      - "tests/test_wasm.py"
+      - "tests/test_wasm*.py"
       - "tests/wasm_smoke.mjs"
   workflow_dispatch:
 
@@ -52,7 +52,7 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           cargo test --manifest-path wasm/Cargo.toml --locked --offline
-          PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_wasm.py -v
+          PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p 'test_wasm*.py' -v
           .venv/bin/python scripts/gnm_wasm.py --simd --extended
           node tests/wasm_smoke.mjs outputs/evaluation/wasm/mesh_*
       - name: Package the public browser application
