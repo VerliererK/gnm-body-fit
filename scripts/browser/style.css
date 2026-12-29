@@ -273,16 +273,92 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .guide { width: min(574px, calc(100% - 30px)); }
 .guide-tabs { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; }
 .guide-tabs button { font-size: .89rem; padding-inline: 5px; }
-.guide-body { margin: 18px 0; display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 16px; }
+.guide-body { margin: 12px 0; display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 16px; }
 .guide-body.setup { display: block; border: 0; padding-top: 0; }
-.guide-body.setup .setup-drawing svg { height: 150px; }
+.guide-body.setup .setup-drawing svg { height: 110px; }
 .guide-body h3 { line-height: 1.55; margin-bottom: 12px; }
 .guide-art { position: relative; border-radius: 15px; background: #f0f5ee; }
 .guide-art img { display: block; width: 100%; }
 .guide-art svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #a75226; stroke-width: 1.7; stroke-linecap: round; }
 .guide-art strong { padding: 1px 5px; background: #fff8ed; border-radius: 5px; position: absolute; top: 44%; left: 5%; color: #89411a; font-size: .85rem; }
 .guide-art.side strong { left: 67%; top: 16%; }
-.guide .hint { margin-top: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.guide #modal-body { padding-top: 14px; }
+.guide .notice { padding: 10px 12px; }
+.guide .hint { margin-top: 8px; }
+.mini-guide { margin: 12px 0; }
+.mini-guide h3 { font-size: .93rem; line-height: 1.45; margin-bottom: 8px; }
+.examples-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.examples-row figure {
+    margin: 0;
+    color: #91421d;
+    background: #fcf3eb;
+    border-radius: 11px;
+    padding: 5px 3px 8px;
+}
+.examples-row figure:first-child { background: var(--tint); color: var(--green); }
+.examples-row svg { display: block; }
+.examples-row figure > svg { width: 100%; height: clamp(54px, 10dvh, 91px); }
+.examples-row figcaption {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 3px;
+    margin-top: 6px;
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+.examples-row figcaption i { width: 17px; height: 17px; }
+.examples-row figcaption svg { stroke-width: 3; }
+:is(.guide,.selfie) .modal-actions {
+    position: sticky;
+    bottom: -24px;
+    background: white;
+    margin-block: 6px -24px;
+    padding: 10px 0 16px;
+    border-top: 1px solid var(--line);
+}
+@media (max-width: 620px) {
+    .mini-guide h3 { font-size: .84rem; }
+    .examples-row { gap: 5px; }
+    .examples-row figcaption { font-size: .77rem; gap: 1px; }
+    .examples-row figcaption i { width: 15px; height: 15px; }
+    :is(.guide,.selfie) .modal-actions {
+        bottom: calc(-1 * max(17px, env(safe-area-inset-bottom)));
+        margin-bottom: calc(-1 * max(17px, env(safe-area-inset-bottom)));
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+}
+@media (max-width: 370px) {
+    .guide .modal-actions button { flex: 1; min-width: 90px; font-size: .8rem; gap: 3px; padding: 7px 5px; }
+    .guide .modal-actions i { width: 15px; height: 15px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+    .guide, #modal.selfie { width: min(840px, calc(100% - 24px)); }
+    .guide-body { grid-template-columns: min(30%, 180px) 1fr; }
+    .guide-art { max-width: 140px; }
+    .examples-row figure > svg { height: 75px; }
+    .guide-page { display: grid; align-items: start; gap: 0 15px; grid-template-columns: 1.15fr 1fr; }
+    .guide-page .guide-body { grid-row: 1 / span 3; }
+    .guide-page .hint { display: none; }
+    .guide-page .guide-body, .guide-page .mini-guide { margin-block: 9px; }
+    .guide-page .guide-body h3, .guide-page .mini-guide h3 { font-size: .88rem; }
+    .guide-page .checks li, .guide-page .notice, .guide-page .hint, .guide-page figcaption { font-size: .78rem; }
+    .guide-page .checks li+li { margin-top: 6px; }
+    .guide-page .checks li { gap: 5px; }
+    .guide-page .checks i { width: 14px; height: 14px; }
+    .guide-page .guide-body.setup .setup-drawing { margin: 0 0 6px; }
+    .guide-page .guide-body.setup .setup-drawing svg { height: 68px; }
+    .guide-page .examples-row figure > svg { height: 58px; }
+    .guide-page .examples-row figcaption i { width: 12px; height: 12px; }
+    .guide .modal-head, .selfie .modal-head { padding-block: 3px; }
+    .guide #modal-body, .selfie #modal-body { padding: 8px 12px 0; }
+    .guide .guide-tabs button { min-height: 36px; padding: 4px; }
+    :is(.guide,.selfie) .modal-actions { bottom: 0; margin-bottom: 0; padding-block: 6px; }
+    :is(.guide,.selfie) .modal-actions button { min-height: 41px; }
+}
 .selfie { width: min(540px, calc(100% - 24px)); }
 .selfie p { font-size: .91rem; }
 .selfie .hint { font-size: .84rem; }
@@ -304,6 +380,22 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
     .selfie .hint, .pair-previews p { font-size: .8rem; }
     .pair-previews { gap: 9px; margin-block: 11px; }
     .pair-previews h3 { font-size: .86rem; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+    .selfie .pair-content { display: grid; gap: 6px 18px; grid-template-columns: 1fr 1fr; align-items: center; }
+    .selfie .pair-previews { grid-area: 1/1/6/2; margin: 0; }
+    .selfie .pair-content p { font-size: .8rem; line-height: 1.4; }
+    .selfie .pair-content .hint { font-size: .74rem; }
+    .selfie .signals { margin: 0; padding: 8px 10px; font-size: .8rem; }
+    .pair-shot { height: min(37dvh, 179px); }
+}
+@media (max-height: 690px) and (orientation: portrait) {
+    .selfie .pair-previews { margin-block: 6px; }
+    .selfie .pair-content p { line-height: 1.4; }
+    .selfie .pair-previews > div > img { height: 16dvh; }
+    .selfie .signals { margin-block: 9px; padding: 9px; }
+    .guide-body.setup .setup-drawing svg { height: 83px; }
+    .guide-body.setup .setup-drawing { margin-block: 0 8px; }
 }
 .editing, .camera-dialog { width: min(610px, calc(100% - 24px)); }
 .edit-preview { margin-top: 12px; width: 100%; height: min(43vh,485px); height: min(43dvh,485px); background: #e7eeea; display: flex; overflow: auto; border-radius: 12px; }

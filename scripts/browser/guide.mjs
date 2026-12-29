@@ -1,4 +1,5 @@
 import { $, localize, say, t } from './language.mjs';
+import { diagrams } from './diagrams.mjs';
 
 const messages = {
     network: ['公開模型下載中斷。請檢查網路後重試，照片仍留在這台裝置。', 'A public model could not be downloaded. Check your connection and try again. Photos stay on this device.'],
@@ -81,25 +82,25 @@ export function showGuide(first = 'setup', take) {
     const tabs = ['setup', 'front', 'side'];
     const data = [
         {
-            heading: say('先固定手機，再站到標記處', 'Set the phone down and mark your spot'),
+            heading: say('先固定手機，再站到標記處', 'Fix the phone and mark your spot'),
             tips: [t('level'), t('frame'), t('clothing')],
             avoid: say('不要手持自拍、對鏡子拍、用超廣角或從地面往上拍。兩張照片都用同一個機位。', 'Avoid handheld selfies, mirrors, ultrawide lenses and upward tilt. Keep the same camera position for both views.'),
         },
         {
             heading: say('面向鏡頭，手臂稍微打開', 'Face the camera with arms slightly out'),
             tips: [
-                say('兩腳約髖寬，腳尖朝前，重心平均。', 'Feet hip-width apart, toes pointing forward, weight balanced.'),
-                say('雙臂離開身體約 25–35°，手掌低於腰線。', 'Hold arms 25–35° from the body with hands below your waist.'),
-                say('確認手臂和腰之間能看見背景。保持自然呼吸。', 'Check for daylight between each arm and the waist. Breathe normally.'),
+                say('兩腳約髖寬，腳尖朝前，重心平均。', 'Feet hip-width apart. Balance your weight.'),
+                say('雙臂離開身體約 25–35°，手掌低於腰線。', 'Arms 25–35° out. Hands below the waist.'),
+                say('確認手臂和腰之間能看見背景。保持自然呼吸。', 'Leave a gap by each arm. Breathe normally.'),
             ],
             avoid: say('不要叉腰、夾臂、平舉雙手，或刻意收腹。', 'Avoid hands on hips, arms against the torso, raised hands or pulling your stomach in.'),
         },
         {
             heading: say('肩和髖一起轉四分之一圈', 'Turn shoulders and hips a quarter turn'),
             tips: [
-                say('不移動手機。向左或向右轉 90°，視線跟著身體向前。', 'Keep the phone still. Turn 90° either way and look straight ahead.'),
-                say('雙腳平行、腳尖朝同一方向，從鏡頭看兩腳要前後重疊。', 'Keep feet parallel with toes facing the same way. The feet should overlap in the camera view.'),
-                say('肩膀放鬆，手自然垂在大腿旁。', 'Relax the shoulders, with hands resting by the thighs.'),
+                say('不移動手機。向左或向右轉 90°，視線跟著身體向前。', 'Turn 90° either way. Look straight ahead.'),
+                say('雙腳平行，腳尖朝同一方向。從鏡頭看，兩腳的腳跟應重疊。', 'Feet parallel. Both heels should overlap on screen.'),
+                say('肩膀放鬆，手自然垂在大腿旁。', 'Relax the shoulders, hands by your thighs.'),
             ],
             avoid: say('不要只轉頭、回頭看鏡頭、跨步，或把手往前伸。', 'Avoid twisting your neck, looking back, taking a step or reaching forward.'),
         },
@@ -115,13 +116,16 @@ export function showGuide(first = 'setup', take) {
             </svg><strong>${i===1?'25–35°':'90°'}</strong>
         </div>` : document.querySelector('.setup-drawing').outerHTML;
         const content = panel(t('guide'), `
-            <div class="guide-tabs">${tabs.map((k, j) => `<button class="subtle" data-tab="${j}" aria-pressed="${i===j}">${j===0?t('before'):t(k)}</button>`).join('')}</div>
+            <div class="guide-tabs">${tabs.map((k, j) => `<button class="subtle" data-tab="${j}" aria-pressed="${i===j}">${j===0?say('拍攝準備','Setup'):t(k)}</button>`).join('')}</div>
+            <div class="guide-page">
             <div class="guide-body ${view}">${graphic}
                 <div><h3>${item.heading}</h3>
                 <ul class="checks">${item.tips.map(line=>`<li><i data-icon="check"></i>${line}</li>`).join('')}</ul></div>
             </div>
+            ${diagrams(view)}
             <div class="notice">${item.avoid}</div>
-            <p class="hint">${say('圖示只幫助對齊姿勢，不必讓體型和外框一致。', 'Use the outline to guide posture. Your body does not need to match the drawing.')}</p>
+            <p class="hint">${say('圖示只幫助對齊姿勢，不必讓體型和外框一致。', 'Match the pose. Your body shape can differ.')}</p>
+            </div>
             <div class="modal-actions">
               ${i && take ? `<button class="outline" id="demo-shot"><i data-icon="camera"></i>${say('拍'+t(view)+'照','Take '+t(view).toLowerCase()+' photo')}</button>` : ''}
               <button class="primary" id="guide-next">${i===2?say('知道了','Got it'):t(tabs[i+1]+'Title')}<i data-icon="arrow"></i></button>

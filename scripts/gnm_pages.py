@@ -83,6 +83,7 @@ STATIC = (
     "editor.mjs",
     "info.mjs",
     "guide.mjs",
+    "diagrams.mjs",
     "review.mjs",
     "front.svg",
     "side.svg",

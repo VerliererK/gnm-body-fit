@@ -43,11 +43,20 @@ try {
     await noOverflow();
     assert.equal(await el('build').isDisabled(),true);
     assert.equal(requests.some(url => /\.(wasm|bin|onnx)$/.test(url)),false);
+    const diagrams = async re => {
+        assert.equal(await page.locator('.mini-guide .examples-row figure').count(),3);
+        assert.equal(await page.locator('.mini-guide [data-icon="check"]').count(),1);
+        assert.equal(await page.locator('.mini-guide [data-icon="close"]').count(),2);
+        assert.match(await page.locator('.mini-guide').textContent(),re);
+    };
     await click('guide');
+    await diagrams(/齊腰水平/);
     await click('guide-next');
+    await diagrams(/手臂微張/);
     assert.ok((await el('modal-body').textContent()).includes('25–35°'));
     await click('guide-next');
     assert.ok((await el('modal-body').textContent()).includes('90°'));
+    await diagrams(/腳跟對齊/);
     await click('guide-next');
     await click('sample');
     await visible('results');
