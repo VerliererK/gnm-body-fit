@@ -72,3 +72,42 @@ export class SteadyShot {
         return Math.max(0,Math.ceil((this.deadline-time)/1000));
     }
 }
+
+// Ask the decoder for the next presented frame. A timer alone can repeatedly
+// sample a frozen video as if the person were holding a perfectly still pose.
+export class PreviewClock {
+    constructor(video, onStall) {
+        this.video = video;
+        this.stalled = onStall;
+    }
+    schedule(delay, inspect) {
+        this.cancel();
+        const video = this.video;
+        this.delay = setTimeout(() => {
+            this.guard = setTimeout(this.stalled, 1400);
+            const deliver = () => {
+                this.callback = null;
+                clearTimeout(this.guard);
+                inspect();
+            };
+            if (video.requestVideoFrameCallback) {
+                this.callback = video.requestVideoFrameCallback(deliver);
+            } else {
+                // Older engines only provide a media clock. Require progress
+                // and a decoded frame before allowing another pose check.
+                const before = video.currentTime;
+                const poll = () => {
+                    if (!video.paused && video.readyState >= 2 && video.currentTime > before) deliver();
+                    else this.delay = setTimeout(poll, 65);
+                };
+                poll();
+            }
+        }, delay);
+    }
+    cancel() {
+        clearTimeout(this.delay);
+        clearTimeout(this.guard);
+        if (this.callback != null) this.video.cancelVideoFrameCallback(this.callback);
+        this.callback = null;
+    }
+}

@@ -8,7 +8,7 @@ const note = (zh, en) => `<p>${say(zh,en)}</p>`;
 $('privacy').onclick = () => panel(t('private'), `
     <h3>${say('你的照片只在這裡使用','Your photos stay here')}</h3>
     ${note('照片、剪影、身高、體重和 3D 模型只在這個分頁處理。網頁不會上傳這些資料，也不使用分析追蹤。','Photos, masks, height, weight and the 3D model are processed in this tab. This app does not upload them or run analytics.')}
-    ${note('相機需要你的許可，不會開啟麥克風。開啟即時提醒或站穩拍後，會在裝置上估計畫面中央的輪廓和關節位置。關閉提示或拍照後，會停止分析並釋放預覽資料。','Camera access requires permission. The microphone stays off. Live tips and Steady estimate the outline and joint locations in the centre of the frame on this device. Turning tips off or taking a photo stops the analysis and releases preview data.')}
+    ${note('相機需要你的許可，不會開啟麥克風。即時提醒、站穩拍和連拍會在裝置上估計畫面中央的輪廓和關節位置。關閉提示或結束拍攝時，會停止分析並釋放預覽資料。連拍的照片需要你確認後才會用來建模。','Camera access requires permission. The microphone stays off. Live tips, Steady and paired capture estimate outlines and joint positions on this device. Analysis stops and preview data is released when you turn off tips or finish shooting. Paired shots are used for fitting only after you confirm them.')}
     <h3>${say('連線與儲存','Network and storage')}</h3>
     ${note('瀏覽器會向 GitHub Pages 下載程式、公開示範與模型。GitHub 會收到一般網站請求資訊，例如 IP 位址。公開檔案可快取在裝置上供離線使用。','The browser downloads app files, public examples and models from GitHub Pages. GitHub receives normal request information such as your IP address. Public files can be cached on the device for offline use.')}
     ${note('按「清除」可移除分頁中的照片、數值和模型。原本的照片和你主動下載的檔案由你保管，需要自行刪除。','Clear removes the photos, values and model from this tab. Original photos and files you download remain under your control.')}

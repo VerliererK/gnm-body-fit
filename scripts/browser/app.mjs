@@ -3,6 +3,7 @@ import { message, panel, showGuide, viewIssues } from './guide.mjs';
 import { checkPair, closeJobs, decode, profile, segment, solve } from './jobs.mjs';
 import { edit, thumbnail } from './editor.mjs';
 import { camera, stopCamera } from './capture.mjs';
+import { selfie } from './selfie.mjs';
 import { display, clearResult, resultText } from './results.mjs';
 import { samples, review } from './assets.mjs';
 import { tiltWarning } from './review.mjs';
@@ -44,7 +45,8 @@ function ready() {
         : say('已備妥兩張照片。','Both photos are ready.');
     $('build').disabled = !!(missing.length || pair.error || pair.pending || unsupported);
     $('swap').hidden = !!missing.length;
-    $('pose-link').hidden = !missing.length;
+    $('pair-camera').hidden = missing.length !== 2;
+    $('pose-link').hidden = missing.length !== 1;
     $('clear').hidden = !($('height').value || $('weight').value || Object.keys(views).length);
     $('sample-banner').hidden = !example;
     $('feedback').hidden = true;
@@ -130,7 +132,7 @@ function stop() {
     closeJobs();
     $('busy').close();
 }
-async function run(title, action) {
+async function run(title, action, recover) {
     if (operation) return;
     const controller = new AbortController();
     const { signal } = controller;
@@ -171,7 +173,7 @@ async function run(title, action) {
             operation = null;
             $('busy').close();
         }
-        if (error.code !== 'cancelled') notice(error.code);
+        if (error.code !== 'cancelled' && !recover?.(error.code)) notice(error.code);
     }
 }
 async function inspect(view,canvas,job) {
@@ -183,23 +185,63 @@ async function inspect(view,canvas,job) {
     job.check();
     return entry;
 }
-function add(view,source) {
-    run(t(view+'Title'), async job => {
-        const canvas = source instanceof HTMLCanvasElement ? source : await decode(source);
-        const entry = await inspect(view,canvas,job);
+function addPhotos(sources) {
+    const keys = Object.keys(sources);
+    const first = keys[0], both = keys.length === 2;
+    const additions = {};
+    let current = first;
+    const process = () => run(both ? t('photoPair') : t(first+'Title'), async job => {
+        for (const [i,view] of keys.entries()) {
+            if (additions[view]) continue;
+            current = view;
+            if (both) $('operation').textContent = (i+1)+' / 2 · '+t(view+'Title');
+            const source = sources[view];
+            const canvas = source instanceof HTMLCanvasElement ? source : await decode(source);
+            additions[view] = await inspect(view,canvas,job);
+        }
+        current = null;
         return async () => {
             // Never pair a person's photo or stature with a demonstration.
             if (example) {
                 for (const field of ['height','weight']) if (!manual.has(field)) $(field).value = '';
             }
-            await update(example ? {[view]:entry} : {...views,[view]:entry});
+            await update(example ? additions : {...views,...additions});
             if (pair.error) $('swap').focus();
-            else cards[view].querySelector('[data-action="edit"]').focus({preventScroll:true});
+            else cards[first].querySelector('[data-action="edit"]').focus({preventScroll:true});
         };
+    }, code => {
+        // Keep a confirmed shot in memory through a failed model download.
+        // The retry buttons own these references only while this dialog is open.
+        const temporary = ['network','integrity','runtime','worker'].includes(code);
+        if (!current || (!temporary && !both)) return false;
+        const other = current === 'front' ? 'side' : 'front';
+        panel(t(current+'Title')+' · '+say('處理中斷','Processing stopped'), `
+            <p class="notice">${message(code)}</p>
+            <p>${say('這次加入的照片暫留在分頁中。關閉視窗會捨棄新照片，保留原本的內容。',
+                'The new photos are still in this tab. Closing this dialog discards them and keeps your earlier inputs.')}</p>
+            <div class="modal-actions">
+                <button class="outline" data-close>${say('捨棄','Discard')}</button>
+                ${both?`<button class="outline" id="keep-other">${say('只用'+t(other)+'照','Keep '+t(other).toLowerCase()+' only')}</button>`:''}
+                ${temporary?`<button class="primary" id="retry-photo">${say('重新處理','Retry')}</button>`:''}
+            </div>`, 'info');
+        if (temporary) $('retry-photo').onclick = () => {
+            $('modal').close();
+            process();
+        };
+        if (both) $('keep-other').onclick = () => {
+            $('modal').close();
+            add(other,sources[other]);
+        };
+        return true;
     });
+    process();
 }
+function add(view,source) { addPhotos({[view]:source}); }
 function activate(view) {
-    camera(view, canvas => add(view,canvas), () => cards[view].querySelector('input').click());
+    camera(view,{
+        accept: canvas => add(view,canvas),
+        choose: () => cards[view].querySelector('input').click(),
+    });
 }
 function editView(view) {
     const current = views[view];
@@ -328,6 +370,7 @@ $('own').onclick = () => {
     clearSession();
     $('height').focus();
 };
+$('pair-camera').onclick = () => selfie(addPhotos,() => activate('front'));
 $('pose-link').onclick = () => showGuide('front',activate);
 $('swap').onclick = () => {
     if (!views.front || !views.side) return;

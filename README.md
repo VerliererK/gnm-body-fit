@@ -14,7 +14,7 @@ Open the browser app on a phone or computer to take photos, choose images or try
 
 1. Open the [English app](https://verliererk.github.io/gnm-body-fit/?lang=en). Select **Try a sample** to fit the public BodyM silhouettes. Use the adjacent arrow to try background removal on COMFI photos.
 2. For your own photos, enter barefoot height in cm. Weight in kg is optional. Select **See guide** and set the phone level at waist height about 3–4 m away.
-3. Take front and 90° side photos, or choose them from your device. For selfies, choose **Steady** in the timer and press **Start**. You can also turn on **Live tips** with the regular shutter. Review both masks against the original photos.
+3. For a hands-free session, choose **Take both** → **Open camera** → **Start pair**. Face the camera and turn 90° in place after two quick beeps. You can also take individual shots or choose existing images. Review both masks against the originals.
 4. Select **Build 3D model** and choose a girth to locate it. Open **Outlines** to check the front and side views. Zoom in, compare the original photos or **Move the tape** to a different height. Download GLB, OBJ, CSV or JSON before clearing the session.
 
 First use downloads about 106 MB for photos or 56 MB for binary or transparent inputs. Live tips use about 21 MB on first use, sharing about 15 MB with photo processing. **Offline access** lets you download all public assets over Wi-Fi. Wait for confirmation before disconnecting. The browser may evict caches under storage pressure or when clearing site data.
@@ -61,6 +61,8 @@ The server listens on loopback and processes uploads in memory. Downloads and CL
 After setup, run `.venv/bin/python scripts/gnm_demo.py` and open `outputs/samples/demo/index.html` in a browser. This bilingual file contains a precomputed model from one public BodyM example. You can rotate the model, inspect the measurements and move the tape offline. Use the browser app or local studio to fit your own photos.
 
 ## Taking the photos
+
+With **Take both**, keep the phone in one place. Each pose starts its own three-second countdown once you are steady. Two quick beeps mean it is time to turn. One long beep means both photos are ready. Check both photos and retake either before accepting. A helper can also take individual shots.
 
 **Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.
 

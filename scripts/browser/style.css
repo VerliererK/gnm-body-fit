@@ -283,6 +283,28 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .guide-art strong { padding: 1px 5px; background: #fff8ed; border-radius: 5px; position: absolute; top: 44%; left: 5%; color: #89411a; font-size: .85rem; }
 .guide-art.side strong { left: 67%; top: 16%; }
 .guide .hint { margin-top: 12px; }
+.selfie { width: min(540px, calc(100% - 24px)); }
+.selfie p { font-size: .91rem; }
+.selfie .hint { font-size: .84rem; }
+.selfie .notice { margin-bottom: 10px; }
+.selfie .signals { display: flex; gap: 9px; align-items: center; margin: 12px 0; color: var(--green); background: var(--tint); border-radius: 12px; padding: 11px; cursor: pointer; }
+.signals input { flex: none; width: 19px; height: 19px; margin: 0; }
+.pair-previews { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px; margin: 14px 0; }
+.pair-previews > div > img, .pair-shot { width: 100%; height: clamp(104px, 23dvh, 205px); background: #ecf3ec; border-radius: 13px; display: block; object-fit: contain; }
+.pair-previews > div:last-child > img, .pair-previews > div:last-child .pair-shot { background: #edf2f4; }
+.pair-previews h3 { font-size: .91rem; margin: 9px 0 5px; }
+.pair-previews p { color: var(--muted); font-size: .85rem; }
+.review-pair { text-align: center; }
+.pair-shot { height: clamp(156px, 39dvh, 334px); overflow: hidden; }
+.pair-shot canvas, .pair-shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.review-pair button { font-size: .86rem; width: 100%; padding: 6px; }
+#pair-camera { gap: 6px; font-weight: 650; }
+@media (max-width: 620px) {
+    .selfie p, .selfie .signals { font-size: .85rem; }
+    .selfie .hint, .pair-previews p { font-size: .8rem; }
+    .pair-previews { gap: 9px; margin-block: 11px; }
+    .pair-previews h3 { font-size: .86rem; }
+}
 .editing, .camera-dialog { width: min(610px, calc(100% - 24px)); }
 .edit-preview { margin-top: 12px; width: 100%; height: min(43vh,485px); height: min(43dvh,485px); background: #e7eeea; display: flex; overflow: auto; border-radius: 12px; }
 #painting { display: block; margin: auto; flex-shrink: 0; cursor: grab; touch-action: none; }
@@ -324,6 +346,12 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 #countdown { position: absolute; color: white; display: grid; place-items: center; inset: 0; background: #14292427; font: 700 94px/1 sans-serif; text-shadow: 0 4px 16px #1328278c; }
 #camera-error { color: #fff; padding: 30px; max-width: 380px; text-align: center; }
 #camera-feedback { margin-top: 8px; padding: 9px 12px; background: #fff5e3; color: #77461b; font-size: .89rem; border-radius: 11px; }
+#camera-feedback strong { display: block; font-size: clamp(1.6rem, 8.2vw, 2.2rem); line-height: 1.3; }
+.hands-free #camera-feedback { text-align: center; }
+.hands-free .toolbar, .hands-free .camera-fallback, .hands-free .shutter-row label { display: none; }
+.hands-free .shutter-row { margin-bottom: 0; }
+.hands-free #shoot { background: white; color: var(--green); }
+.hands-free #shoot i { display: none; }
 #camera-feedback.ready { background: #e2f4e7; color: var(--green); }
 .shutter-row { margin: 15px 0 6px; }
 .shutter-row select { color: var(--ink); padding: 5px; }
