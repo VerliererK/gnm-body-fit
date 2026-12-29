@@ -7,6 +7,7 @@ from scipy import ndimage
 from gnm_silhouette import (g, F, B, V0, N, IDX, PNAMES, SK, BD, J, JIDX,
                             render_mask, mask_boundary_points, build_outline_edge_set,
                             outline_points, IMG_W, IMG_H, project, SKIN)
+from gnm_legacy_measure import girths
 from gnm_paths import output_dir
 
 OUT = output_dir("evaluation")
@@ -17,42 +18,8 @@ IP = {n: i for i, n in enumerate(PNAMES)}
 
 
 # ---------- 量測 ----------
-def _loops(V, h):
-    m = trimesh.Trimesh(vertices=V, faces=F, process=False)
-    sec = m.section(plane_origin=[0, h, 0], plane_normal=[0, 1, 0])
-    if sec is None:
-        return []
-    out = []
-    for d in sec.discrete:
-        d = np.asarray(d)
-        if len(d) < 4:
-            continue
-        L = np.linalg.norm(np.diff(np.vstack([d, d[:1]]), axis=0), axis=1).sum()
-        out.append((d.mean(axis=0), L))
-    return out
-
-
-def _torso(V, h):
-    ls = [L for c, L in _loops(V, h) if abs(c[0]) < 0.09]
-    return float(max(ls)) if ls else np.nan
-
-
 def measure_V(V):
-    jp = J @ V
-    ys, ye = jp[JIDX["left_arm"], 1], jp[JIDX["left_elbow"], 1]
-    yh, yk = jp[JIDX["hips"], 1], jp[JIDX["left_knee"], 1]
-    yn, yhd = jp[JIDX["neck"], 1], jp[JIDX["head"], 1]
-    H = float(V[:, 1].max() - V[:, 1].min())
-    out = dict(height=H)
-    out["chest"] = _torso(V, ys - 0.13)
-    out["waist"] = _torso(V, 0.615 * H)
-    out["hip"] = _torso(V, 0.545 * H)
-    out["neck"] = _torso(V, yn + 0.5 * (yhd - yn))
-    ls = [L for c, L in _loops(V, yk + 0.60 * (yh - yk)) if 0.02 < c[0] < 0.35]
-    out["thigh"] = float(np.mean(ls)) if ls else np.nan
-    ls = [L for c, L in _loops(V, 0.5 * (ys + ye)) if 0.15 < abs(c[0]) < 0.5]
-    out["biceps"] = float(np.mean(ls)) if ls else np.nan
-    return out
+    return dict(height=float(np.ptp(V[:, 1])), **girths(V, F, J @ V, JIDX))
 
 
 def volume(V):

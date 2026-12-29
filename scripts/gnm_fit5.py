@@ -1,5 +1,6 @@
 import numpy as np, time, trimesh
 from gnm.shape import gnm_numpy
+from gnm_legacy_measure import girths
 from gnm_paths import output_dir
 
 
@@ -18,26 +19,6 @@ B = np.ascontiguousarray(B_all[np.concatenate([SK, BD])])
 NP = len(SK) + len(BD)   # 161: [0:61] skel, [61:] body
 
 
-def loops(V, h):
-    m = trimesh.Trimesh(vertices=V, faces=F, process=False)
-    sec = m.section(plane_origin=[0, h, 0], plane_normal=[0, 1, 0])
-    if sec is None:
-        return []
-    out = []
-    for d in sec.discrete:
-        d = np.asarray(d)
-        if len(d) < 4:
-            continue
-        L = np.linalg.norm(np.diff(np.vstack([d, d[:1]]), axis=0), axis=1).sum()
-        out.append((d.mean(axis=0), L))
-    return out
-
-
-def torso(V, h):
-    ls = [L for c, L in loops(V, h) if abs(c[0]) < 0.09]
-    return float(max(ls)) if ls else np.nan
-
-
 def skeleton_measures(p):
     V = V0 + np.tensordot(p[:len(SK)].astype(np.float32), B[:len(SK)], axes=(0, 0))
     jp = J @ V
@@ -53,23 +34,9 @@ def skeleton_measures(p):
 
 
 def soft_measures(p):
-    """p: full 161 vector; circumferences at joint-relative heights (skeleton part already set)."""
+    """p: full 161 vector; circumferences at joint-relative sites (skeleton part already set)."""
     V = V0 + np.tensordot(p.astype(np.float32), B, axes=(0, 0))
-    jp = J @ V
-    ys = jp[jidx["left_arm"], 1]; ye = jp[jidx["left_elbow"], 1]
-    yh = jp[jidx["hips"], 1]; yk = jp[jidx["left_knee"], 1]
-    yn = jp[jidx["neck"], 1]; yhd = jp[jidx["head"], 1]
-    H = float(V[:, 1].max() - V[:, 1].min())
-    out = {}
-    out["chest"] = torso(V, ys - 0.13)
-    out["waist"] = torso(V, 0.615 * H)
-    out["hip"] = torso(V, 0.545 * H)
-    out["neck"] = torso(V, yn + 0.5 * (yhd - yn))
-    ls = [L for c, L in loops(V, yk + 0.60 * (yh - yk)) if 0.02 < c[0] < 0.35]
-    out["thigh"] = float(np.mean(ls)) if ls else np.nan
-    ls = [L for c, L in loops(V, 0.5 * (ys + ye)) if 0.15 < abs(c[0]) < 0.5]
-    out["biceps"] = float(np.mean(ls)) if ls else np.nan
-    return out
+    return girths(V, F, J @ V, jidx)
 
 
 def lm_fit(fun, target, p0, free_idx, prior_w=0.02, iters=8, eps=0.05, tol=0.003, verbose=True):

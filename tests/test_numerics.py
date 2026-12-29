@@ -6,7 +6,7 @@ import numpy as np
 import trimesh
 from scipy.spatial import ConvexHull
 
-from gnm_measure import GIRTHS, between, horizontal, limb_cut, measure
+from gnm_measure import GIRTHS, between, horizontal, limb_cut, measure, tapes
 from gnm_model import body
 from gnm_solver import profile_edges, volume
 
@@ -54,6 +54,34 @@ class NumericTest(unittest.TestCase):
                 perimeter = np.linalg.norm(loop - np.roll(loop, 1, axis=0), axis=1).sum()
                 self.assertAlmostEqual(sizes[key], perimeter, places=5)
 
+    def test_neck_follows_axis_under_rotation(self):
+        b = self.b
+        reference = tapes(b, self.v, self.j, ["neck"])["neck"]
+        rotation = np.array([[1, 0, 0], [0, 0.6, 0.8], [0, -0.8, 0.6]])
+        joints = self.j @ rotation
+        neck = tapes(b, self.v @ rotation, joints, ["neck"])["neck"]
+        start, end = joints[b.jid["neck"]], joints[b.jid["head"]]
+        axis = end - start
+        fractions = (neck.path - start) @ axis / (axis @ axis)
+        np.testing.assert_allclose(fractions, fractions[0], atol=1e-12)
+        self.assertGreaterEqual(fractions[0], 0.46 - 1e-12)
+        self.assertLessEqual(fractions[0], 0.72 + 1e-12)
+        self.assertAlmostEqual(neck.value, reference.value, places=10)
+
+    def test_limb_planes_on_both_sides(self):
+        for side in ("left", "right"):
+            for first, last, names in (
+                ("arm", "elbow", ("bicep",)),
+                ("elbow", "hand", ("forearm", "wrist")),
+                ("leg", "knee", ("thigh",)),
+                ("knee", "foot", ("calf", "ankle")),
+            ):
+                a, b = (self.j[self.b.jid[f"{side}_{joint}"]] for joint in (first, last))
+                for name in names:
+                    with self.subTest(side=side, name=name):
+                        path = limb_cut(self.b, self.v, self.j, name, side).tape(self.b).path
+                        np.testing.assert_allclose((path - path[0]) @ (b - a), 0, atol=1e-12)
+
     def test_gradients(self):
         b, v, j = self.b, self.v, self.j
         direction = np.random.default_rng(1921).normal(size=b.n)
@@ -80,6 +108,11 @@ class NumericTest(unittest.TestCase):
             tape = limb_cut(b, values, joints, "bicep").tape(b)
             return tape.value, tape.gradient
 
+        def neck(values, joints):
+            tape = tapes(b, values, joints, ["neck"])["neck"]
+            return tape.value, tape.gradient
+
+        check(neck)
         check(sliced)
         check(arm)
         check(lambda values, _: volume(b, values))

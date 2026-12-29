@@ -192,7 +192,7 @@ fn cut(v: &[Point], edges: &[Edge], plane: Plane) -> Option<Section> {
 
 const UP: Point = [0., 1., 0.];
 
-// The five horizontal bands and six left limb sites match gnm_measure.py.
+// The four horizontal bands, neck and six left limb sites match gnm_measure.py.
 const BANDS: [(Joint, Joint, f64, f64, bool); 5] = [
     (Spine3, Neck, -0.10, 0.33, true),
     (Spine1, Spine3, 0.125, 0.125, false),
@@ -223,14 +223,16 @@ fn between(a: Point, b: Point, t: f64) -> Point {
 pub fn band(m: &Model, v: &[Point], j: &[Point], site: usize) -> Vec<Section> {
     let (from, to, lo, hi, maximum) = BANDS[site];
     let (a, b) = (j[m.jid(from)], j[m.jid(to)]);
-    let edges: &[Edge] = if site == 4 { &m.neck } else { &m.torso };
-    let bottom = a[1] + (b[1] - a[1]) * lo;
-    let top = a[1] + (b[1] - a[1]) * hi;
+    let oblique = matches!(from, Neck);
+    let normal = if oblique { diff(b, a) } else { UP };
+    let edges: &[Edge] = if oblique { &m.neck } else { &m.torso };
+    let bottom = dot(between(a, b, lo), normal);
+    let top = dot(between(a, b, hi), normal);
     let edges: Vec<Edge> = edges
         .iter()
         .copied()
         .filter(|e| {
-            let [y0, y1] = e.map(|i| v[usize::from(i)][1]);
+            let [y0, y1] = e.map(|i| dot(v[usize::from(i)], normal));
             y0.max(y1) >= bottom && y0.min(y1) <= top
         })
         .collect();
@@ -247,9 +249,9 @@ pub fn band(m: &Model, v: &[Point], j: &[Point], site: usize) -> Vec<Section> {
                 &edges,
                 Plane {
                     origin: between(a, b, t),
-                    normal: UP,
+                    normal,
                     anchor: (m.jid(from), m.jid(to), t),
-                    oblique: false,
+                    oblique,
                 },
             )
         })

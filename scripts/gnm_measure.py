@@ -33,13 +33,16 @@ class Section:
             g -= (ratio @ self.points[indices]) @ self.d_normal
         return g
 
-    def tape(self, b):
+    def hull_indices(self):
         """A taut tape bridges the small concavities of a skin-tight garment."""
         drop = np.argmax(abs(self.normal))
         flat = np.delete(self.points, drop, axis=1)
         if len(flat) < 3:
             raise ValueError("切面沒有封閉的輪廓，請核對身高與照片。")
-        ids = ConvexHull(flat).vertices
+        return ConvexHull(flat).vertices
+
+    def tape(self, b):
+        ids = self.hull_indices()
         path = self.points[ids]
         segments = path - np.roll(path, 1, axis=0)
         lengths = np.linalg.norm(segments, axis=1)
@@ -92,6 +95,10 @@ def limb_cut(b, vertices, joints, name, side="left"):
         "wrist": ("elbow", "hand", 0.94, "arm"),
     }[name]
     start, end = side + "_" + first, side + "_" + last
+    return axis_cut(b, vertices, joints, b.edges[f"{side}_{region}"], start, end, fraction)
+
+
+def axis_cut(b, vertices, joints, edges, start, end, fraction):
     i, j = b.jid[start], b.jid[end]
     centre, d_centre = between(b, joints, start, end, fraction)
     normal = joints[j] - joints[i]
@@ -100,7 +107,7 @@ def limb_cut(b, vertices, joints, name, side="left"):
     d_offset = normal @ d_centre + centre @ d_normal
     return cut(
         vertices,
-        b.edges[f"{side}_{region}"],
+        edges,
         vertices @ normal - offset,
         d_offset,
         normal,
@@ -124,22 +131,34 @@ BANDS = {
 
 def band_sections(b, vertices, joints, key):
     first, last, lo, hi, select = BANDS[key]
-    edges = b.edges["neck" if key == "neck" else "torso"]
+    neck = key == "neck"
+    edges = b.edges["neck" if neck else "torso"]
+    start, end = joints[b.jid[first]], joints[b.jid[last]]
+    # Filter along the same normal used for cutting, including tilted necks.
+    normal = end - start if neck else UP
+    levels = vertices @ normal if neck else vertices[:, 1]
     a, c = edges.T
-    ay, cy = vertices[a, 1], vertices[c, 1]
-    bottom, top = joints[b.jid[first], 1], joints[b.jid[last], 1]
+    ay, cy = levels[a], levels[c]
+    bottom, top = start @ normal, end @ normal
     # Filter the search once per band rather than traversing the whole mesh
     # for every section. Take the perimeter of the extremal cross section.
     low, high = bottom + (top - bottom) * np.array([lo, hi])
     relevant = edges[(np.maximum(ay, cy) >= low) & (np.minimum(ay, cy) <= high)]
     candidates = []
     for f in [lo] if lo == hi else np.linspace(lo, hi, 13):
-        p, d = between(b, joints, first, last, f)
-        sec = horizontal(vertices, relevant, p[1], d[1])
+        if neck:
+            sec = axis_cut(b, vertices, joints, relevant, first, last, f)
+        else:
+            p, d = between(b, joints, first, last, f)
+            sec = horizontal(vertices, relevant, p[1], d[1])
         if len(sec.points) < 4:
             continue
-        hull = ConvexHull(sec.points[:, [0, 2]])
-        candidates.append((hull.area, sec))  # in 2-D scipy's hull.area is perimeter
+        if neck:
+            path = sec.points[sec.hull_indices()]
+            perimeter = np.linalg.norm(path - np.roll(path, 1, axis=0), axis=1).sum()
+        else:
+            perimeter = ConvexHull(sec.points[:, [0, 2]]).area
+        candidates.append((perimeter, sec))
     if not candidates:
         raise ValueError("找不到有效的軀幹截面，請檢查照片或輸入值。")
     return sorted(candidates, key=lambda pair: pair[0], reverse=select is max)
