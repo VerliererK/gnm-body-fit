@@ -30,6 +30,7 @@ const words = {
     clothing: ['穿合身衣褲、赤腳，收好頭髮，選擇明亮且有反差的背景。', 'Wear fitted clothes, go barefoot and tie back long hair. Use even light and a contrasting backdrop.'],
     photoPair: ['全身照', 'Full-length photos'],
     selfie: ['正側面連拍', 'Take both'],
+    poseCheck: ['姿勢對照', 'Check pose'],
     poseGuide: ['姿勢指引', 'Pose guide'],
     swap: ['交換正側面', 'Swap photos'],
     front: ['正面', 'Front'],

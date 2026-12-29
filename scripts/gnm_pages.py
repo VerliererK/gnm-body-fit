@@ -82,6 +82,7 @@ STATIC = (
     "selfie.mjs",
     "framing.mjs",
     "pose.mjs",
+    "pose-check.mjs",
     "results.mjs",
     "overlay.mjs",
     "export.mjs",

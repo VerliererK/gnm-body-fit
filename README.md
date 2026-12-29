@@ -27,6 +27,7 @@ GitHub Pages serves static files. The app keeps your photos, inputs and model in
 
 ## Features
 
+- Choose **Check pose** to compare a silhouette with an illustrated pose. Focus on arms and waist, torso or feet. Follow the links on capture warnings to review the pose or camera setup.
 - Review the front and side masks against the originals. Pinch to zoom up to 8× and brush along visible edges. Undo, redo or restore the original mask.
 - Explore **19 measurements**, including 11 circumferences. Move a horizontal tape up the torso to see how circumference, width and depth change with height.
 - Export GLB or OBJ and download CSV or JSON measurements. The Python studio also offers a full ZIP and a standalone offline viewer.

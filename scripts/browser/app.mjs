@@ -1,6 +1,7 @@
 import { $, language, localize, say, t } from './language.mjs';
-import { message, panel, showGuide, viewIssues } from './guide.mjs';
+import { adviceLinks, message, panel, showGuide, viewIssues } from './guide.mjs';
 import { checkPair, closeJobs, decode, profile, segment, solve } from './jobs.mjs';
+import { checkPose } from './pose-check.mjs';
 import { edit, thumbnail } from './editor.mjs';
 import { camera, stopCamera } from './capture.mjs';
 import { selfie } from './selfie.mjs';
@@ -38,16 +39,23 @@ function checkInputs(force = false) {
 function ready() {
     const missing = slots.filter(k => !views[k]);
     const needs = [];
-    if (validation()) needs.push(t(validation() === 'height' ? 'stature' : 'mass'));
+    const invalid = validation();
+    if (invalid) needs.push(t(invalid === 'height' ? 'stature' : 'mass'));
     needs.push(...missing.map(k => t(k + 'Title')));
     $('remaining').textContent = needs.length
         ? say('還需要', 'Needed') + ' · ' + needs.join(say('、', ', '))
         : pair.error ? say('請先檢查兩張照片。','Check both photos first.')
         : say('已備妥兩張照片。','Both photos are ready.');
     $('build').disabled = !!(missing.length || pair.error || pair.pending || unsupported);
+    const fix = $('build').disabled ? null : invalid;
+    $('build').querySelector('span').textContent = fix==='height' ? say('填寫身高','Enter height')
+        : fix==='weight' ? say('確認體重','Check weight') : t('build');
+    $('build').querySelector('[data-icon="cube"]').hidden = !!fix;
     $('swap').hidden = !!missing.length;
     $('pair-camera').hidden = missing.length !== 2;
     $('pose-link').hidden = missing.length !== 1;
+    $('pose-link').querySelector('span').textContent = missing.length===1
+        ? say(t(missing[0])+'姿勢',t(missing[0])+' pose') : t('poseGuide');
     $('clear').hidden = !($('height').value || $('weight').value || Object.keys(views).length);
     $('sample-banner').hidden = !example;
     $('feedback').hidden = true;
@@ -71,17 +79,18 @@ function cardText(view) {
             item.source === 'alpha' ? say('已使用透明背景','Transparent cutout') : say('已使用黑白剪影','Black-and-white mask'))
         : t(view+'Tip');
     card.querySelector('.review').hidden = !item;
-    for (const [key,label] of [['camera','camera'],['file','album'],['remove','remove'],['edit','edit']])
+    for (const [key,label] of [['camera','camera'],['file','album'],['remove','remove'],['edit','edit'],['compare','poseCheck']])
         card.querySelector('[data-action="'+key+'"]').setAttribute('aria-label',title+' · '+t(label));
     const report = card.querySelector('.assessment');
     report.hidden = !item;
+    const summary=report.querySelector('[role="status"]');
     if (item) {
         const issues = viewIssues(view,item.profile);
         report.classList.toggle('warn',!!issues.length);
-        report.innerHTML = issues.length ? issues.map(key=>`<p>${message(key)}</p>`).join('') :
+        summary.innerHTML = issues.length ? issues.map(key=>`<p>${message(key)}</p>`).join('') :
             `<i data-icon="check"></i>${say('已擷取剪影，請確認頭腳','Check head and feet in mask')}`;
-        localize(report);
-    } else report.replaceChildren();
+        localize(summary);
+    } else summary.replaceChildren();
 }
 function renderPair() {
     const notice = $('pair-notice');
@@ -89,6 +98,7 @@ function renderPair() {
         !slots.some(view => views[view]?.profile.flags.includes(k)));
     if (pair.tilt) list.push('tilt_' + pair.tilt);
     notice.innerHTML = list.map(k=>`<p>${message(k)}</p>`).join('');
+    adviceLinks(notice,list);
     notice.hidden = !list.length;
     notice.classList.toggle('danger',!!pair.error);
     ready();
@@ -249,6 +259,27 @@ function editView(view) {
     if (current) edit(view,current,entry => update({...views,[view]:entry},example));
     else showGuide(view,activate);
 }
+function poseCheck(view,fromResult=false) {
+    if (!views[view]) return;
+    checkPose(view,views[view],{
+        pair, reference:cards[view].querySelector('.figure'),
+        edit:editView, retake:activate,
+        guide:slot=>showGuide(slot,fromResult ? null : activate),
+        back:fromResult ? () => {
+            $('modal').close();
+            $('back').click();
+            cards[view].querySelector('[data-action="edit"]').focus();
+        } : null,
+    });
+}
+for (const box of [$('warnings'),$('pair-notice')]) {
+    box.onclick=event=>{
+        const view=event.target.closest('button')?.dataset.advice;
+        const result=box===$('warnings');
+        if (view==='setup') showGuide('setup',result ? null : activate);
+        else if (view) poseCheck(view,result);
+    };
+}
 function makeCard(view) {
     const card = $('card').content.firstElementChild.cloneNode(true);
     cards[view] = card;
@@ -263,6 +294,7 @@ function makeCard(view) {
     };
     card.onclick = event => {
         const action = event.target.closest('button')?.dataset.action;
+        if (action === 'compare') poseCheck(view);
         if (action === 'camera') activate(view);
         if (action === 'file') input.click();
         if (action === 'edit' || action === 'details') editView(view);
@@ -373,7 +405,7 @@ $('own').onclick = () => {
     $('height').focus();
 };
 $('pair-camera').onclick = () => selfie(addPhotos,() => activate('front'));
-$('pose-link').onclick = () => showGuide('front',activate);
+$('pose-link').onclick = () => showGuide(views.front ? 'side' : 'front',activate);
 $('swap').onclick = () => {
     if (!views.front || !views.side) return;
     run(t('swap'),async job => {

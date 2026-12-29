@@ -147,3 +147,21 @@ export function showGuide(first = 'setup', take) {
     };
     draw();
 }
+
+// Offer the relevant view without changing a model or starting a camera.
+export function adviceLinks(container,flags) {
+    const links = [
+        ['setup',['tilt_low','tilt_high','small','cropped','edges','multiple'],say('相機擺法','Camera setup')],
+        ['front',['arms','raised','stance','front_head','front_feet','two_side'],say('對照正面','Check front')],
+        ['side',['side_pose','side_gap','alignment','side_head','side_feet','two_front'],say('對照側面','Check side')],
+    ];
+    for (const [name,codes,title] of links) {
+        if (!codes.some(code=>flags.includes(code))) continue;
+        const button=document.createElement('button');
+        button.className='link';
+        button.dataset.advice=name;
+        button.setAttribute('aria-haspopup','dialog');
+        button.textContent=title;
+        container.append(button);
+    }
+}

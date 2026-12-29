@@ -220,7 +220,10 @@
         <button class="link" data-action="edit"><i data-icon="brush"></i><span data-t="edit"></span></button>
         <button class="text" data-action="remove"><i data-icon="remove"></i></button>
       </div>
-      <div class="assessment" role="status" hidden></div>
+      <div class="assessment" hidden>
+        <div role="status"></div>
+        <button class="link" data-action="compare" aria-haspopup="dialog"><span data-t="poseCheck"></span><i data-icon="right"></i></button>
+      </div>
     </article>
   </template>
   <dialog id="modal" aria-labelledby="modal-title">

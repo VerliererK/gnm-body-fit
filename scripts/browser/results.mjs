@@ -1,6 +1,6 @@
 import { $, say, t } from './language.mjs';
 import { glb, save, limits, level, order } from './export.mjs';
-import { message } from './guide.mjs';
+import { adviceLinks, message } from './guide.mjs';
 import { Overlay, sites } from './overlay.mjs';
 
 let current, viewer, buffer, overlay, active;
@@ -98,6 +98,7 @@ export function resultText() {
         $('warnings').hidden = false;
         $('warnings').append(say('這次依可見輪廓進行純幾何擬合，沒有套用 BodyM 校正。', 'This fit uses visible geometry without BodyM calibration.'));
     }
+    adviceLinks($('warnings'),flags);
     rulerText();
     select(active || 'main');
     if (!viewer) $('tape-info').textContent = '';
