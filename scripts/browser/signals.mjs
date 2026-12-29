@@ -1,6 +1,8 @@
-// Local Web Audio shutter cues only. Never ask for the microphone.
+// Local Web Audio cues and optional on-device speech. No microphone.
+import { SpokenGuide } from './spoken.mjs';
 export class Signals {
-    constructor(button, enabled = false) {
+    constructor(button, enabled = false, voice = null) {
+        this.guide = new SpokenGuide(voice);
         this.button = button;
         this.enabled = enabled;
         this.render();
@@ -8,6 +10,7 @@ export class Signals {
             this.enabled = !this.enabled;
             this.render();
             if (this.enabled) this.start();
+            else this.guide.stop();
         };
     }
     render() {
@@ -22,6 +25,7 @@ export class Signals {
             this.play();
         } catch {
             this.enabled = false;
+            this.guide.stop();
             this.render();
             this.button.disabled = true;
         }
@@ -45,6 +49,7 @@ export class Signals {
         }
     }
     close(finish = false) {
+        this.guide.stop();
         const ctx = this.context;
         this.context = null;
         if (!ctx) return;

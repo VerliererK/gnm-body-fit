@@ -13,6 +13,24 @@ try {
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(cameraStream);
+    // Headless builds may have no installed voices. Advertise two synthetic
+    // services and ensure the application only ever selects the local one.
+    await page.addInitScript(() => {
+        const list = [
+            {name:'Remote',lang:'zh-TW',voiceURI:'network',localService:false},
+            {name:'Installed',lang:'zh-TW',voiceURI:'device',localService:true},
+        ];
+        window.cues = [];
+        const synth = Object.assign(new EventTarget(),{
+            getVoices:()=>list,
+            speak:utterance=>{ window.cues.push([utterance.voice?.voiceURI,utterance.text]); },
+            cancel:()=>{ window.cues.push('cancel'); },
+        });
+        Object.defineProperty(window,'speechSynthesis',{value:synth});
+        Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {
+            constructor(text) { this.text = text; }
+        }});
+    });
     const el = id => page.locator('#'+id);
     const click = id => el(id).click();
     const tip = text => page.waitForFunction(text=>document.getElementById('camera-feedback')?.textContent.includes(text),text);
@@ -27,6 +45,9 @@ try {
     await el('height').fill('174');
     await click('pair-camera');
     await snap('intro');
+    assert.equal(await el('pair-voice').isVisible(),true);
+    assert.equal(await el('pair-voice').isChecked(),false);
+    await click('pair-voice');
     assert.deepEqual(await tracked(),[]);
     await change({sample:'bodym'});
     await click('pair-start');
@@ -35,11 +56,16 @@ try {
     assert.deepEqual(await tracked(),['live']);
     assert.equal(await el('countdown').isVisible(),false);
     assert.equal(await el('timer').isVisible(),false);
+    assert.deepEqual(await page.evaluate(()=>window.cues),[]);
     await click('shoot');
     await el('countdown').waitFor();
     await snap('front');
     await tip('正面已拍好');
     await snap('turn');
+    const spoken = await page.evaluate(()=>window.cues.filter(Array.isArray));
+    assert.ok(spoken.every(([id])=>id==='device'));
+    assert.match(spoken[0][1],/面向鏡頭/);
+    assert.match(spoken.at(-1)[1],/原地轉九十度/);
     await tip('像正面');
     assert.equal(await el('countdown').isVisible(),false);
     await snap('wrong');
@@ -77,6 +103,8 @@ try {
     await change({view:'front'});
     await click('pair-camera');
     await click('pair-audio');
+    const before = await page.evaluate(()=>window.cues.length);
+    assert.equal(await el('voice-option').isVisible(),false);
     await click('pair-start');
     await ready();
     assert.equal(await el('audio').getAttribute('aria-pressed'),'false');
@@ -88,6 +116,7 @@ try {
     assert.equal(await page.locator('#cards canvas:visible').count(),0);
     assert.ok((await tracked()).every(s=>s==='ended'));
     await snap('partial');
+    assert.equal(await page.evaluate(()=>window.cues.length),before);
     await click('pair-confirm');
     await page.locator('#card-front .assessment').waitFor();
     assert.equal(await page.locator('#card-side canvas').isVisible(),false);
@@ -98,6 +127,7 @@ try {
     await page.setViewportSize({width:320,height:568});
     await click('pair-camera');
     await snap('small');
+    assert.equal(await el('voice-option').isVisible(),false);
     await click('pair-start');
     await ready();
     await click('shoot');

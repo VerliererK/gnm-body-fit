@@ -29,7 +29,7 @@ export function camera(view, options) {
     const shoot = $('shoot'), live = $('live'), audio = $('audio');
     const landmarks = $('landmarks');
     const box = $('live-rect'), direction = $('live-cue'), timer = $('timer');
-    const signals = new Signals(audio,sound);
+    const signals = new Signals(audio,sound,options.voice);
     let auto, preview, autoLimit, front;
     let orientation = 0;
     if (sequence || options.steady) timer.value = 'auto';
@@ -122,6 +122,12 @@ export function camera(view, options) {
         direction.hidden = !symbol || !count.hidden;
         direction.classList.toggle('ready',good);
         box.hidden = !sample;
+        if (auto && signals.enabled) {
+            const move = ['moveLeft','moveRight'].includes(status);
+            const text = move && (view === 'side' || facing !== 'user')
+                ? say('請移到畫面中央','Move to the centre') : heading;
+            signals.guide.update(good ? null : text);
+        }
         if (!sample) landmarks.hidden = true;
         if (sample) {
             box.style.left = 100*sample.x + '%';
@@ -193,6 +199,7 @@ export function camera(view, options) {
         clearInterval(counter);
         clearTimeout(autoLimit);
         counter = auto = null;
+        signals.guide.stop();
         body.classList.remove('hands-free');
         count.hidden = true;
         $('flip').disabled = live.disabled = !playing;
@@ -279,6 +286,7 @@ export function camera(view, options) {
         view = 'side';
         showView(view,true);
         signals.play('turn');
+        if (signals.enabled) signals.guide.announce(say('原地轉九十度，手臂放鬆，向前看。','Turn to the side. Relax your arms and look ahead.'));
         arm();
         landmarks.hidden = box.hidden = direction.hidden = count.hidden = true;
         feedback.classList.add('ready');
@@ -320,6 +328,9 @@ export function camera(view, options) {
         if (counter) { stopCountdown(); return; }
         if (selected()) {
             signals.start();
+            if (signals.enabled) signals.guide.announce(view === 'front'
+                ? say('請面向鏡頭，雙臂微張。','Face the camera, arms slightly out.')
+                : say('請側身站好，雙腳對齊。','Stand sideways with your feet aligned.'));
             arm();
             return;
         }

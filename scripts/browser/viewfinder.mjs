@@ -68,7 +68,7 @@ export function showView(view, pair) {
     $('turn').hidden = view==='front';
 }
 
-export function viewfinder(view, {sequence,back}) {
+export function viewfinder(view, {sequence,back,voice}) {
     const body = panel(t(view + 'Title'), `
       <p class="pose-note">${t(view + 'Tip')}</p>
       <div class="camera-window">
@@ -101,7 +101,7 @@ export function viewfinder(view, {sequence,back}) {
             <option value="10" selected>10 s</option><option value="15">15 s</option>
           </select></label>
           <button class="primary" id="shoot" aria-describedby="camera-feedback" disabled><i data-icon="camera"></i><span>${t('camera')}</span></button>
-          <button class="text" id="audio" aria-pressed="false"><i data-icon="speaker"></i>${say('提示音','Beep')}</button>
+          <button class="text" id="audio" aria-pressed="false"><i data-icon="speaker"></i>${voice?say('聲音','Sound'):say('提示音','Beep')}</button>
         </div>
       </div>
       <div id="review-controls" class="modal-actions" hidden>

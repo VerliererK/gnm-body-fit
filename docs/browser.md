@@ -36,6 +36,8 @@ uv sync --locked
 
 「正側面連拍」需先按「開啟相機」，再按「開始連拍」。聽見快速兩聲或看到「原地轉 90°」再轉身，留在原地看向前方。相機會重新檢查側面，再次站穩才開始第二次倒數。長聲表示兩張都拍完。兩張並排確認，可重拍其中一張。若第二張無法完成，可先接受正面再另拍側面。相機停格或轉向時會重設自動倒數。模型下載失敗可在分頁仍開著時重試，關閉處理中斷視窗將捨棄新照片。
 
+連拍的語音指引預設關閉。瀏覽器若能提供介面語言的本機語音，可在連拍的提示音下方勾選「加上本機語音指引」。開拍後會朗讀固定的姿勢與轉身提示，持續一段時間的問題才會播報。每次播報都要重新確認該語音標記為 `localService`，無法確認時只使用畫面與提示音。沒有語音輸入，也不會朗讀個人資料。
+
 若頭腳剪影不完整，先開啟「檢查剪影」，只補回原圖看得見的部分。原圖本身有裁切時，請重拍。俯拍或仰拍提醒由正側面合併判斷，可能誤報。網站不會自動改動剪影或套用透視校正。JSON 的 `diagnostics.capture_advice` 單獨列出拍攝提示代碼。提醒模型無法下載時，仍可建模。
 
 ## 可重跑的測試
@@ -49,6 +51,7 @@ PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.
 node tests/pages_smoke.mjs http://127.0.0.1:8766/
 node tests/pages_camera.mjs http://127.0.0.1:8766/
 node tests/pages_framing.mjs
+node tests/pages_spoken.mjs
 node tests/pages_live.mjs http://127.0.0.1:8766/
 node tests/pages_selfie.mjs http://127.0.0.1:8766/
 node tests/pages_recovery.mjs http://127.0.0.1:8766/
@@ -58,7 +61,7 @@ node tests/pages_recovery.mjs http://127.0.0.1:8766/
 - `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、修正剪影、皮尺、正側面輪廓疊圖、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
 - `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
-- `pages_selfie.mjs` 驗證正側面連拍、轉身前等待、單張重拍、只用正面與取消。`pages_recovery.mjs` 在隔離的 Chromium 中模擬中斷與不完整下載、姿勢模型失效、相機中途關閉及切到背景。
+- `pages_spoken.mjs` 驗證只使用本機語音，檢查提示節奏、取消與語音失效的處理。`pages_selfie.mjs` 驗證正側面連拍、轉身前等待、單張重拍、只用正面與取消。`pages_recovery.mjs` 在隔離的 Chromium 中模擬中斷與不完整下載、姿勢模型失效、相機中途關閉及切到背景。
 - 接受網址的指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，用新的 Chromium 使用者環境驗收已發布的版本。
 - 同剪影與 Python 的胸、參考腰、臀圍各需在 0.1 cm 內，其他各項在 0.2 cm 內。此門檻是數值一致性要求。與人體實測的差異請見[驗證指南](validation.md#如何解讀)。
 

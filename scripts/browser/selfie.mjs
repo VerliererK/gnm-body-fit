@@ -1,13 +1,14 @@
 // A pair stays inside this dialog until the user confirms it. A retake can
 // replace one frame without committing the other or opening the camera twice.
-import { $, say, t } from './language.mjs';
+import { $, english, say, t } from './language.mjs';
+import { localVoice } from './spoken.mjs';
 import { panel } from './guide.mjs';
 import { camera } from './capture.mjs';
 
 const slots = ['front','side'];
 
 export function selfie(confirm, takeOne) {
-    let sound = true;
+    let sound = true, voice = null;
     function prepare(reason = '') {
         const body = panel(t('selfie'), `
           <p class="notice" id="pair-reason" hidden></p>
@@ -21,9 +22,15 @@ export function selfie(confirm, takeOne) {
             </div>`).join('')}
           </div>
           <p>${say('開啟相機後，按「開始連拍」再入鏡。站穩後每張倒數 3 秒。側身時目視前方，保持自然呼吸。','Press Start pair, then step into view. Hold each pose for the countdown. Look ahead and breathe normally.')}</p>
+          <div class="sound-options">
           <label class="signals"><input type="checkbox" id="pair-audio" ${sound?'checked':''}>
             <span>${say('提示音 · 快速兩聲再轉身，長聲結束','Sound · Two quick beeps to turn, one long beep to finish')}</span>
           </label>
+          <label class="signals" id="voice-option" hidden>
+             <input type="checkbox" id="pair-voice">
+             <span>${say('加上本機語音指引','Add on-device voice guidance')}</span>
+          </label>
+          </div>
           <p class="hint">${say('連拍會在裝置上檢查姿勢，首次約 21 MB。可取消或單獨重拍，確認後才使用。','On-device pose checks use about 21 MB on first use. Retake either before confirming.')}</p>
           </div>
           <div class="modal-actions">
@@ -34,11 +41,28 @@ export function selfie(confirm, takeOne) {
             $('pair-reason').hidden = false;
             $('pair-reason').textContent = reason;
         }
-        $('pair-audio').onchange = () => { sound = $('pair-audio').checked; };
-        $('pair-single').onclick = takeOne;
-        $('pair-start').onclick = () => camera('front',{
-            sequence: review, sound, back: () => prepare(),
-        });
+        const audio = $('pair-audio'), speech = $('pair-voice');
+        const synth = globalThis.speechSynthesis;
+        const find = () => {
+            const available = globalThis.SpeechSynthesisUtterance && localVoice(english);
+            $('voice-option').hidden = !available || !sound;
+            voice = voice && sound && available || null;
+            speech.checked = !!voice;
+        };
+        const release = () => {
+            synth?.removeEventListener('voiceschanged', find);
+            $('modal').removeEventListener('close',release);
+        };
+        synth?.addEventListener('voiceschanged',find);
+        $('modal').addEventListener('close',release);
+        find();
+        audio.onchange = () => { sound = audio.checked; find(); };
+        speech.onchange = () => { voice = speech.checked ? localVoice(english) : null; find(); };
+        $('pair-single').onclick = () => { release(); takeOne(); };
+        $('pair-start').onclick = () => {
+            release();
+            camera('front',{ sequence: review, sound, voice, back: () => prepare() });
+        };
         body.scrollTop = 0;
     }
     function review(photos, reason) {
@@ -76,7 +100,7 @@ export function selfie(confirm, takeOne) {
             button.onclick = () => camera(view,{
                 accept: canvas => review({...photos,[view]:canvas}),
                 back: () => review(photos),
-                sound, steady: !reason,
+                sound, voice, steady: !reason,
             });
         }
         $('pair-confirm').onclick = () => {

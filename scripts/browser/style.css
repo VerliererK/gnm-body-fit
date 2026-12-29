@@ -363,7 +363,9 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .selfie p { font-size: .91rem; }
 .selfie .hint { font-size: .84rem; }
 .selfie .notice { margin-bottom: 10px; }
-.selfie .signals { display: flex; gap: 9px; align-items: center; margin: 12px 0; color: var(--green); background: var(--tint); border-radius: 12px; padding: 11px; cursor: pointer; }
+.sound-options { margin: 12px 0; background: var(--tint); border-radius: 12px; padding: 2px 11px; }
+.selfie .signals { display: flex; gap: 9px; align-items: center; min-height: 42px; padding-block: 8px; color: var(--green); cursor: pointer; }
+#voice-option { border-top: 1px solid #cddfd3; }
 .signals input { flex: none; width: 19px; height: 19px; margin: 0; }
 .pair-previews { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px; margin: 14px 0; }
 .pair-previews > div > img, .pair-shot { width: 100%; height: clamp(104px, 23dvh, 205px); background: #ecf3ec; border-radius: 13px; display: block; object-fit: contain; }
@@ -386,14 +388,15 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
     .selfie .pair-previews { grid-area: 1/1/6/2; margin: 0; }
     .selfie .pair-content p { font-size: .8rem; line-height: 1.4; }
     .selfie .pair-content .hint { font-size: .74rem; }
-    .selfie .signals { margin: 0; padding: 8px 10px; font-size: .8rem; }
+    .selfie .sound-options { margin: 0; }
+    .selfie .signals { font-size: .8rem; }
     .pair-shot { height: min(37dvh, 179px); }
 }
 @media (max-height: 690px) and (orientation: portrait) {
     .selfie .pair-previews { margin-block: 6px; }
     .selfie .pair-content p { line-height: 1.4; }
     .selfie .pair-previews > div > img { height: 16dvh; }
-    .selfie .signals { margin-block: 9px; padding: 9px; }
+    .selfie .sound-options { margin-block: 7px; }
     .guide-body.setup .setup-drawing svg { height: 83px; }
     .guide-body.setup .setup-drawing { margin-block: 0 8px; }
 }
