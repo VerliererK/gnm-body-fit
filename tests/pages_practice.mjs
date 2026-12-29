@@ -109,6 +109,19 @@ try {
             await page.setViewportSize({width,height});
             await click('pair-camera');
             await snap('setup-'+lang+'-'+width);
+            const accessible=await page.evaluate(()=>{
+                const panel=document.querySelector('.pair-scroll');
+                if (panel.scrollWidth>panel.clientWidth) return 'overflow';
+                for (const el of document.querySelectorAll('.selfie #modal-body :is(input,button)')) {
+                    if (!el.getClientRects().length) continue;
+                    el.scrollIntoView({block:'center'});
+                    const r=el.getBoundingClientRect();
+                    if (![r.top+2,r.bottom-2].every(y=>el.contains(document.elementFromPoint(r.x+r.width/2,y))))
+                        return el.id;
+                }
+                return null;
+            });
+            assert.equal(accessible,null,'Pair settings clipped at '+lang+' '+width+' · '+accessible);
             await click('pair-practice');
             await phase(0);
             await snap(lang+'-'+width);

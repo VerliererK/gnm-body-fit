@@ -375,7 +375,7 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 }
 .examples-row figcaption i { width: 17px; height: 17px; }
 .examples-row figcaption svg { stroke-width: 3; }
-:is(.guide,.selfie) .modal-actions {
+.guide .modal-actions {
     position: sticky;
     bottom: -24px;
     background: white;
@@ -388,7 +388,7 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
     .examples-row { gap: 5px; }
     .examples-row figcaption { font-size: .77rem; gap: 1px; }
     .examples-row figcaption i { width: 15px; height: 15px; }
-    :is(.guide,.selfie) .modal-actions {
+    .guide .modal-actions {
         bottom: calc(-1 * max(17px, env(safe-area-inset-bottom)));
         margin-bottom: calc(-1 * max(17px, env(safe-area-inset-bottom)));
         padding-bottom: max(12px, env(safe-area-inset-bottom));
@@ -419,16 +419,26 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
     .guide .modal-head, .selfie .modal-head { padding-block: 3px; }
     .guide #modal-body, .selfie #modal-body { padding: 8px 12px 0; }
     .guide .guide-tabs button { min-height: 36px; padding: 4px; }
-    :is(.guide,.selfie) .modal-actions { bottom: 0; margin-bottom: 0; padding-block: 6px; }
+    .guide .modal-actions { bottom: 0; margin-bottom: 0; padding-block: 6px; }
     :is(.guide,.selfie) .modal-actions button { min-height: 41px; }
 }
 .selfie { width: min(540px, calc(100% - 24px)); }
+/* Keep settings and the focused control clear of the actions on short screens. */
+.selfie #modal-body { display: flex; flex-direction: column; padding-bottom: 0; min-height: 0; }
+.pair-scroll, #practice { overflow-y: auto; overscroll-behavior: contain; }
+.pair-scroll { padding-block: 3px; }
+.selfie .modal-actions {
+    flex: none;
+    margin-top: 6px;
+    padding-block: 10px max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+}
 .selfie p { font-size: .91rem; }
 .selfie .hint { font-size: .84rem; }
 .selfie .notice { margin-bottom: 10px; }
 .sound-options { margin: 12px 0; background: var(--tint); border-radius: 12px; padding: 2px 11px; }
 .selfie .signals { display: flex; gap: 9px; align-items: center; min-height: 42px; padding-block: 8px; color: var(--green); cursor: pointer; }
-#voice-option { border-top: 1px solid #cddfd3; }
+.signals + .signals { border-top: 1px solid #cddfd3; }
 .signals input { flex: none; width: 19px; height: 19px; margin: 0; }
 .pair-previews { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px; margin: 14px 0; }
 .pair-previews > div > img, .pair-shot { width: 100%; height: clamp(104px, 23dvh, 205px); background: #ecf3ec; border-radius: 13px; display: block; object-fit: contain; }
@@ -535,11 +545,12 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
     .selfie .pair-content { display: grid; gap: 6px 18px; grid-template-columns: 1fr 1fr; align-items: center; }
-    .selfie .pair-previews { grid-area: 1/1/6/2; margin: 0; }
+    .selfie .pair-previews { grid-area: 1/1/6/2; align-self: start; margin: 0; }
     .selfie .pair-content p { font-size: .8rem; line-height: 1.4; }
     .selfie .pair-content .hint { font-size: .74rem; }
     .selfie .sound-options { margin: 0; }
     .selfie .signals { font-size: .8rem; }
+    .selfie .modal-actions { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
     .pair-shot { height: min(37dvh, 179px); }
 }
 @media (max-height: 690px) and (orientation: portrait) {
@@ -606,6 +617,20 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .camera-window { grid-row: 2; position: relative; background: #182725; display: grid; place-items: center; border-radius: 15px; overflow: hidden; }
 .camera-frame { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; overflow: hidden; }
 .camera-frame video, .camera-frame canvas, .reticle { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: contain; }
+.camera-frame video { transform: scale(var(--crop,1)); }
+.camera-frame video.mirror { transform: scale(var(--crop,1)) scaleX(-1); }
+#camera-zoom {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    background: #0f2726df;
+    color: white;
+    font-weight: 600;
+    font-size: .8rem;
+    padding: 3px 8px;
+    border-radius: 7px;
+    pointer-events: none;
+}
 .reticle img { position: absolute; width: 100%; height: 94%; inset: 3% 0; object-fit: contain; filter: brightness(0) invert(1) drop-shadow(0 0 2px #001b18); opacity: .24; }
 .reticle.tracking img { opacity: .09; }
 #landmarks { pointer-events: none; }

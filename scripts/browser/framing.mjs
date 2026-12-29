@@ -45,13 +45,18 @@ export function framing(view, p, width, height, mirrored, pose) {
 // camera aspect ratio is unchanged. Leave room for hair, shoes and turning
 // around one foot. These cues indicate an apparent shift, never a distance.
 export function station(front,sample) {
-    if (!front || !sample || sample.issue || sample.direction!=='side' ||
+    if (!front || !sample || sample.direction!=='side' ||
         Math.abs(front.aspect-sample.aspect)>.025) return null;
+    // On a small side view the ankle landmarks may separate even with
+    // aligned feet. Correct a visible change of position first, then
+    // recheck the stance. Framing and orientation warnings still take priority.
+    if (sample.issue && !['step','side_gap'].includes(sample.issue)) return null;
     const relative=sample.h/front.h;
     if (relative<.88) return 'returnNear';
     if (relative>1.12) return 'returnFar';
     if (Math.abs(front.cx-sample.cx)*front.aspect>front.h*.10)
         return front.cx<sample.cx ? 'returnLeft' : 'returnRight';
+    if (sample.issue) return null;
     // Same lower-leg comparison as gnm_capture_check.check_alignment:
     // the 20th percentile of 37 rows lies 20% from index 7 to index 8.
     if (front.lower?.length===37 && sample.lower?.length===37) {
@@ -65,6 +70,41 @@ function moved(a,b) {
     return Math.abs(a.cx-b.cx)>0.035 || Math.abs(a.y-b.y)>0.025 ||
         Math.abs(a.h-b.h)>0.035 || Math.abs(a.w-b.w)>0.06 ||
         a.shape.filter((v,i)=>Math.abs(v-b.shape[i])>0.05).length>1;
+}
+
+// A standard portrait lens may show a distant person in just a third of
+// the frame. Keep the camera and the person in place. Choose a single
+// centred crop, only when the uncropped view has enough original pixels.
+export class DistanceCrop {
+    reset() { this.anchor=null; }
+    update(sample,confidence,videoHeight,time) {
+        const {x,y,w,h,cx}=sample;
+        const eligible=sample.issue==='far' && confidence>=.9 && h>=.30 &&
+            h*videoHeight>=280 && sample.direction!=='side';
+        if (!eligible) { this.reset(); return null; }
+        // Keep margins around the whole foreground, including outstretched
+        // fingers. Use the same factor on both axes to preserve proportions.
+        const horizontal=Math.max(.5-x,x+w-.5);
+        const vertical=Math.max(.5-y,y+h-.5);
+        const limit=Math.min(2.4,.77/h,.42/horizontal,.42/vertical);
+        const scale=Math.floor(limit*20)/20;
+        if (Math.abs(cx-.5)*sample.aspect>.075*h || scale*h<.63) {
+            this.reset();
+            if (Math.abs(cx-.5)*sample.aspect>.05*h)
+                return {issue:cx<.5?'moveRight':'moveLeft'};
+            return null;
+        }
+        if (!this.anchor || moved(this.anchor,sample) || time<=this.last || time-this.last>1400) {
+            this.anchor=sample;
+            this.first=time;
+            this.frames=0;
+        }
+        this.last=time;
+        this.frames++;
+        if (this.frames<3 || time-this.first<1000) return {issue:'framing'};
+        this.reset();
+        return {scale};
+    }
 }
 
 // Explicitly armed by the shutter. A good first frame alone never starts the

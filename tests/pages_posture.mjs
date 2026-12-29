@@ -31,7 +31,7 @@ try {
                     const {p,pose,width,height}=await jobs.analyze(view,canvas,()=>{});
                     sample=framing(view,p,width,height,true,pose);
                     facing=p.direction;
-                    cue=sample.issue || (!facing ? 'uncertain' : station(reference,sample));
+                    cue=station(reference,sample) || sample.issue || (!facing ? 'uncertain' : null);
                     if (view==='front' && name==='guided') reference=sample;
                 } catch (error) {
                     if (!['empty','tiny','torso','area','missing'].includes(error.code)) throw error;

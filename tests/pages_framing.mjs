@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { inclinations } from '../scripts/browser/level.mjs';
 import { posture, readPose } from '../scripts/browser/pose.mjs';
 import { CaptureScreen } from '../scripts/browser/screen.mjs';
-import { framing, SteadyShot, station } from '../scripts/browser/framing.mjs';
+import { DistanceCrop, framing, SteadyShot, station } from '../scripts/browser/framing.mjs';
 
 // Upright portrait is beta ±90°, upright landscape gamma ±90°.
 for (const sign of [1,-1]) {
@@ -48,6 +48,37 @@ assert.equal(check({direction:'side',flags:['arms']}).issue,'frontOnly');
 assert.equal(check({flags:['small','arms']}).issue,'arms');
 assert.equal(check({flags:['multiple','cropped']}).issue,'multiple');
 
+// A centred person from a wide-angle preview may initially be too small
+// for reliable classification. Recheck direction only on the enlarged view.
+const crop=new DistanceCrop();
+const distant={...good,issue:'far',direction:null,x:.34,w:.32,y:.31,h:.38,cx:.5};
+const frameAt=(time,changes={},confidence=.95,height=1080)=>
+    crop.update({...distant,...changes},confidence,height,time);
+for (const issue of ['multiple','near','cropped','edges','headroom',null])
+    assert.equal(frameAt(0,{issue}),null);
+assert.equal(frameAt(0,{direction:'side'}),null);
+assert.equal(frameAt(0,{h:.24}),null);
+assert.equal(frameAt(0,{},.4),null);
+assert.equal(frameAt(0,{},.99,480),null);
+assert.equal(frameAt(0,{x:.04,w:.92}),null);
+assert.equal(frameAt(0,{y:.14}),null);
+assert.equal(frameAt(0,{cx:.31}).issue,'moveRight');
+assert.equal(frameAt(0,{cx:.69}).issue,'moveLeft');
+assert.equal(frameAt(0).issue,'framing');
+assert.equal(frameAt(500).issue,'framing');
+assert.equal(frameAt(999).issue,'framing');
+assert.equal(frameAt(1000).scale,2);
+assert.equal(frameAt(2000).issue,'framing');
+assert.equal(frameAt(2600).issue,'framing');
+assert.equal(frameAt(3000,{issue:'multiple'}),null);
+assert.equal(frameAt(3200).issue,'framing');
+assert.equal(frameAt(5000).issue,'framing');
+assert.equal(frameAt(5500).issue,'framing');
+assert.equal(frameAt(6050,{w:.45,x:.275}).issue,'framing');
+assert.equal(frameAt(6600,{w:.45,x:.275}).issue,'framing');
+const constrained=frameAt(7100,{w:.45,x:.275}).scale;
+assert.ok(constrained<2 && constrained*.45<=.84);
+
 const side = {...good,direction:'side'};
 assert.equal(station(good,side),null);
 assert.equal(station(good,{...side,h:0.71}),null);
@@ -55,6 +86,13 @@ assert.equal(station(good,{...side,h:0.68}),'returnNear');
 assert.equal(station(good,{...side,h:0.91}),'returnFar');
 assert.equal(station(good,{...side,h:0.91,aspect:1.5}),null);
 assert.equal(station(good,{...side,h:0.91,issue:'headroom'}),null);
+for (const issue of ['step','side_gap']) {
+    assert.equal(station(good,{...side,h:.68,issue}),'returnNear');
+    assert.equal(station(good,{...side,h:.91,issue}),'returnFar');
+    assert.equal(station(good,{...side,issue}),null);
+}
+for (const issue of ['multiple','cropped','edges','turnSide','uncertain'])
+    assert.equal(station(good,{...side,h:.68,issue}),null);
 assert.equal(station(good,{...side,cx:0.70}),'returnLeft');
 assert.equal(station(good,{...side,cx:0.30}),'returnRight');
 assert.equal(station(good,{...side,cx:0.45}),null);

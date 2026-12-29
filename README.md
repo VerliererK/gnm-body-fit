@@ -69,6 +69,8 @@ Before your first session, select **Take both** → **Practice for 12 s · Camer
 
 With **Take both**, mark your spot on the floor and keep the phone in one place. Each pose starts its own three-second countdown once you are steady. After two quick beeps, turn in place. The app can guide you back to your spot if you move too far while turning. One long beep means both photos are ready. If a local voice is available, select **Add on-device voice guidance** to hear posture prompts. Check both photos and retake either before accepting. A helper can also take individual shots.
 
+If you look small at your mark, face the camera and stand still in the centre. The app can crop both shots by the same amount. Cropping cannot add detail or correct perspective. Check that your head, hands and feet are clear and fully visible. To keep the full frame, uncheck **Auto-crop the centre if you look small** before opening the camera.
+
 **Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.
 
 - Wear close-fitting clothes, remove shoes and tie back long hair. Stand naturally and breathe normally.

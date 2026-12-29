@@ -3,6 +3,7 @@ import { panel, message } from './guide.mjs';
 
 export function cue(code, side) {
     const words = {
+        framing: ['人物偏小，正在調整中央取景。請保持站位。','Adjusting the crop. Stay on your mark.'],
         returnNear: ['比正面照小，請靠近一點，回到原來的站位。','You look smaller. Move closer to your original spot.'],
         returnFar: ['比正面照大，請退後一點，回到原來的站位。','You look larger. Step back towards your original spot.'],
         returnLeft: ['往畫面左邊移動，回到正面照的站位。','Move left on screen to your original spot.'],
@@ -37,6 +38,7 @@ export function cue(code, side) {
 // A short cue stays legible at the suggested camera distance. The longer
 // description is also kept in the live region for someone helping with the shot.
 const prompts = {
+    framing: ['原地站穩','Stay in place'],
     turnFront: ['面向鏡頭','Face camera'],
     square: ['身體轉正','Face squarely'],
     turnSide: ['轉滿 90°','Turn 90°'],
@@ -92,6 +94,7 @@ export function viewfinder(view, {sequence,back,voice}) {
           <div id="live-rect" hidden></div>
           <canvas id="landmarks" aria-hidden="true" hidden></canvas>
           <span id="live-cue" aria-hidden="true" hidden></span>
+          <span id="camera-zoom" hidden></span>
           <output id="countdown" hidden></output>
         </div>
         <p id="level-display" hidden><span role="status"></span><b aria-hidden="true"></b></p>

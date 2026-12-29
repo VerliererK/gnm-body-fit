@@ -49,18 +49,20 @@ export function closeJobs() {
     fit.stop();
 }
 
-export function frame(source, limit = 1800) {
+export function frame(source, limit = 1800, zoom = 1) {
     const w = source.videoWidth || source.naturalWidth || source.width;
     const h = source.videoHeight || source.naturalHeight || source.height;
     if (!w || !h || Math.min(w, h) < 48 || w * h > 50000000)
         throw Object.assign(Error('size'), { code: 'size' });
-    const scale = Math.min(limit / w, limit / h, 1);
+    // Digital framing uses the original central pixels, without upscaling.
+    const scale = Math.min(limit / w, limit / h, 1 / zoom);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const sw=w/zoom, sh=h/zoom;
+    ctx.drawImage(source, (w-sw)/2, (h-sh)/2, sw, sh, 0, 0, canvas.width, canvas.height);
     return canvas;
 }
 

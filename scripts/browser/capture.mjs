@@ -4,7 +4,7 @@ import { cue, drawPose, promptFor, showView, viewfinder } from './viewfinder.mjs
 import { Signals } from './signals.mjs';
 import { LevelMeter } from './level.mjs';
 import { CaptureScreen } from './screen.mjs';
-import { framing, PreviewClock, SteadyShot, station } from './framing.mjs';
+import { DistanceCrop, framing, PreviewClock, SteadyShot, station } from './framing.mjs';
 
 let active;
 export function stopCamera() { active?.(); }
@@ -44,7 +44,19 @@ export function camera(view, options) {
         level: say('已接近水平，確認鏡頭與腰同高','Nearly level · Check waist height'),
     });
     const screen = new CaptureScreen();
-    let auto, preview, autoLimit, front, reference;
+    const crop = sequence && options.autoCrop ? new DistanceCrop() : null;
+    let zoom = 1;
+    function setZoom(scale) {
+        zoom = scale;
+        video.style.setProperty('--crop',String(zoom));
+        $('camera-zoom').hidden = zoom===1;
+        $('camera-zoom').textContent = say('中央取景','Crop') + ' ' + zoom + '×';
+        landmarks.hidden = box.hidden = direction.hidden = count.hidden = true;
+        crop?.reset();
+        auto?.reset();
+    }
+    let auto, preview, autoLimit, front;
+    let reference = options.framing?.reference;
     let orientation = 0;
     if (sequence || options.steady) timer.value = 'auto';
     const selected = () => timer.value === 'auto';
@@ -61,7 +73,7 @@ export function camera(view, options) {
         shoot.querySelector('span').textContent = selected() ? say('開始','Start') : t('camera');
     }
     timer.onchange = timerText;
-    let facing = 'user', stream, generation = 0, streamId = 0;
+    let facing = options.framing?.facing || 'user', stream, generation = 0, streamId = 0;
     let counter, frozen, playing = false, scanning = false, disposed = false;
     let guide = true;
 
@@ -79,6 +91,7 @@ export function camera(view, options) {
     }
     const clock = new PreviewClock(video, () => {
         if (disposed || !scanning) return;
+        crop?.reset();
         auto?.reset();
         landmarks.hidden = box.hidden = direction.hidden = count.hidden = true;
         feedback.classList.remove('ready');
@@ -88,6 +101,7 @@ export function camera(view, options) {
     observer.observe(area);
     video.onresize = () => {
         orientation++;
+        crop?.reset();
         fitFrame();
         if (auto) {
             auto.reset();
@@ -169,8 +183,8 @@ export function camera(view, options) {
         try {
             // Keep the exact full-resolution shutter frame until its own
             // outline has passed. Never save a later, unchecked video frame.
-            const candidate = armed?.due(time) ? frame(video) : null;
-            const canvas = frame(candidate || video, 640);
+            const candidate = armed?.due(time) ? frame(video,1800,zoom) : null;
+            const canvas = candidate ? frame(candidate,640) : frame(video,640,zoom);
             const {p,pose,width,height} = await preview.analyze(view,canvas,({step,bytes,total})=>{
                 if (ticket !== generation || !total || !['ort','pose'].includes(step)) return;
                 feedback.textContent = say('準備即時提醒','Preparing live tips') + ' · ' +
@@ -183,8 +197,20 @@ export function camera(view, options) {
                 return;
             }
             const sample = framing(view,p,width,height,facing==='user',pose);
-            if (reference) {
-                sample.issue ||= station(reference,sample);
+            if (crop && zoom===1 && !front && armed && armed===auto) {
+                const adjustment = crop.update(sample,pose.confidence,video.videoHeight,time);
+                if (adjustment?.scale) {
+                    // A fresh series of frames at this framing must pass
+                    // all pose checks before either shutter can fire.
+                    setZoom(adjustment.scale);
+                    showAdvice(null,'framing');
+                    clock.schedule(85,()=>inspect(ticket));
+                    return;
+                }
+                if (adjustment) sample.issue = adjustment.issue;
+            }
+            if (view === 'side' && reference?.facing === facing) {
+                sample.issue = station(reference,sample) || sample.issue;
                 // The user may turn to either side. Match the displayed
                 // direction only after the tracker recognises the side pose.
                 if (sample.direction==='side' && !sample.issue)
@@ -203,6 +229,7 @@ export function camera(view, options) {
             showAdvice(sample);
         } catch (err) {
             if (ticket !== generation || disposed) return;
+            crop?.reset();
             if (auto) {
                 auto.reset();
                 count.hidden = true;
@@ -225,6 +252,7 @@ export function camera(view, options) {
         clearInterval(counter);
         clearTimeout(autoLimit);
         counter = auto = null;
+        if (crop) setZoom(1);
         meter.available(playing);
         signals.guide.stop();
         body.classList.remove('hands-free');
@@ -271,6 +299,7 @@ export function camera(view, options) {
             stream = candidate;
             const track = stream.getVideoTracks()[0];
             facing = track.getSettings?.().facingMode || facing;
+            setZoom(options.framing?.zoom || 1);
             video.classList.toggle('mirror',facing==='user');
             video.srcObject = stream;
             await video.play();
@@ -303,9 +332,9 @@ export function camera(view, options) {
     function endPair(reason, side) {
         const photos = { front, side };
         dispose(!!side);
-        if ($('modal').open) sequence(photos,reason);
+        if ($('modal').open) sequence(photos,reason,{zoom,facing,reference});
     }
-    function nextView(candidate,sample) {
+    function nextView(candidate) {
         if (view === 'side') {
             signals.play('done');
             endPair(null,candidate);
@@ -314,7 +343,6 @@ export function camera(view, options) {
         // Reuse the camera and the loaded pose model. A fresh stability gate
         // rejects any front view and movement during the turn.
         front = candidate;
-        reference = {cx:sample.cx,h:sample.h,aspect:sample.aspect,lower:sample.lower};
         view = 'side';
         showView(view,true);
         signals.play('turn');
@@ -333,11 +361,16 @@ export function camera(view, options) {
             showFailure('Ended');
             return;
         }
-        if (sequence) { nextView(candidate,sample); return; }
+        // Reuse the mark for a side retake on the same camera. A manual
+        // front retake has no checked frame and invalidates the old mark.
+        if (view === 'front') reference = sample && {
+            cx:sample.cx, h:sample.h, aspect:sample.aspect, lower:sample.lower, facing,
+        };
+        if (sequence) { nextView(candidate); return; }
         stopCountdown();
         setLive(false);
         try {
-            frozen = candidate || frame(video);
+            frozen = candidate || frame(video,1800,zoom);
         } catch { showFailure('Empty'); return; }
         if (timer.value==='0') signals.start('done');
         else signals.play('done');
@@ -416,7 +449,7 @@ export function camera(view, options) {
         canvas.className = '';
         dispose();
         if (!back) $('modal').close();
-        accept(canvas);
+        accept(canvas,{zoom,facing,reference});
     };
     $('file-instead').onclick = () => {
         dispose();
