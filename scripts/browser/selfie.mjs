@@ -10,8 +10,8 @@ import { reviewShot } from './shot-review.mjs';
 
 const slots = ['front','side'];
 
-export function selfie(confirm, takeOne, choose) {
-    let sound = true, voice = null, autoCrop = true, timed = false;
+export function selfie(confirm, takeOne, choose, sound = true) {
+    let voice = null, autoCrop = true, timed = false;
     // Focus presets follow their exact shutter frame, including on retakes.
     const marks=new WeakMap();
     function remember(photo,{cx,y,h},facing) {

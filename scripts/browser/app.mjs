@@ -268,14 +268,19 @@ function activate(view) {
         choose: () => choosePhoto(view),
     });
 }
+function preparePair(sound) {
+    selfie(addPhotos,() => activate('front'),() => choosePhoto('front'),sound);
+    $('pair-steady').focus({preventScroll:true});
+}
 function showGuide(first,take) {
     // The diagrams and rehearsal also work for people taking their photos
     // outside the app. No camera, speech service or inference is needed.
-    let sound = false;
+    let sound;
+    const setupPair = take && !views.front && !views.side ? preparePair : null;
     guideDialog(first,take,back=>practice(sound,null,enabled=>{
         sound = enabled;
         back();
-    },{fromGuide:true}));
+    },{fromGuide:true,setupPair}));
 }
 function editView(view) {
     const current = views[view];
@@ -430,7 +435,7 @@ $('own').onclick = () => {
     clearSession();
     $('height').focus();
 };
-$('pair-camera').onclick = () => selfie(addPhotos,() => activate('front'),() => choosePhoto('front'));
+$('pair-camera').onclick = () => preparePair();
 $('pose-link').onclick = () => showGuide(views.front ? 'side' : 'front',takePhoto);
 $('swap').onclick = () => {
     if (!views.front || !views.side) return;
@@ -498,10 +503,17 @@ if (unsupported) {
     for (const el of $('start').querySelectorAll('button:not(#guide), input')) el.disabled = true;
     $('offline').hidden = true;
 } else register();
-if (location.hash==='#guide') {
-    $('guide').focus({preventScroll:true});
-    showGuide('setup',takePhoto);
-    $('modal').addEventListener('close',()=>{
-        if (location.hash==='#guide') history.replaceState(null,'',location.pathname+location.search);
-    },{once:true});
+function clearGuideHash() {
+    if (location.hash==='#guide') history.replaceState(history.state,'',location.pathname+location.search);
 }
+function openLinkedGuide() {
+    if (location.hash!=='#guide') return;
+    // A same-tab link must never replace a live camera, edits or a busy dialog.
+    if ($('modal').open || $('busy').open) { clearGuideHash(); return; }
+    const editing = $('results').hidden;
+    if (editing) $('guide').focus({preventScroll:true});
+    showGuide('setup',editing ? takePhoto : null);
+    $('modal').addEventListener('close',clearGuideHash,{once:true});
+}
+window.addEventListener('hashchange',openLinkedGuide);
+openLinkedGuide();

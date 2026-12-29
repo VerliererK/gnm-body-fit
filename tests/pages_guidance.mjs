@@ -58,6 +58,10 @@ try {
     await snap('ground-side');
     await close();
     await upload('front');
+    await click('guide');
+    await click('guide-practice');
+    assert.equal(await el('practice-pair').count(),0);
+    await close();
     await guide('side');
     await card('front','compare').click();
     const all=await pixels();
@@ -103,6 +107,13 @@ try {
     await el('modal').waitFor({state:'hidden'});
     await click('build');
     await el('results').waitFor();
+    await sampleCheck(page,[89.0,78.0,97.1]);
+    await page.evaluate(()=>{ location.hash='guide'; });
+    await el('guide-practice').waitFor();
+    await page.locator('[data-tab="1"]').click();
+    assert.equal(await el('demo-shot').count(),0);
+    await close();
+    await page.waitForFunction(()=>location.hash==='');
     await sampleCheck(page,[89.0,78.0,97.1]);
     await page.locator('#warnings [data-advice=setup]').click();
     assert.equal(await page.locator('[data-tab="0"]').getAttribute('aria-pressed'),'true');

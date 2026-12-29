@@ -58,7 +58,16 @@ try {
     await page.waitForFunction(()=>location.hash==='');
     assert.deepEqual(await observed(),{spoken:[],tones:[],cameras:0});
     await el('height').fill('174');
+    await page.goto(base+'?lang=zh-TW#guide');
+    await el('guide-practice').waitFor();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>location.hash==='');
+    assert.equal(await el('height').inputValue(),'174');
     await click('pair-camera');
+    // A hash change while a different sheet is active must not replace it.
+    await page.evaluate(()=>{ location.hash='guide'; });
+    await page.waitForFunction(()=>location.hash==='');
+    assert.equal(await el('pair-start').isVisible(),true);
     const floor=page.locator('.floor-guide summary');
     const mark=async()=>{
         await floor.click();
@@ -168,12 +177,26 @@ try {
             await snap('guide-'+lang+'-'+width);
             assert.equal(await el('modal-body').evaluate(node=>node.scrollWidth-node.clientWidth),0);
             await click('guide-practice');
+            assert.equal(await el('practice-pair').isVisible(),false);
+            if (width===390) {
+                await click('practice-audio');
+                await click('practice-audio');
+            }
             await page.clock.runFor(12000);
             await phase(3);
             assert.match(await el('practice').innerText(),lang==='en'?/same spot/:/同一處/);
-            await click('practice-back');
-            await page.keyboard.press('Escape');
-            await click('pair-camera');
+            await snap('guide-done-'+lang+'-'+width);
+            const actions=await page.locator('.modal-actions button:visible').evaluateAll(nodes=>nodes.map(n=>{
+                const r=n.getBoundingClientRect();
+                return [n.id,Math.round(r.top),[r.top+2,r.bottom-2].every(y=>n.contains(document.elementFromPoint(r.x+r.width/2,y)))];
+            }));
+            assert.deepEqual(actions.map(a=>a[0]),['practice-again','practice-back','practice-pair']);
+            assert.ok(actions.every(([,y,visible])=>visible && Math.abs(y-actions[0][1])<2),JSON.stringify({width,lang,actions}));
+            await click('practice-pair');
+            assert.equal(await el('pair-audio').isChecked(),width!==390);
+            assert.equal(await page.evaluate(()=>document.activeElement.id),'pair-steady');
+            assert.equal((await observed()).cameras,0);
+            if (width===390) await click('pair-audio');
             await snap('setup-'+lang+'-'+width);
             await mark();
             await snap('mark-'+lang+'-'+width);

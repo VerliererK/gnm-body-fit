@@ -565,12 +565,19 @@ button.pair-shot i { width: 14px; height: 14px; }
     font-weight: 600;
 }
 #practice[data-phase="1"] #practice-tone { color: var(--rust); background: #fff1df; }
-.practice .modal-actions { margin-top: 12px; gap: 8px; }
+.practice .modal-actions { margin-top: 12px; gap: 8px; align-items: stretch; }
 .practice .modal-actions button { padding-inline: 12px; }
 #practice-audio { margin-right: auto; min-width: 44px; }
 @media (max-width: 405px) {
     #practice-audio { padding-inline: 8px; }
     #practice-audio span { display: none; }
+    .practice .modal-actions:has(#practice-pair:not([hidden])) button {
+        flex: 1 1 auto;
+        padding-inline: 4px;
+        font-size: .82rem;
+        gap: 3px;
+    }
+    .practice .modal-actions:has(#practice-pair:not([hidden])) i { display: none; }
 }
 @media (max-width: 370px) {
     .practice-grid { gap: 10px; grid-template-columns: 40% 1fr; }

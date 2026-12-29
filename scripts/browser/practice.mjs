@@ -4,7 +4,7 @@ import { panel } from './guide.mjs';
 import { turnDiagram } from './diagrams.mjs';
 import { Signals } from './signals.mjs';
 
-export function practice(sound,voice,back,{timed=false,fromGuide=false}={}) {
+export function practice(sound,voice,back,{timed=false,fromGuide=false,setupPair=null}={}) {
     const phases=[
         {
             label:t('front'),
@@ -53,10 +53,14 @@ export function practice(sound,voice,back,{timed=false,fromGuide=false}={}) {
         <button id="practice-pause" class="outline">${say('暫停','Pause')}</button>
         <button id="practice-again" class="outline" hidden><i data-icon="reset"></i>${say('再看一次','Replay')}</button>
         <button id="practice-back" class="primary">${fromGuide ? say('返回圖解','Back to guide') : say('返回連拍設定','Back to setup')}</button>
+        ${setupPair ? `<button id="practice-pair" class="primary" hidden>${say('連拍設定','Set up pair')}<i data-icon="arrow"></i></button>` : ''}
       </div>`,'selfie practice');
     const box=$('practice'), countdown=$('practice-count'), again=$('practice-again');
     const button=$('practice-audio'), tone=$('practice-tone'), pause=$('practice-pause');
-    const signals=new Signals(button,sound,voice);
+    const pair=$('practice-pair'), returnButton=$('practice-back');
+    // The standalone guide starts silently. Preserve an explicit sound choice
+    // but leave the usual two-beep cue enabled for a first real capture.
+    const signals=new Signals(button,sound ?? false,voice);
     const modal=$('modal');
     let timer, stopped=false, paused=false, secondNow=0;
     const tones=[say('倒數 · 每秒一聲','Countdown · 1 beep/s'),
@@ -67,10 +71,16 @@ export function practice(sound,voice,back,{timed=false,fromGuide=false}={}) {
         tone.textContent=paused ? say('已暫停','Paused') : button.disabled ? t('audioUnavailable')
             : signals.enabled ? tones[box.dataset.phase] : say('聲音已關閉','Sound off');
     };
-    signals.onchange=describe;
+    signals.onchange=enabled=>{ sound=enabled; describe(); };
     function show(index) {
         const phase=phases[index];
         box.dataset.phase=String(index);
+        if (pair) {
+            const done=index===3;
+            button.hidden=done;
+            pair.hidden=!done;
+            returnButton.className=done?'outline':'primary';
+        }
         box.querySelectorAll('li').forEach((step,i)=>{
             if (i===index) step.setAttribute('aria-current','step');
             else step.removeAttribute('aria-current');
@@ -102,11 +112,12 @@ export function practice(sound,voice,back,{timed=false,fromGuide=false}={}) {
         } else if (second===8) {
             show(2);
         } else if (second===12) {
+            const focusReplay=document.activeElement===pause || (pair && document.activeElement===button);
             show(3);
             signals.guide.stop();
             signals.play('done');
             again.hidden=false;
-            if (document.activeElement===pause) again.focus({preventScroll:true});
+            if (focusReplay) again.focus({preventScroll:true});
             pause.hidden=true;
             return;
         }
@@ -122,7 +133,7 @@ export function practice(sound,voice,back,{timed=false,fromGuide=false}={}) {
     }
     function leave() {
         stop();
-        if (modal.open) back(signals.enabled);
+        if (modal.open) back(sound);
     }
     function hidden() { if (document.hidden) leave(); }
     modal.addEventListener('close',stop);
@@ -142,9 +153,10 @@ export function practice(sound,voice,back,{timed=false,fromGuide=false}={}) {
             signals.guide.stop();
         } else timer=setTimeout(()=>tick(secondNow+1),1000);
     };
-    again.onclick=()=>{ $('practice-back').focus({preventScroll:true}); tick(0); };
-    $('practice-back').onclick=leave;
-    $('practice-back').focus({preventScroll:true});
+    again.onclick=()=>{ returnButton.focus({preventScroll:true}); tick(0); };
+    if (pair) pair.onclick=()=>{ stop(); setupPair(sound); };
+    returnButton.onclick=leave;
+    returnButton.focus({preventScroll:true});
     body.scrollTop=0;
     tick(0);
 }
