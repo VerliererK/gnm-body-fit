@@ -95,6 +95,7 @@ for lens in portrait standard landscape; do
 done
 node tests/pages_smoke.mjs http://127.0.0.1:8766/
 node tests/pages_camera.mjs http://127.0.0.1:8766/
+node tests/pages_safe_area.mjs http://127.0.0.1:8766/
 node tests/pages_guidance.mjs http://127.0.0.1:8766/
 node tests/pages_mask.mjs
 node tests/pages_editor.mjs http://127.0.0.1:8766/
@@ -117,6 +118,7 @@ node tests/pages_offline.mjs outputs/samples/pages
 - `pages_mask.mjs` 檢查二值筆畫與復原紀錄大小。`pages_editor.mjs` 用公開剪影驗證雙指縮放、單筆修改、取消、鍵盤復原與重做、重新擬合、還原結果與匯出的修改標記。
 - `pages_guidance.mjs` 驗證正側面任一張先拍、身高與體重欄位導引、姿勢局部對照、重拍取消與從結果返回。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查水平儀與權限、自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
+- `pages_safe_area.mjs` 使用 Chromium DevTools Protocol 的 `Emulation.setSafeAreaInsetsOverride`，切換九組直橫式、對稱及單側挖孔的模擬版面。檢查中英文首頁、圖解、示範、連拍、相機、姿勢對照及剪影編輯的主要按鈕能在安全區內點擊。這項測試需要支援該指令的 Chromium。
 - `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
 - `pages_practice.mjs` 驗證圖解直達連結、地面十字的腳尖方向、連拍示範的 Web Audio 計時、暫停、繼續、靜音、重播、切到背景、聲音權限失效，以及中英文直橫式介面。檢查全程未要求相機或下載模型。實機音量仍須另測。
 - `pages_spoken.mjs` 驗證只使用本機語音，檢查提示節奏、取消與語音失效的處理。`pages_selfie.mjs` 驗證正側面連拍、轉身前等待、單張重拍、只用正面與取消。`pages_recovery.mjs` 在隔離的 Chromium 中模擬中斷與不完整下載、姿勢模型失效、相機中途關閉及切到背景。

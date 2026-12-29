@@ -10,6 +10,11 @@
     --border: #d8e1da;
     --line: #e6ebe6;
     --rust: #8c4422;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-height: calc(100vh - var(--safe-top) - var(--safe-bottom));
     color: var(--ink);
     background: var(--paper);
     font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", sans-serif;
@@ -18,7 +23,10 @@
     font-variant-numeric: tabular-nums;
     accent-color: var(--green);
 }
-body { margin: 0; padding-bottom: env(safe-area-inset-bottom); }
+@supports (height: 100dvh) {
+    :root { --safe-height: calc(100dvh - var(--safe-top) - var(--safe-bottom)); }
+}
+body { margin: 0; padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
 body:has(dialog[open]) { overflow: hidden; }
 button, input, select { color: inherit; font: inherit; }
 button, a {
@@ -85,10 +93,10 @@ small { font-size: .81rem; color: var(--muted); }
 .notice button[data-advice] { text-decoration: underline; text-underline-offset: 3px; margin-right: 14px; min-height: 34px; }
 .notice.danger, #feedback { color: #8e2d23; background: #fff0ed; }
 #feedback { margin-block: 14px; }
-.skip { position: fixed; top: -100px; padding: 8px; left: 10px; background: white; z-index: 10; }
-.skip:focus { top: 12px; }
+.skip { position: fixed; top: -100px; padding: 8px; left: calc(10px + var(--safe-left)); background: white; z-index: 10; }
+.skip:focus { top: calc(12px + var(--safe-top)); }
 .wrap { width: min(1104px, calc(100% - 72px)); margin-inline: auto; }
-.site { border-bottom: 1px solid #dde4dd; background: #fff; }
+.site { padding-top: var(--safe-top); border-bottom: 1px solid #dde4dd; background: #fff; }
 .topbar, nav, .brand, .heading-row, .intro, .samples, #fit-row, .choose, .review, footer, footer div, .modal-actions, .toolbar, .view-tools, .downloads, .views, .number-row, .brush-row, .camera-fallback, .shutter-row {
     display: flex;
     align-items: center;
@@ -198,9 +206,9 @@ label small { font-weight: 400; }
     .pose-check-grid figure { font-size: .8rem; padding: 4px; }
 }
 @media(max-width: 480px) and (max-height: 700px) {
-    #modal.pose-check { width: calc(100% - 12px); max-height: 100dvh; }
+    #modal.pose-check { width: calc(100% - 12px); max-height: var(--safe-height); }
     #modal.pose-check .modal-head { padding-block: 4px; }
-    #modal.pose-check #modal-body { padding-block: 7px max(7px,env(safe-area-inset-bottom)); }
+    #modal.pose-check #modal-body { padding-block: 7px; }
     .pose-check .pose-check-grid { margin-block: 7px; }
     .pose-check-grid canvas { max-width: 22dvh; }
     .pose-check .pose-summary p { font-size: .8rem; margin-top: 5px; }
@@ -209,7 +217,7 @@ label small { font-weight: 400; }
     .pose-check .modal-actions button { min-height: 44px; }
 }
 @media(orientation: landscape) and (max-height: 530px) and (min-width: 540px) {
-    #modal.pose-check { width: min(900px,100%); max-height: 100dvh; }
+    #modal.pose-check { width: min(900px,100%); max-height: var(--safe-height); }
     .pose-check .modal-head { padding-block: 3px; }
     #modal.pose-check #modal-body {
         display: grid;
@@ -302,9 +310,12 @@ dialog {
     background: #fff;
     padding: 0;
     width: min(530px, calc(100% - 30px));
-    max-width: none;
-    max-height: 93vh;
-    max-height: 93dvh;
+    /* The top layer sits outside body padding. Reserve the whole safe
+       rectangle once, including for modals entered after a rotation. */
+    inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    max-width: calc(100% - var(--safe-left) - var(--safe-right));
+    max-height: min(93vh, var(--safe-height));
+    max-height: min(93dvh, var(--safe-height));
     box-shadow: 0 20px 75px #10291d35;
     overscroll-behavior: contain;
 }
@@ -390,9 +401,9 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
     .examples-row figcaption { font-size: .77rem; gap: 1px; }
     .examples-row figcaption i { width: 15px; height: 15px; }
     .guide .modal-actions {
-        bottom: calc(-1 * max(17px, env(safe-area-inset-bottom)));
-        margin-bottom: calc(-1 * max(17px, env(safe-area-inset-bottom)));
-        padding-bottom: max(12px, env(safe-area-inset-bottom));
+        bottom: -17px;
+        margin-bottom: -17px;
+        padding-bottom: 12px;
     }
 }
 @media (max-width: 370px) {
@@ -431,7 +442,7 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
 .selfie .modal-actions {
     flex: none;
     margin-top: 6px;
-    padding-block: 10px max(12px, env(safe-area-inset-bottom));
+    padding-block: 10px 12px;
     border-top: 1px solid var(--line);
 }
 .selfie p { font-size: .91rem; }
@@ -593,7 +604,7 @@ button.pair-shot i { width: 14px; height: 14px; }
     .selfie .pair-content .hint { font-size: .74rem; }
     .selfie .sound-options { margin: 0; }
     .selfie .signals { font-size: .8rem; }
-    .selfie .modal-actions { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+    .selfie .modal-actions { padding-block: 6px; }
     .pair-shot { height: min(37dvh, 179px); }
 }
 @media (max-height: 690px) and (orientation: portrait) {
@@ -867,9 +878,9 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
     .downloads button { font-size: .8rem; min-width: 0; }
     .downloads { gap: 5px; margin-top: 14px; }
     .downloads i { width: 13px; }
-    #modal { max-height: 96vh; max-height: 96dvh; border-radius: 19px; }
+    #modal { max-height: min(96vh, var(--safe-height)); max-height: min(96dvh, var(--safe-height)); border-radius: 19px; }
     .modal-head { padding: 9px 12px 8px 16px; }
-    #modal-body { padding: 14px 16px max(17px, env(safe-area-inset-bottom)); }
+    #modal-body { padding: 14px 16px 17px; }
     .guide-tabs { gap: 5px; }
     .guide-body { grid-template-columns: 38% 1fr; gap: 12px; margin-block: 14px; }
     .guide-tabs button { font-size: .83rem; }
@@ -882,7 +893,7 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
     .notice { font-size: .83rem; }
     .modal-actions { margin-top: 14px; }
     .modal-actions button { font-size: .88rem; padding: 9px 11px; }
-    #modal.camera-dialog, #modal.editing { width: 100%; max-height: 100vh; max-height: 100dvh; border-radius: 0; margin: auto 0 0; }
+    #modal.camera-dialog, #modal.editing { width: 100%; max-height: var(--safe-height); border-radius: 0; margin: auto 0 0; }
     #modal.camera-dialog { height: 100vh; height: 100dvh; }
     .toolbar { gap: 5px; }
     .toolbar button { font-size: .82rem; padding-inline: 6px; gap: 4px; }
@@ -921,15 +932,15 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
     .modal-actions button { font-size: .84rem; padding: 9px; }
 }
 @media (max-width: 700px) and (max-height: 750px) {
-    #modal.editing #modal-body { padding-block: 7px max(8px, env(safe-area-inset-bottom)); gap: 6px; }
+    #modal.editing #modal-body { padding-block: 7px 8px; gap: 6px; }
     .editing .hint { font-size: .77rem; line-height: 1.38; }
     .editing .toolbar, .editing .brush-row, .editing .modal-actions { margin-top: 5px; }
     .editing .toolbar button { min-height: 40px; }
     .editing .toolbar:first-child { margin-top: 0; }
 }
 @media (max-height: 710px) {
-    #modal.camera-dialog .modal-head { padding-block: max(3px, env(safe-area-inset-top)) 3px; }
-    #modal.camera-dialog #modal-body { padding-block: 7px max(6px, env(safe-area-inset-bottom)); }
+    #modal.camera-dialog .modal-head { padding-block: 3px; }
+    #modal.camera-dialog #modal-body { padding-block: 7px 6px; }
     .camera-dialog .pose-note { font-size: .82rem; line-height: 1.4; margin-bottom: 6px; }
     .camera-dialog .toolbar { margin-top: 7px; }
     .camera-dialog .shutter-row { margin-block: 7px 2px; }
@@ -942,12 +953,9 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
         width: min(100vw, 1050px);
         height: 100vh;
         height: 100dvh;
-        max-height: 100vh;
-        max-height: 100dvh;
+        max-height: var(--safe-height);
         border-radius: 0;
         margin: auto;
-        padding-left: env(safe-area-inset-left);
-        padding-right: env(safe-area-inset-right);
     }
     #modal.camera-dialog #modal-body {
         grid-template-columns: minmax(0, 1.3fr) minmax(286px, 1fr);
@@ -986,16 +994,15 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
         width: 100%;
         height: 100vh;
         height: 100dvh;
-        max-height: 100vh;
-        max-height: 100dvh;
+        max-height: var(--safe-height);
         border-radius: 0;
     }
-    #modal.editing .modal-head { padding-block: max(2px, env(safe-area-inset-top)) 2px; }
+    #modal.editing .modal-head { padding-block: 2px; }
     #modal.editing #modal-body {
         grid-template-columns: minmax(140px,1fr) minmax(292px,44%);
         grid-template-rows: minmax(0,1fr);
         gap: 12px;
-        padding: 7px max(10px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+        padding: 7px 10px;
     }
     .editing .hint { display: none; }
     .edit-controls { align-self: center; }
