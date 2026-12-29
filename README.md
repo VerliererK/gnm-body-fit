@@ -17,7 +17,7 @@ Open the browser app on a phone or computer to take photos, choose images or try
 3. For a hands-free session, choose **Take both** → **Open camera** → **Start pair**. Face the camera and turn 90° in place after two quick beeps. You can also take individual shots or choose existing images. Review both masks against the originals.
 4. Select **Build 3D model** and choose a girth to locate it. Open **Outlines** to check the front and side views. Zoom in, compare the original photos or **Move the tape** to a different height. Download GLB, OBJ, CSV or JSON before clearing the session.
 
-First use downloads about 106 MB for photos or 56 MB for binary or transparent inputs. Live tips use about 21 MB on first use, sharing about 15 MB with photo processing. **Offline access** lets you download all public assets over Wi-Fi. Wait for confirmation before disconnecting. The browser may evict caches under storage pressure or when clearing site data.
+First use downloads about 106 MB for photos or 56 MB for binary or transparent inputs. Live tips use about 21 MB on first use, sharing about 15 MB with photo processing. **Offline access** lets you download all public assets (about 114 MB) over Wi-Fi. You can pause and resume from the last verified file. Wait for confirmation before disconnecting. The browser may evict caches under storage pressure or when clearing site data. When an update is available, save the results you want to keep, close all GNM Body Fit tabs and reopen the site.
 
 GitHub Pages serves static files. The app keeps your photos, inputs and model in this tab without uploading or caching them. Reloading loses the session. Keep any downloads private. Use a recent browser with WebAssembly SIMD. Try JPEG or PNG if your browser cannot open HEIC.
 

@@ -8,6 +8,7 @@ const words = {
     skip: ['跳到主要內容', 'Skip to main content'],
     private: ['裝置內處理', 'On this device'],
     clear: ['清除', 'Clear'],
+    updateNote: ['有新版本。請先下載要保留的結果，關閉所有 GNM Body Fit 分頁後再開啟。', 'An update is ready. Download results you want to keep, then close all GNM Body Fit tabs and reopen.'],
     unsupported: ['請使用支援 WebAssembly、Web Worker 和 Web Crypto 的新版瀏覽器，並透過 HTTPS 或 localhost 開啟。', 'Please open this page over HTTPS or localhost with a browser that supports WebAssembly, Web Workers and Web Crypto.'],
     heading: ['用兩張照片建立 3D 身形', 'Your 3D shape from two photos'],
     intro: ['輸入身高，準備正面和側面全身照，即可估算 19 項尺寸。照片不會上傳。', 'Add your height and two full-length views to estimate 19 measurements. Photos stay on this device.'],

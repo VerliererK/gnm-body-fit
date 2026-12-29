@@ -1,5 +1,6 @@
 """Check the public package without downloading ONNX Runtime or compiling WASM."""
 
+import base64
 import hashlib
 import json
 import tempfile
@@ -108,6 +109,12 @@ class PagesTest(unittest.TestCase):
                 lines = script.splitlines()
                 shell = json.loads(lines[1].partition(" = ")[2].removesuffix(";"))
                 self.assertEqual(set(shell), set(pages.STATIC))
+                integrity = json.loads(lines[3].partition(" = ")[2].removesuffix(";"))
+                self.assertEqual(set(integrity), set(shell))
+                for name in shell:
+                    digest = hashlib.sha256((site / name).read_bytes()).digest()
+                    expected = "sha256-" + base64.b64encode(digest).decode("ascii")
+                    self.assertEqual(integrity[name], expected)
                 self.assertNotIn("private", script)
                 self.assertIn(hashlib.sha256(b"public").hexdigest(), script)
                 (source / "app.mjs").write_text("changed")

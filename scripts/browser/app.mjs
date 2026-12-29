@@ -7,7 +7,8 @@ import { selfie } from './selfie.mjs';
 import { display, clearResult, resultText } from './results.mjs';
 import { samples, review } from './assets.mjs';
 import { tiltWarning } from './review.mjs';
-import { register } from './info.mjs';
+import './info.mjs';
+import { register } from './offline.mjs';
 
 const slots = ['front','side'];
 const cards = {};

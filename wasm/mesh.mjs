@@ -119,7 +119,7 @@ function measurements(result,frames) {
 async function verify(bytes, expected) {
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     const hex = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
-    if (hex !== expected) throw Error('GNM asset digest mismatch');
+    if (hex !== expected) throw Object.assign(Error('GNM asset digest mismatch'), { code:'integrity' });
 }
 
 // Start mask inspection before downloading the full body model.
@@ -132,8 +132,13 @@ export async function createEngine(wasm) {
     let calibrationLoaded = false;
     async function install(bytes, digest, pointer, validate, name) {
         const data = new Uint8Array(api.memory.buffer, pointer, bytes.byteLength);
-        data.set(bytes);
         try {
+            // Browser workers stream into the final allocation. Local callers
+            // can continue passing byte arrays. Check the final bytes in both cases.
+            if (typeof bytes.readInto === 'function') {
+                const count = await bytes.readInto(data);
+                if (count !== data.byteLength) throw Object.assign(Error('Incomplete ' + name), { code:'integrity' });
+            } else data.set(bytes);
             await verify(data, digest);
             if (!validate()) throw Error('Invalid ' + name + ' layout or data');
         } catch (error) {

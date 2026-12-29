@@ -63,6 +63,19 @@ try {
     await click('clear');
     await click('confirm-clear');
     failure = 'network';
+    // The earlier successful retry saved a verified public model. A later
+    // network outage must not affect this hit. Evict just that fixture to
+    // exercise the missing-download path again in the disposable profile.
+    await choose('side');
+    await page.locator('#card-side .assessment').waitFor();
+    assert.equal(matte,3);
+    await click('clear');
+    await click('confirm-clear');
+    assert.equal(await page.evaluate(async()=>{
+        const {assets} = await import('./assets.mjs');
+        const name = (await caches.keys()).find(key=>key.endsWith(':models'));
+        return (await caches.open(name)).delete(assets.matte.url);
+    }),true);
     await choose('side');
     await el('retry-photo').waitFor();
     await page.keyboard.press('Escape');

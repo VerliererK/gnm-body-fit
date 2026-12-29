@@ -1,5 +1,5 @@
 import { asset, serve } from './worker.mjs';
-import { assets, review } from './assets.mjs';
+import { review } from './assets.mjs';
 import { inspect, unpack } from './review.mjs';
 import { createEngine } from './mesh.mjs';
 
@@ -13,10 +13,10 @@ async function start(progress) {
 
 async function load(progress) {
     if (!calibrated) {
-        await engine.loadCalibration(await asset('calibration', progress, false), assets.calibration.sha256);
+        await asset('calibration', progress, { install:engine.loadCalibration });
         calibrated = true;
     }
-    if (!body) body = await engine.loadModel(await asset('body', progress, false), assets.body.sha256);
+    if (!body) body = await asset('body', progress, { install:engine.loadModel });
 }
 
 serve(async (command, data, progress) => {
@@ -29,7 +29,7 @@ serve(async (command, data, progress) => {
             // never prevent the user from fitting the original silhouettes.
             if (!reviewer) {
                 try {
-                    reviewer = unpack(await asset('review', progress, true, 5000), review);
+                    reviewer = unpack(await asset('review', progress, { timeoutMs:5000 }), review);
                 } catch (error) {
                     if (!['network', 'integrity'].includes(error.code)) throw error;
                 }

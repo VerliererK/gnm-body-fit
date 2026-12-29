@@ -1,5 +1,6 @@
 """Build a self-contained static site using only allowlisted public inputs."""
 
+import base64
 import hashlib
 import json
 import shutil
@@ -70,6 +71,8 @@ STATIC = (
     "pixels.mjs",
     "fit.mjs",
     "worker.mjs",
+    "resources.mjs",
+    "offline.mjs",
     "jobs.mjs",
     "capture.mjs",
     "viewfinder.mjs",
@@ -223,12 +226,17 @@ def finish(site, assets):
         shutil.copyfile(source, site / name)
     files = {p.name: sha256(p) for p in sorted(site.iterdir()) if p.name != "sw.js"}
     shell = [name for name in files if name not in {entry["url"] for entry in assets.values()}]
+    integrity = {
+        name: "sha256-" + base64.b64encode(bytes.fromhex(files[name])).decode("ascii")
+        for name in shell
+    }
     worker = (SOURCE / "sw.js").read_text(encoding="utf-8")
     revision = hashlib.sha256((json.dumps(files) + worker).encode()).hexdigest()[:16]
     (site / "sw.js").write_text(
         f"const revision = '{revision}';\n"
         f"const shell = {json.dumps(shell)};\n"
-        f"const binaries = {json.dumps(assets)};\n" + worker,
+        f"const binaries = {json.dumps(assets)};\n"
+        f"const integrity = {json.dumps(integrity)};\n" + worker,
         encoding="utf-8",
     )
 

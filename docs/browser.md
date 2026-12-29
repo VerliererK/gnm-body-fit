@@ -28,7 +28,11 @@ uv sync --locked
 | 輪廓對照 | 把模型軀幹和皮尺投影到正面與側面。預設顯示擬合用的剪影，按「對照原圖」才會顯示照片，切回 3D 會關閉原圖。水平皮尺可在兩種檢視間同步調整 |
 | 匯出 | 以完成的網格顯示 3D 皮尺。GLB 和 OBJ 採用公尺，CSV、JSON 顯示公分。JSON 含身高、選填體重與診斷資訊。匯出檔請妥善保存 |
 
-應用程式不會上傳照片、輸入值或模型。網路請求用來取得同站的公開檔案。GitHub Pages 會收到一般網站的請求資訊。語言切換使用 `?lang=en` 或 `?lang=zh-TW`。service worker 只快取建置清單中的公開資產，模型檔名含摘要，讀取大型資產時會再次核對摘要。完整離線使用請先開啟「離線使用」面板並等候下載完成。快取是否保留取決於瀏覽器的儲存政策。
+應用程式不會上傳照片、輸入值或模型。網路請求用來取得同站的公開檔案。GitHub Pages 會收到一般網站的請求資訊。語言切換使用 `?lang=en` 或 `?lang=zh-TW`。service worker 安裝時用建置清單的 SHA-256 完整性資訊取得靜態程式、圖示與範例。新版本會等待舊分頁關閉，避免在擬合期間換版。出現更新提示時，請先下載需要的結果，關閉所有 GNM Body Fit 分頁後再開啟。
+
+「離線使用」可先下載全部公開資產，建議使用 Wi-Fi。開啟面板時會逐檔核對模型大小和 SHA-256。暫停、關閉或中斷後，已驗證的完整檔案會保留，未完成的檔案從頭下載。看到「已備妥」再離線。無法使用 Cache Storage 時，仍可在線上建模。瀏覽器可能因儲存空間不足而移除檔案。
+
+模型檔名帶有內容摘要，版本間能重用相同的檔案。[載入程式](../scripts/browser/resources.mjs)在裝置上逐檔檢查快取與下載內容，只儲存建置清單中的公開檔案。若快取中的模型未通過完整性檢查，連線時會重新下載這個檔案。GNM 身形基底與校正係數直接讀入 WASM 的目標區段，再對該段核對摘要。
 
 「清除」會關閉運算 worker、移除當次結果、清空縮圖與欄位。切到背景時相機會停止。相簿原檔、主動下載的 CSV、JSON、GLB、OBJ 繼續由使用者保管。
 
@@ -57,6 +61,7 @@ node tests/pages_spoken.mjs
 node tests/pages_live.mjs http://127.0.0.1:8766/
 node tests/pages_selfie.mjs http://127.0.0.1:8766/
 node tests/pages_recovery.mjs http://127.0.0.1:8766/
+node tests/pages_offline.mjs outputs/samples/pages
 ```
 
 - `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸。HSRD-100 圖片不會打包到網站。
@@ -64,6 +69,7 @@ node tests/pages_recovery.mjs http://127.0.0.1:8766/
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查水平儀與權限、自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
 - `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
 - `pages_spoken.mjs` 驗證只使用本機語音，檢查提示節奏、取消與語音失效的處理。`pages_selfie.mjs` 驗證正側面連拍、轉身前等待、單張重拍、只用正面與取消。`pages_recovery.mjs` 在隔離的 Chromium 中模擬中斷與不完整下載、姿勢模型失效、相機中途關閉及切到背景。
+- `pages_offline.mjs` 直接讀取網站目錄，在獨立的 loopback 站點測試暫停續傳、下載中斷、空間不足、同大小錯誤內容、截短檔案、選擇性修復、兩分頁等待更新和斷網後重新建模。
 - 接受網址的指令也可將最後一個參數換成 `https://verliererk.github.io/gnm-body-fit/`，用新的 Chromium 使用者環境驗收已發布的版本。
 - 同剪影與 Python 的胸、參考腰、臀圍各需在 0.1 cm 內，其他各項在 0.2 cm 內。此門檻是數值一致性要求。與人體實測的差異請見[驗證指南](validation.md#如何解讀)。
 

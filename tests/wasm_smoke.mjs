@@ -51,11 +51,25 @@ assert.equal(engine.predict(174, null, true).score, null);
 await assert.rejects(engine.loadCalibration(calibration.subarray(1), coefficients_sha256), /size/);
 await assert.rejects(engine.loadCalibration(calibration, '0'.repeat(64)), /digest/);
 assert.throws(() => engine.predict(174), {code: 'calibration'});
-await engine.loadCalibration(calibration, coefficients_sha256);
+function stream(bytes, length = bytes.byteLength) {
+    return {
+        byteLength:bytes.byteLength,
+        async readInto(view) {
+            assert.equal(view.byteLength,bytes.byteLength);
+            view.set(bytes.subarray(0,length));
+            return length;
+        },
+    };
+}
+await assert.rejects(engine.loadCalibration(stream(calibration,7), coefficients_sha256), {code:'integrity'});
+assert.throws(() => engine.predict(174), {code:'calibration'});
+await engine.loadCalibration(stream(calibration), coefficients_sha256);
 const prediction = engine.predict(174, 56.7);
 assert.equal(Object.keys(prediction.targets).length, 12);
 assert.notEqual(prediction.targets.chest, engine.predict(174).targets.chest);
-const body = await engine.loadModel(model, model_sha256);
+await assert.rejects(engine.loadModel(stream(model,64), model_sha256), {code:'integrity'});
+await assert.rejects(engine.loadModel(stream(model), '0'.repeat(64)), {code:'integrity'});
+const body = await engine.loadModel(stream(model), model_sha256);
 assert.equal(body.faces.length, 74000 * 3);
 assert.equal(body.torsoEdges.length, 14884 * 2);
 const result = body.fit(174, 56.7);
