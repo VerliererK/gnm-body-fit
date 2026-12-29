@@ -83,7 +83,8 @@ export function resultText() {
     $('results-title').textContent = t(sample ? 'sampleResult' : 'yourResult');
     $('result-about').textContent = [sample === 'bodym' ? 'BodyM' : sample === 'comfi' ? 'COMFI' : '',
         inputs.height_cm + ' cm', inputs.weight_kg ? inputs.weight_kg + ' kg' : say('僅身高', 'Height only'),
-        say('標準 A 姿勢', 'Standard A-pose')].filter(Boolean).join(' · ');
+        say('標準 A 姿勢', 'Standard A-pose'),
+        ...current.editedViews.map(view=>say(t(view)+'剪影已修正',t(view)+' mask edited'))].filter(Boolean).join(' · ');
     const row = key => {
         const label = `<span>${t(key)}</span><strong>${cm(values[key])}</strong>`;
         return paths[key] && (viewer || overlay && sites.includes(key))

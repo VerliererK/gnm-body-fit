@@ -1,20 +1,29 @@
 import { $, say, t } from './language.mjs';
 import { message, panel } from './guide.mjs';
 import { profile } from './jobs.mjs';
+import { MaskHistory, identical } from './mask.mjs';
+import { paintView } from './paint-view.mjs';
 
-function matteLayer(data, width, height) {
-    const layer = document.createElement('canvas');
-    layer.width = width;
-    layer.height = height;
-    const ctx = layer.getContext('2d', { willReadFrequently: true });
-    const image = ctx.createImageData(width, height);
-    for (let i = 0; i < data.length; i++) {
-        image.data[4*i] = 15;
-        image.data[4*i+1] = 99;
-        image.data[4*i+2] = 81;
-        image.data[4*i+3] = data[i] ? 255 : 0;
+function renderRegion(layer,pixel,{left=0,top=0,width=layer.width,height=layer.height}={}) {
+    const ctx=layer.getContext('2d');
+    const image=ctx.createImageData(width,height);
+    for (let y=0,offset=0;y<height;y++) {
+        const row=(top+y)*layer.width+left;
+        for (let x=0;x<width;x++) {
+            image.data[offset++]=15;
+            image.data[offset++]=99;
+            image.data[offset++]=81;
+            image.data[offset++]=pixel(row+x) ? 255 : 0;
+        }
     }
-    ctx.putImageData(image, 0, 0);
+    ctx.putImageData(image,left,top);
+}
+
+function matteLayer(data,width,height) {
+    const layer=document.createElement('canvas');
+    layer.width=width;
+    layer.height=height;
+    renderRegion(layer,i=>data[i]);
     return layer;
 }
 
@@ -33,162 +42,162 @@ export function thumbnail(target, entry) {
         ctx.drawImage(canvas, -sx, -sy);
         ctx.globalAlpha = 0.26;
     }
-    ctx.drawImage(matteLayer(p.mask, w, h), -sx, -sy);
+    const layer = matteLayer(p.mask,w,h);
+    ctx.drawImage(layer,-sx,-sy);
+    layer.width = layer.height = 1;
 }
 
 export function edit(view, entry, apply) {
-    const { canvas, mask } = entry;
-    const { width: w, height: h } = canvas;
-    const body = panel(t(view+'Title') + ' · ' + t('edit'), `
-      <p class="hint">${say('綠色是要保留的部分。對照頭髮、手臂與腰間的空隙、兩腳和腳底。', 'Green is kept. Check hair, spaces around the waist, legs and soles against the photo.')}</p>
-      <div class="edit-preview"><canvas id="painting" aria-label="${t('edit')}"></canvas></div>
-      <div class="toolbar">
-        <button class="subtle" data-mode="see">${say('對照','Compare')}</button>
-        <button class="subtle" data-mode="mask">${say('剪影','Mask')}</button>
-        <button class="subtle" data-mode="original">${say('原圖','Original')}</button>
-        <button class="text" id="zoom" aria-pressed="false" aria-label="${t('zoomMore')}"><i data-icon="expand"></i>2×</button>
+    const { canvas, mask, original }=entry;
+    const { width:w, height:h }=canvas;
+    const undo=say('復原','Undo'), redo=say('重做','Redo');
+    const fit=say('顯示全圖','Fit image');
+    const body=panel(t(view+'Title')+' · '+t('edit'),`
+      <p class="hint" id="mask-guidance">${say('綠色是保留的部分。雙指縮放，對照原圖檢查頭頂、腰側空隙和腳底。','Green is kept. Pinch to check the head, waist gaps and soles against the photo.')}</p>
+      <div class="edit-preview" tabindex="0" role="group" aria-label="${t('edit')}" aria-describedby="mask-guidance">
+        <canvas id="painting"></canvas>
+        <canvas id="loupe" width="200" height="200" aria-hidden="true" hidden></canvas>
       </div>
-      <div class="toolbar">
-        <button class="subtle" data-tool="pan">${say('移動','Move')}</button>
-        <button class="subtle" data-tool="add"><i data-icon="plus"></i>${say('補回','Add')}</button>
-        <button class="subtle" data-tool="erase"><i data-icon="minus"></i>${say('擦除','Erase')}</button>
-        <button class="text" id="undo" disabled><i data-icon="reset"></i>${say('復原','Undo')}</button>
-      </div>
-      <label class="brush-row">${say('筆刷大小','Brush size')}<input type="range" id="brush" min="1" max="80" value="18"></label>
-      <p id="edit-error" class="error" role="alert"></p>
-      <div class="modal-actions">
-        <button class="outline" id="original-mask">${say('還原剪影','Restore mask')}</button>
-        <button class="primary" id="done-mask">${say('套用剪影','Use this mask')}</button>
-      </div>`, 'editing');
-    const layer = matteLayer(mask,w,h);
-    const brush = layer.getContext('2d');
-    const target = $('painting');
-    const viewport = target.parentElement;
-    target.width = w;
-    target.height = h;
-    const ctx = target.getContext('2d');
-    const history = [];
-    let mode = 'see', tool = 'pan', start, zoom = 1, busy = false, dirty = false;
-    const redraw = () => {
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = '#f4f6ef';
+      <div class="edit-controls">
+        <div class="toolbar view-row">
+          <button class="subtle" data-mode="see">${say('對照','Compare')}</button>
+          <button class="subtle" data-mode="mask">${say('剪影','Mask')}</button>
+          <button class="subtle" data-mode="original">${say('原圖','Original')}</button>
+        </div>
+        <div class="toolbar zoom-row">
+          <button class="text" id="unzoom" data-label="zoomLess"><i data-icon="minus"></i></button>
+          <button class="text" id="zoom-fit" aria-label="${fit}" title="${fit}">1×</button>
+          <button class="text" id="zoom" data-label="zoomMore"><i data-icon="plus"></i></button>
+          <button class="text" id="undo" aria-label="${undo}" title="${undo}" disabled><i data-icon="undo"></i>${undo}</button>
+          <button class="text" id="redo" aria-label="${redo}" title="${redo}" disabled><i data-icon="redo"></i>${redo}</button>
+        </div>
+        <div class="toolbar brush-tools">
+          <button class="subtle" data-tool="pan"><i data-icon="expand"></i>${say('移動','Move')}</button>
+          <button class="subtle" data-tool="add"><i data-icon="plus"></i>${say('補回','Add')}</button>
+          <button class="subtle" data-tool="erase"><i data-icon="minus"></i>${say('擦除','Erase')}</button>
+        </div>
+        <label class="brush-row">${say('筆刷大小','Brush size')}<input type="range" id="brush" min="1" max="80" value="18"><output for="brush" id="brush-size"></output></label>
+        <p id="edit-error" class="error" role="alert"></p>
+        <div class="modal-actions">
+          <button class="outline" id="original-mask">${say('還原剪影','Restore mask')}</button>
+          <button class="primary" id="done-mask">${say('套用剪影','Use this mask')}</button>
+        </div>
+      </div>`,'editing');
+    const history=new MaskHistory(mask,w,h);
+    const layer=matteLayer(mask,w,h);
+    const target=$('painting'), done=$('done-mask');
+    target.width=w;
+    target.height=h;
+    const ctx=target.getContext('2d');
+    let mode='see', tool='pan', busy=false;
+    function redraw(area) {
+        ctx.save();
+        if (area) {
+            ctx.beginPath();
+            ctx.rect(area.left,area.top,area.width,area.height);
+            ctx.clip();
+        }
+        ctx.fillStyle='#f4f6ef';
         ctx.fillRect(0,0,w,h);
-        if (mode !== 'mask') ctx.drawImage(canvas,0,0);
-        if (mode !== 'original') {
-            if (mode === 'see') ctx.globalAlpha = 0.55;
+        if (mode!=='mask') ctx.drawImage(canvas,0,0);
+        if (mode!=='original') {
+            if (mode==='see') ctx.globalAlpha=0.55;
             ctx.drawImage(layer,0,0);
         }
-    };
-    const choose = (newMode, newTool) => {
-        mode = newMode;
-        tool = newTool;
-        for (const el of body.querySelectorAll('[data-mode],[data-tool]'))
-            el.setAttribute('aria-pressed', String(el.dataset.mode === mode || el.dataset.tool === tool));
-        target.classList.toggle('paint', tool !== 'pan');
-        redraw();
-    };
-    const resize = () => {
-        const scale = zoom * Math.min(viewport.clientWidth / w, viewport.clientHeight / h);
-        target.style.width = Math.round(w * scale) + 'px';
-        target.style.height = Math.round(h * scale) + 'px';
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(viewport);
-    $('modal').addEventListener('close', () => observer.disconnect(), {once:true});
-    for (const el of body.querySelectorAll('[data-mode]'))
-        el.onclick = () => choose(el.dataset.mode,'pan');
-    for (const el of body.querySelectorAll('[data-tool]'))
-        el.onclick = () => choose(mode === 'original' ? 'see' : mode,el.dataset.tool);
-    $('zoom').onclick = () => {
-        zoom = zoom === 1 ? 2 : 1;
-        resize();
-        viewport.scrollLeft = Math.max(0,(viewport.scrollWidth-viewport.clientWidth)/2);
-        viewport.scrollTop = Math.max(0,(viewport.scrollHeight-viewport.clientHeight)/2);
-        $('zoom').setAttribute('aria-pressed',String(zoom !== 1));
-    };
-    const pixels = () => {
-        const rgba = brush.getImageData(0,0,w,h).data;
-        const out = new Uint8Array(w*h);
-        for (let i = 0; i < out.length; i++) out[i] = Number(rgba[4*i+3] >= 128);
-        return out;
-    };
-    const snapshot = () => {
-        if (history.length >= 12) history.shift();
-        history.push(pixels());
-        $('undo').disabled = false;
-    };
-    const restore = data => {
-        brush.globalCompositeOperation = 'source-over';
-        brush.clearRect(0,0,w,h);
-        brush.drawImage(matteLayer(data,w,h),0,0);
-        choose('see', tool);
-    };
-    $('undo').onclick = () => {
-        if (history.length) restore(history.pop());
-        $('undo').disabled = history.length === 0;
-        dirty = true;
-    };
-    $('original-mask').onclick = () => {
-        snapshot();
-        restore(entry.original);
-        dirty = !!entry.edited;
-    };
-    const coords = event => {
-        const rect = target.getBoundingClientRect();
-        return [(event.clientX - rect.left)*w/rect.width,(event.clientY - rect.top)*h/rect.height];
-    };
-    function draw(event) {
-        if (!start || event.pointerId !== start.id || busy) return;
-        if (tool === 'pan') {
-            viewport.scrollLeft = start.left + start.x - event.clientX;
-            viewport.scrollTop = start.top + start.y - event.clientY;
-            return;
-        }
-        const [x,y] = coords(event);
-        brush.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
-        brush.lineWidth = Math.max(1, $('brush').valueAsNumber * Math.max(w,h) / 1000);
-        brush.strokeStyle = '#0f6351';
-        brush.lineCap = 'round';
-        brush.beginPath();
-        brush.moveTo(start.x,start.y);
-        brush.lineTo(x,y);
-        brush.stroke();
-        start.x = x;
-        start.y = y;
-        dirty = true;
-        redraw();
+        ctx.restore();
     }
-    target.onpointerdown = event => {
-        if (!event.isPrimary || busy) return;
-        target.setPointerCapture(event.pointerId);
-        if (tool !== 'pan') snapshot();
-        const [x,y] = tool === 'pan' ? [event.clientX,event.clientY] : coords(event);
-        start = { id:event.pointerId,x,y,left:viewport.scrollLeft,top:viewport.scrollTop };
-        draw(event);
+    const choose = (newMode,newTool) => {
+        if (busy || viewport.active) return;
+        mode=newMode;
+        tool=newTool;
+        for (const el of body.querySelectorAll('[data-mode],[data-tool]'))
+            el.setAttribute('aria-pressed',String(el.dataset.mode===mode || el.dataset.tool===tool));
+        target.parentElement.classList.toggle('paint',tool!=='pan');
+        redraw();
     };
-    target.onpointermove = draw;
-    target.onlostpointercapture = () => { start = null; };
-    $('done-mask').onclick = async () => {
-        if (busy) return;
-        if (!dirty && entry.profile) {
-            $('modal').close();
+    const refresh = () => {
+        $('undo').disabled=!history.canUndo;
+        $('redo').disabled=!history.canRedo;
+        $('edit-error').textContent='';
+    };
+    const diameter=()=>Math.max(1,Math.round($('brush').valueAsNumber*Math.max(w,h)/1000));
+    $('brush').oninput=()=>{
+        const text=diameter()+' px';
+        $('brush-size').textContent=text;
+        $('brush').setAttribute('aria-valuetext',text);
+    };
+    $('brush').oninput();
+    const pixel=i=>history.pixel(i);
+    const viewport=paintView(target,{
+        zoomIn:$('zoom'), zoomOut:$('unzoom'), reset:$('zoom-fit'), loupe:$('loupe'),
+        locked:()=>busy, canPaint:()=>tool!=='pan',
+        draw(from,to) {
+            const size=diameter();
+            const area=history.draw(from,to,size,tool==='add');
+            if (area) {
+                renderRegion(layer,pixel,area);
+                redraw(area);
+            }
+            return size;
+        },
+        finish(commit) {
+            history.finish(commit);
+            if (!commit) {
+                renderRegion(layer,pixel);
+                redraw();
+            }
+            refresh();
+        },
+    });
+    for (const el of body.querySelectorAll('[data-mode]'))
+        el.onclick=()=>choose(el.dataset.mode,el.dataset.mode==='original' ? 'pan' : tool);
+    for (const el of body.querySelectorAll('[data-tool]'))
+        el.onclick=()=>choose(mode==='original' && el.dataset.tool!=='pan' ? 'see' : mode,el.dataset.tool);
+    const change=action=>{
+        if (busy || viewport.active) return;
+        action();
+        renderRegion(layer,pixel);
+        choose(mode==='original'?'see':mode,tool);
+        refresh();
+    };
+    $('undo').onclick=()=>change(()=>history.undo());
+    $('redo').onclick=()=>change(()=>history.redo());
+    $('original-mask').onclick=()=>change(()=>history.replace(original));
+    function keyboard(event) {
+        if (!modal.open || $('painting')!==target || (!event.ctrlKey && !event.metaKey)) return;
+        const key=event.key.toLowerCase();
+        if (key!=='z' && key!=='y') return;
+        event.preventDefault();
+        $(key==='y' || event.shiftKey ? 'redo' : 'undo').click();
+    }
+    document.addEventListener('keydown',keyboard);
+    const modal=$('modal');
+    modal.addEventListener('close',()=>{
+        document.removeEventListener('keydown',keyboard);
+        viewport.dispose();
+        layer.width=layer.height=target.width=target.height=1;
+    },{once:true});
+    done.onclick=async()=>{
+        if (busy || viewport.active) return;
+        const pixels=history.pixels();
+        if (identical(mask,pixels) && entry.profile) {
+            modal.close();
             return;
         }
-        busy = true;
-        $('done-mask').disabled = true;
+        busy=done.disabled=true;
         try {
-            const updated = { ...entry, mask:pixels(), edited:true };
-            updated.profile = await profile(view,updated);
-            if (!$('modal').open || $('painting') !== target) return;
-            $('modal').close();
+            const edited=!identical(original,pixels);
+            const updated={...entry,mask:edited?pixels:original,edited};
+            updated.profile=await profile(view,updated);
+            if (!modal.open || $('painting')!==target) return;
+            modal.close();
             await apply(updated);
-        } catch (err) {
-            if ($('painting') === target) {
-                $('edit-error').textContent = message(err.code);
-                $('done-mask').disabled = false;
+        } catch (error) {
+            if ($('painting')===target) {
+                $('edit-error').textContent=message(error.code);
+                done.disabled=false;
             }
-        } finally { busy = false; }
+        } finally { busy=false; }
     };
-    resize();
-    choose('see', 'pan');
+    choose('see','pan');
 }

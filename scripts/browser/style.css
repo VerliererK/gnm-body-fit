@@ -401,9 +401,39 @@ progress { display: block; width: 100%; height: 8px; margin-bottom: 18px; }
     .guide-body.setup .setup-drawing { margin-block: 0 8px; }
 }
 .editing, .camera-dialog { width: min(610px, calc(100% - 24px)); }
-.edit-preview { margin-top: 12px; width: 100%; height: min(43vh,485px); height: min(43dvh,485px); background: #e7eeea; display: flex; overflow: auto; border-radius: 12px; }
-#painting { display: block; margin: auto; flex-shrink: 0; cursor: grab; touch-action: none; }
-#painting.paint { cursor: crosshair; }
+.editing { height: min(93vh,875px); height: min(93dvh,875px); }
+.editing #modal-body { display: grid; grid-template-rows: auto minmax(160px,1fr) auto; gap: 10px; flex: 1; min-height: 0; }
+.edit-preview {
+    position: relative;
+    overflow: hidden;
+    background: #e7eeea;
+    border-radius: 12px;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+.edit-preview:active { cursor: grabbing; }
+.edit-preview.paint { cursor: crosshair; }
+#painting { position: absolute; top: 0; left: 0; max-width: none; }
+#loupe {
+    position: absolute;
+    width: min(102px,35%);
+    top: 8px;
+    left: 8px;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 3px 10px #13382e62;
+}
+#loupe.right { left: auto; right: 8px; }
+.edit-controls .view-row { margin-top: 0; }
+.edit-controls .toolbar { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.edit-controls .zoom-row { grid-template-columns: 40px 50px 40px repeat(2,minmax(0,1fr)); }
+.zoom-row #undo, .zoom-row #redo { background: var(--tint); }
+.zoom-row #undo:disabled, .zoom-row #redo:disabled { background: transparent; }
+.edit-controls .modal-actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: 9px; }
+.edit-controls button { min-width: 0; }
+#brush-size { width: 55px; text-align: right; color: var(--muted); font-size: .8rem; }
 .toolbar { gap: 7px; margin-top: 10px; flex-wrap: wrap; }
 .toolbar button { padding: 8px 9px; flex: 1 0 auto; font-size: .87rem; }
 .toolbar .text { flex: none; }
@@ -658,7 +688,11 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
     .modal-actions button { font-size: .84rem; padding: 9px; }
 }
 @media (max-width: 700px) and (max-height: 750px) {
-    .edit-preview { height: 35dvh; }
+    #modal.editing #modal-body { padding-block: 7px max(8px, env(safe-area-inset-bottom)); gap: 6px; }
+    .editing .hint { font-size: .77rem; line-height: 1.38; }
+    .editing .toolbar, .editing .brush-row, .editing .modal-actions { margin-top: 5px; }
+    .editing .toolbar button { min-height: 40px; }
+    .editing .toolbar:first-child { margin-top: 0; }
 }
 @media (max-height: 710px) {
     #modal.camera-dialog .modal-head { padding-block: max(3px, env(safe-area-inset-top)) 3px; }
@@ -707,6 +741,36 @@ button[aria-pressed="true"] { background: var(--green); color: #fff; }
 @media (orientation: landscape) and (max-height: 370px) and (min-width: 500px) {
     .camera-dialog .pose-note { display: none; }
     .camera-dialog #camera-feedback { grid-row: 1 / 3; }
+}
+@media(max-width: 640px) {
+    #modal.editing { height: 100vh; height: 100dvh; }
+    .editing .zoom-row { grid-template-columns: 40px 44px 40px repeat(2,minmax(0,1fr)); }
+    .editing .toolbar button { gap: 3px; }
+    .editing .view-row button { padding-inline: 4px; }
+}
+@media (orientation: landscape) and (max-height: 530px) and (min-width: 500px) {
+    #modal.editing {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        border-radius: 0;
+    }
+    #modal.editing .modal-head { padding-block: max(2px, env(safe-area-inset-top)) 2px; }
+    #modal.editing #modal-body {
+        grid-template-columns: minmax(140px,1fr) minmax(292px,44%);
+        grid-template-rows: minmax(0,1fr);
+        gap: 12px;
+        padding: 7px max(10px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+    }
+    .editing .hint { display: none; }
+    .edit-controls { align-self: center; }
+    .editing .modal-actions button { min-height: 42px; padding: 6px; }
+    .editing .toolbar button { font-size: .8rem; padding: 6px 3px; gap: 3px; }
+    .editing .zoom-row { grid-template-columns: 38px 47px 38px repeat(2,minmax(0,1fr)); }
+    .editing .toolbar i { width: 15px; }
+    .editing .error:not(:empty) { position: absolute; left: 12px; bottom: 12px; background: white; border-radius: 10px; padding: 7px; max-width: 40%; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }

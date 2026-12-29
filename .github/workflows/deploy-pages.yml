@@ -18,6 +18,7 @@ on:
       - "tests/pages_parity.mjs"
       - "tests/pages_framing.mjs"
       - "tests/pages_spoken.mjs"
+      - "tests/pages_mask.mjs"
       - "tests/pages_support.mjs"
       - "tests/test_wasm.py"
       - "tests/wasm_smoke.mjs"
@@ -60,6 +61,7 @@ jobs:
           .venv/bin/python scripts/gnm_pages.py
           node tests/pages_framing.mjs
           node tests/pages_spoken.mjs
+          node tests/pages_mask.mjs
           .venv/bin/python scripts/gnm_browser_check.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

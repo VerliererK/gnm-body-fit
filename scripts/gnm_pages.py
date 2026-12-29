@@ -86,6 +86,8 @@ STATIC = (
     "overlay.mjs",
     "export.mjs",
     "editor.mjs",
+    "mask.mjs",
+    "paint-view.mjs",
     "info.mjs",
     "guide.mjs",
     "diagrams.mjs",

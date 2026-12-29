@@ -44,7 +44,9 @@ uv sync --locked
 
 連拍的語音指引預設關閉。瀏覽器若能提供介面語言的本機語音，可在連拍的提示音下方勾選「加上本機語音指引」。開拍後會朗讀固定的姿勢與轉身提示，持續一段時間的問題才會播報。每次播報都要重新確認該語音標記為 `localService`，無法確認時只使用畫面與提示音。沒有語音輸入，也不會朗讀個人資料。
 
-若頭腳剪影不完整，先開啟「檢查剪影」，只補回原圖看得見的部分。原圖本身有裁切時，請重拍。俯拍或仰拍提醒由正側面合併判斷，可能誤報。網站不會自動改動剪影或套用透視校正。JSON 的 `diagnostics.capture_advice` 單獨列出拍攝提示代碼。提醒模型無法下載時，仍可建模。
+「檢查剪影」中，綠色代表保留的區域。使用雙指縮放或按 ＋、－，按倍率回到全圖。選「移動」拖曳定位。沿原圖看得見的邊緣補回或擦除，畫筆旁的放大鏡顯示實際位置。可復原及重做最近 12 筆，或按「還原剪影」回到初始去背結果。按「套用剪影」才生效，關閉會捨棄這次的筆畫。JSON 的 `diagnostics.edited_views` 列出手動修改過的視角。
+
+若原圖本身有裁切，請重拍。俯拍或仰拍提醒由正側面合併判斷，可能誤報。網站不會自動改動剪影或套用透視校正。JSON 的 `diagnostics.capture_advice` 單獨列出拍攝提示代碼。提醒模型無法下載時，仍可建模。
 
 ## 可重跑的測試
 
@@ -56,6 +58,8 @@ PYTHONPATH=scripts .venv/bin/python -m unittest discover -s tests -p test_pages.
 .venv/bin/python scripts/gnm_browser_check.py --photos
 node tests/pages_smoke.mjs http://127.0.0.1:8766/
 node tests/pages_camera.mjs http://127.0.0.1:8766/
+node tests/pages_mask.mjs
+node tests/pages_editor.mjs http://127.0.0.1:8766/
 node tests/pages_framing.mjs
 node tests/pages_spoken.mjs
 node tests/pages_live.mjs http://127.0.0.1:8766/
@@ -66,6 +70,7 @@ node tests/pages_offline.mjs outputs/samples/pages
 
 - `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸。HSRD-100 圖片不會打包到網站。
 - `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、修正剪影、皮尺、正側面輪廓疊圖、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
+- `pages_mask.mjs` 檢查二值筆畫與復原紀錄大小。`pages_editor.mjs` 用公開剪影驗證雙指縮放、單筆修改、取消、鍵盤復原與重做、重新擬合、還原結果與匯出的修改標記。
 - `pages_camera.mjs` 使用公開剪影模擬攝影機，檢查水平儀與權限、自拍倒數、換鏡頭、重拍、相機權限遭拒和串流釋放。此測試不使用實體鏡頭。
 - `pages_framing.mjs` 以固定輸入測試左右鏡像、入鏡位置與倒數。 `pages_live.mjs` 使用 COMFI 和 BodyM 公開素材模擬相機，實跑 MediaPipe Pose、站位修正、姿勢提示、倒數中斷、穩定後拍照和重拍。
 - `pages_spoken.mjs` 驗證只使用本機語音，檢查提示節奏、取消與語音失效的處理。`pages_selfie.mjs` 驗證正側面連拍、轉身前等待、單張重拍、只用正面與取消。`pages_recovery.mjs` 在隔離的 Chromium 中模擬中斷與不完整下載、姿勢模型失效、相機中途關閉及切到背景。

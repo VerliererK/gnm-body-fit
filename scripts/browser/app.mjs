@@ -290,6 +290,7 @@ function build() {
     run(t('build'), async ({progress}) => {
         const result = await solve(views,height,weight,progress);
         result.inputs = {height_cm:height,weight_kg:weight,front:views.front.source,side:views.side.source};
+        result.editedViews = slots.filter(view=>views[view].edited);
         result.advice = slots.flatMap(view => (views[view].profile.review?.coverage || [])
             .map(part => view + '_' + part));
         if (pair.tilt) result.advice.push('tilt_' + pair.tilt);

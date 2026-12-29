@@ -92,7 +92,7 @@ export function report(fit) {
         ruler_range_cm: limits(fit),
         diagnostics: {
             iterations: fit.steps, median_width_residual_mm: fit.residual,
-            flags: fit.flags, capture_advice: fit.advice,
+            flags: fit.flags, capture_advice: fit.advice, edited_views: fit.editedViews,
         },
     };
 }

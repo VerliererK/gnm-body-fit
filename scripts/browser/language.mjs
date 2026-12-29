@@ -88,6 +88,8 @@ const words = {
 
 const icons = {
     shield: 'M12 3l8 3v6q-1 6-8 9-7-3-8-9V6zM8.7 12l2.2 2.2 4.6-4.7',
+    undo: 'M9 5 3 11l6 6M3 11h11c4 0 6 2 6 7',
+    redo: 'M15 5l6 6-6 6m6-6H10c-4 0-6 2-6 7',
     reset: 'M3 5v6h6M3.8 10a8.5 8.5 0 1 1 1.5 7.2',
     play: 'M7 4l12 8-12 8z',
     down: 'M6 9l6 6 6-6',
