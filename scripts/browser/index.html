@@ -223,7 +223,13 @@
     </article>
   </template>
   <dialog id="modal" aria-labelledby="modal-title">
-    <div class="heading-row modal-head"><h2 id="modal-title"></h2><button class="text close" data-close data-label="close"><i data-icon="close"></i></button></div>
+    <div class="heading-row modal-head">
+      <h2 id="modal-title"></h2>
+      <button class="text" id="level-toggle" hidden aria-pressed="false">
+        <i data-icon="meter"></i><span data-t="meter"></span>
+      </button>
+      <button class="text close" data-close data-label="close"><i data-icon="close"></i></button>
+    </div>
     <div id="modal-body"></div>
   </dialog>
   <dialog id="busy" aria-labelledby="operation">

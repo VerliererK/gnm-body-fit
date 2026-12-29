@@ -83,6 +83,7 @@ export function viewfinder(view, {sequence,back,voice}) {
           <span id="live-cue" aria-hidden="true" hidden></span>
           <output id="countdown" hidden></output>
         </div>
+        <p id="level-display" hidden><span role="status"></span><b aria-hidden="true"></b></p>
         <p id="camera-error" hidden></p>
       </div>
       <div id="camera-feedback" role="status"></div>

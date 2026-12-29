@@ -67,7 +67,7 @@ With **Take both**, keep the phone in one place. Each pose starts its own three-
 **Live tips** marks visible joints and the frame on your device. Amber highlights show where to adjust first. With **Steady**, holding the pose for about a second starts a three-second countdown. Moving or stepping out of the frame can restart the wait. Turn on **Beep** to keep looking ahead in the side view. Check the final pose yourself, as joint estimates cannot confirm exact angles. You can retake the photo or use a regular timer.
 
 - Wear close-fitting clothes, remove shoes and tie back long hair. Stand naturally and breathe normally.
-- Keep the camera level at waist height, about 3–4 m away. Use the standard lens, even lighting and a contrasting background. Leave space above the head and below both feet.
+- Keep the camera level at waist height, about 3–4 m away. On supported phones, tap **Level** to check tilt before shooting. Use the standard lens, even lighting and a contrasting background. Leave space above the head and below both feet.
 - **Front** — stand with feet hip-width apart. Hold arms about 25–35° away from your sides so the waist stays visible.
 - **Side** — turn shoulders and hips together by 90° in either direction. Align your feet and relax your arms. Retake the shot if the torso twists or the outline is obscured.
 

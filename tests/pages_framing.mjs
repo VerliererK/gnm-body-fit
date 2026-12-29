@@ -1,6 +1,26 @@
 // No browser or downloads. Exercise pose feedback in camera and screen space.
 import assert from 'node:assert/strict';
+import { inclinations } from '../scripts/browser/level.mjs';
 import { framing, SteadyShot } from '../scripts/browser/framing.mjs';
+
+// Upright portrait is beta ±90°, upright landscape gamma ±90°.
+for (const sign of [1,-1]) {
+    assert.equal(inclinations(sign*90,0,0).issue,'level');
+    assert.equal(inclinations(sign*90,30,180).issue,'level');
+    assert.equal(inclinations(sign*87,0,0).issue,'level');
+    assert.equal(inclinations(sign*86,0,0).issue,'pitch');
+    assert.equal(inclinations(sign*95,0,0).issue,'pitch');
+    assert.equal(inclinations(sign*78,90,0).issue,'roll');
+    assert.equal(inclinations(0,sign*90,90).issue,'level');
+    assert.equal(inclinations(0,sign*90,270).issue,'level');
+    assert.equal(inclinations(0,sign*79,90).issue,'pitch');
+    assert.equal(inclinations(14,sign*90,90).issue,'roll');
+}
+assert.equal(inclinations(0,0).issue,'pitch');
+assert.ok(Math.abs(inclinations(0,73,90).pitch-17)<1e-8);
+assert.ok(Math.abs(inclinations(30,-90,-90).roll-30)<1e-8);
+for (const invalid of [[null,0],[0,null],[NaN,0],[0,Infinity],[181,0],[0,91]])
+    assert.equal(inclinations(...invalid),null);
 
 const mask = new Uint8Array(100*200);
 for (let row=20;row<180;row++) mask.fill(1,row*100+20,row*100+71);

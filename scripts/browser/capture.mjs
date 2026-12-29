@@ -2,6 +2,7 @@ import { $, say, t } from './language.mjs';
 import { frame, previewJobs } from './jobs.mjs';
 import { cue, drawPose, promptFor, showView, viewfinder } from './viewfinder.mjs';
 import { Signals } from './signals.mjs';
+import { LevelMeter } from './level.mjs';
 import { framing, PreviewClock, SteadyShot } from './framing.mjs';
 
 let active;
@@ -30,6 +31,13 @@ export function camera(view, options) {
     const landmarks = $('landmarks');
     const box = $('live-rect'), direction = $('live-cue'), timer = $('timer');
     const signals = new Signals(audio,sound,options.voice);
+    const meter = new LevelMeter($('level-toggle'),$('level-display'),{
+        waiting: say('固定手機，等待感測器…','Hold the phone still…'),
+        unavailable: say('感測器無法使用。請對照門框把手機立直。','Sensor unavailable. Align the phone with a door frame.'),
+        pitch: say('前後傾，請把手機立直','Tilted · Stand the phone upright'),
+        roll: say('左右歪，請調平手機','Leaning · Level left to right'),
+        level: say('已接近水平，確認鏡頭與腰同高','Nearly level · Check waist height'),
+    });
     let auto, preview, autoLimit, front;
     let orientation = 0;
     if (sequence || options.steady) timer.value = 'auto';
@@ -81,6 +89,7 @@ export function camera(view, options) {
         }
     };
     function stopStream() {
+        meter.available(false);
         playing = false;
         streamId++;
         if (stream) for (const track of stream.getTracks()) track.stop();
@@ -199,6 +208,7 @@ export function camera(view, options) {
         clearInterval(counter);
         clearTimeout(autoLimit);
         counter = auto = null;
+        meter.available(playing);
         signals.guide.stop();
         body.classList.remove('hands-free');
         count.hidden = true;
@@ -248,6 +258,7 @@ export function camera(view, options) {
             await video.play();
             if (id !== streamId || disposed) return;
             playing = true;
+            meter.available(true);
             track.onended = () => { if (id === streamId && !disposed) showFailure('Ended'); };
             fitFrame();
             shoot.disabled = $('flip').disabled = live.disabled = false;
@@ -257,6 +268,7 @@ export function camera(view, options) {
         }
     }
     function arm() {
+        meter.available(false);
         clearTimeout(autoLimit);
         auto = new SteadyShot();
         autoLimit = setTimeout(()=>normalTimer(sequence
@@ -334,6 +346,7 @@ export function camera(view, options) {
             arm();
             return;
         }
+        meter.available(false);
         const seconds = Number(timer.value);
         if (!seconds) { photograph(); return; }
         $('flip').disabled = timer.disabled = true;
@@ -398,6 +411,7 @@ export function camera(view, options) {
         clock.cancel();
         preview?.stop();
         stopStream();
+        meter.dispose();
         observer.disconnect();
         front = null;
         signals.close(finish === true);

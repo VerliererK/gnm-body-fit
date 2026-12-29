@@ -15,6 +15,20 @@ try {
     await page.addInitScript(() => {
         window.cameraFixture = { tracks:[], view:'front', reject:false, delay:0 };
         const f = window.cameraFixture;
+        f.motion = {permission:'granted',calls:0};
+        Object.defineProperty(window,'DeviceOrientationEvent',{value:{
+            requestPermission:async()=>{
+                f.motion.calls++;
+                if (f.motion.permission === 'pending')
+                    return new Promise(resolve=>{ f.grant=()=>resolve('granted'); });
+                return f.motion.permission;
+            },
+        }});
+        f.tilt = (beta,gamma) => {
+            const event = new Event('deviceorientation');
+            Object.assign(event,{beta,gamma});
+            window.dispatchEvent(event);
+        };
         Object.defineProperty(navigator,'mediaDevices',{ value:{
             getUserMedia: async config => {
                 if (config.audio !== false) throw Error('Unexpected microphone request');
@@ -57,13 +71,43 @@ try {
     await shot('front');
     await ready();
     assert.equal(await el('timer').inputValue(),'10');
+    const sensor = (beta,gamma) => page.evaluate(([b,g])=>window.cameraFixture.tilt(b,g),[beta,gamma]);
+    assert.equal(await page.evaluate(()=>window.cameraFixture.motion.calls),0);
+    await click('level-toggle');
+    await sensor(73,0);
+    assert.match(await el('level-display').textContent(),/前後傾.*17°/);
+    await sensor(78,90);
+    assert.match(await el('level-display').textContent(),/左右歪.*12°/);
+    if (process.env.PAGES_SCREENSHOTS)
+        await page.screenshot({path:process.env.PAGES_SCREENSHOTS+'/camera-tilt.png'});
+    await sensor(89.5,0);
+    assert.match(await el('level-display').textContent(),/接近水平/);
+    await click('level-toggle');
+    await sensor(65,0);
+    assert.equal(await el('level-display').isVisible(),false);
+    await page.evaluate(()=>{window.cameraFixture.motion.permission='denied';});
+    await click('level-toggle');
+    await el('level-display').waitFor();
+    assert.match(await el('level-display').textContent(),/感測器無法使用/);
+    assert.equal(await el('shoot').isEnabled(),true);
+    await click('level-toggle');
+    await page.evaluate(()=>{window.cameraFixture.motion.permission='pending';});
+    await click('level-toggle');
     await click('flip');
     await ready();
+    await page.evaluate(()=>{window.cameraFixture.grant();});
+    await sensor(89,0);
+    assert.equal(await el('level-display').isVisible(),false);
+    await page.evaluate(()=>{window.cameraFixture.motion.permission='granted';});
+    await click('level-toggle');
+    await sensor(90,0);
     await click('outline');
     assert.equal(await page.locator('.reticle').isVisible(),false);
     await click('outline');
     await click('shoot');
     await el('countdown').waitFor();
+    assert.equal(await el('level-display').isVisible(),false);
+    assert.equal(await el('level-toggle').isVisible(),false);
     await click('shoot');
     assert.equal(await el('countdown').isVisible(),false);
     await immediate();
@@ -72,6 +116,9 @@ try {
     await immediate();
     await click('accept');
     await page.locator('#card-front .assessment').waitFor();
+    await click('guide');
+    assert.equal(await el('level-toggle').isVisible(),false);
+    await page.keyboard.press('Escape');
     await page.evaluate(()=>{window.cameraFixture.view='side';});
     await shot('side');
     await ready();
@@ -115,7 +162,7 @@ try {
     await page.waitForTimeout(980);
     await stopped();
     assert.deepEqual(errors,[]);
-    console.log('Camera passed: preview, retake, timer, cancellation, flip, rejection, fallback, track cleanup and fit.');
+    console.log('Camera passed: preview, level and permissions, retake, timer, cancellation, flip, rejection, fallback, track cleanup and fit.');
 } finally {
     await browser.close();
 }
