@@ -445,46 +445,129 @@ export class Body3DEngine {
   }
 
   private bindInput(): void {
-    let drag: { x0: number; y0: number; yaw0: number; pitch0: number; moved: boolean } | null = null;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let drag: {
+      pointerId: number;
+      x0: number;
+      y0: number;
+      yaw0: number;
+      pitch0: number;
+      downAt: number;
+      maxMove: number;
+      hadMultiTouch: boolean;
+    } | null = null;
+    let pinch: { dist0: number; zoom0: number } | null = null;
+
+    const getPinchDist = (): number => {
+      const pts = Array.from(pointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+    };
+
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (!e.isPrimary) return;
       this.stopAutoSpin();
       this.animTo = null;
       this.canvas.setPointerCapture(e.pointerId);
-      drag = { x0: e.clientX, y0: e.clientY, yaw0: this.yaw, pitch0: this.pitch, moved: false };
-    });
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (!drag || !e.isPrimary) return;
-      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) drag.moved = true;
-      this.yaw = drag.yaw0 + (e.clientX - drag.x0) * 0.011;
-      this.pitch = Math.max(-0.58, Math.min(0.58, drag.pitch0 + (e.clientY - drag.y0) * 0.006));
-      this.requestRender();
-    });
-    this.canvas.addEventListener('pointerup', (e) => {
-      if (!drag || !e.isPrimary) return;
-      const wasClick = !drag.moved;
-      drag = null;
-      if (wasClick && this.onPickZone) {
-        const rect = this.canvas.getBoundingClientRect();
-        const py = e.clientY - rect.top;
-        const px = e.clientX - rect.left;
-        const { top, bottom, left, right } = this.lastScreenBounds;
-        if (px >= left - 18 && px <= right + 18 && py >= top - 12 && py <= bottom + 12) {
-          const frac = (bottom - py) / Math.max(20, bottom - top);
-          if (frac < 0.46) this.onPickZone('lower');
-          else if (frac > 0.77) this.onPickZone('upper');
-          else {
-            const centerX = (left + right) / 2;
-            const halfW = (right - left) / 2;
-            if (Math.abs(px - centerX) > halfW * 0.55) this.onPickZone('upper');
-            else this.onPickZone('core');
-          }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size === 1) {
+        pinch = null;
+        drag = {
+          pointerId: e.pointerId,
+          x0: e.clientX,
+          y0: e.clientY,
+          yaw0: this.yaw,
+          pitch0: this.pitch,
+          downAt: performance.now(),
+          maxMove: 0,
+          hadMultiTouch: false,
+        };
+      } else if (pointers.size >= 2) {
+        if (drag) drag.hadMultiTouch = true;
+        drag = null;
+        const dist0 = getPinchDist();
+        if (dist0 > 8) {
+          pinch = { dist0, zoom0: this.zoom };
         }
       }
     });
-    this.canvas.addEventListener('lostpointercapture', () => {
-      drag = null;
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size >= 2 && pinch) {
+        const dist = getPinchDist();
+        if (dist > 8 && pinch.dist0 > 8) {
+          this.zoom = Math.max(0.72, Math.min(3.0, pinch.zoom0 * (dist / pinch.dist0)));
+          this.requestRender();
+        }
+        return;
+      }
+
+      if (drag && drag.pointerId === e.pointerId) {
+        const d = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0);
+        if (d > drag.maxMove) drag.maxMove = d;
+        this.yaw = drag.yaw0 + (e.clientX - drag.x0) * 0.011;
+        this.pitch = Math.max(-0.58, Math.min(0.58, drag.pitch0 + (e.clientY - drag.y0) * 0.006));
+        this.requestRender();
+      }
     });
+
+    const endPointer = (e: PointerEvent, allowTap: boolean) => {
+      pointers.delete(e.pointerId);
+
+      // Clean handoff when releasing one finger from a pinch back to single-finger orbit
+      if (pointers.size === 1) {
+        pinch = null;
+        const [remId, remPt] = Array.from(pointers.entries())[0]!;
+        drag = {
+          pointerId: remId,
+          x0: remPt.x,
+          y0: remPt.y,
+          yaw0: this.yaw,
+          pitch0: this.pitch,
+          downAt: performance.now(),
+          maxMove: 99,
+          hadMultiTouch: true,
+        };
+        return;
+      }
+
+      if (pointers.size === 0) {
+        pinch = null;
+        const finished = drag;
+        drag = null;
+        if (
+          allowTap &&
+          finished &&
+          !finished.hadMultiTouch &&
+          finished.maxMove <= 4 &&
+          performance.now() - finished.downAt <= 220 &&
+          this.onPickZone
+        ) {
+          const rect = this.canvas.getBoundingClientRect();
+          const py = e.clientY - rect.top;
+          const px = e.clientX - rect.left;
+          const { top, bottom, left, right } = this.lastScreenBounds;
+          if (px >= left - 18 && px <= right + 18 && py >= top - 12 && py <= bottom + 12) {
+            const frac = (bottom - py) / Math.max(20, bottom - top);
+            if (frac < 0.46) this.onPickZone('lower');
+            else if (frac > 0.77) this.onPickZone('upper');
+            else {
+              const centerX = (left + right) / 2;
+              const halfW = (right - left) / 2;
+              if (Math.abs(px - centerX) > halfW * 0.55) this.onPickZone('upper');
+              else this.onPickZone('core');
+            }
+          }
+        }
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', (e) => endPointer(e, true));
+    this.canvas.addEventListener('pointercancel', (e) => endPointer(e, false));
+    this.canvas.addEventListener('lostpointercapture', (e) => endPointer(e, false));
     this.canvas.addEventListener(
       'wheel',
       (e) => {

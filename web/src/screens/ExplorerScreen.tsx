@@ -105,15 +105,6 @@ export function ExplorerScreen({
     }
   };
 
-  const handlePickZone = (zone: 'core' | 'upper' | 'lower') => {
-    setRulerOpen(false);
-    setTab(zone);
-    const list = filterMeasurementsByTab(zone);
-    if (list[0]) {
-      setActiveKey(list[0].id);
-    }
-  };
-
   const crossSectionPoints = useMemo(() => {
     if (!sliceRow || !model.torso.length) return '';
     const pts = sliceRow.path_xz_m;
@@ -203,7 +194,6 @@ export function ExplorerScreen({
             sliceHeightCm={rulerOpen ? sliceHeightCm : null}
             cameraCommand={camCmd}
             onSliceComputed={setSliceRow}
-            onPickZone={handlePickZone}
           />
         ) : (
           <OverlayCanvas
