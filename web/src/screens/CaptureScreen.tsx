@@ -689,8 +689,8 @@ export function CaptureScreen({
                 </h1>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
                   {lang === 'zh-TW'
-                    ? '把手機固定在腰部高度、退後約 3–4 公尺，全程都有離線自然語音陪你倒數。'
-                    : 'Place phone at waist height, 3–4 m away. Offline voice prompts guide every step.'}
+                    ? '穿合身衣物、長髮盤高露出後頸；手機放腰部高度並退後 3–4 公尺，全程離線語音倒數。'
+                    : 'Wear fitted clothes & tie long hair up off the neck. Set phone at waist height, 3–4 m away.'}
                 </p>
               </div>
 
