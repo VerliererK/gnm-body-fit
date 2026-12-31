@@ -195,9 +195,13 @@ class SideFitTests(unittest.TestCase):
             self.assertFalse(info["applied"])
             self.assertEqual(verify.call_count, 3)
         stability = r.stability
+        attempts = []
 
         def block_initial(a, b):
-            if np.linalg.norm(a.x - b.x) > 0.75 * np.linalg.norm(raw.x - self.new.fit.x):
+            # The unpatched fit may already have backed off. Reject just
+            # the first proposal, then exercise the real stability check.
+            attempts.append(np.linalg.norm(a.x - b.x))
+            if len(attempts) == 1:
                 return None
             return stability(a, b)
 
@@ -205,6 +209,8 @@ class SideFitTests(unittest.TestCase):
             _, info = r.refine(self.obs, raw)
             self.assertTrue(info["applied"])
             self.assertEqual(info["step_scale"], 0.5)
+            self.assertEqual(len(attempts), 2)
+            self.assertLess(attempts[1], 0.75 * attempts[0])
 
     def test_reversed_direction_uses_a_consistent_coordinate(self):
         reversed_profile = from_mask(self.views[1].mask[:, ::-1]).profile
