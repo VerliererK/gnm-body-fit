@@ -9,7 +9,10 @@
 - 專案工作使用專案內的 `.venv`，從根目錄執行 `.venv/bin/python scripts/<script>.py`。需要建立環境或新增依賴時使用 `uv venv` 或 `uv add`。
 - 禁止使用全域 Python 執行專案，也禁止透過 `pip install` 或 `pip install --user` 安裝到全域或使用者環境。
 - 一次性腳本或工具使用 `uv run --with <pkg> ...`，例如 `uv run --with requests python script.py`。
-- 不安裝 TensorFlow 或其他超大型第三方套件。保留 `pyproject.toml` 中針對 `google-gnm` 的 `[[tool.uv.dependency-metadata]]` 設定，避免間接引入大型依賴。
+- 正式推論與部署環境維持輕量，避免引入 TensorFlow、PyTorch 等大型訓練框架。
+- 研究、實驗與訓練可按需使用 PyTorch、JAX 等套件。大型依賴須放在專案內的獨立虛擬環境或選用依賴群組，與正式推論環境隔離。
+- 優先選用可匯出為 ONNX、NumPy 或 WebAssembly 的模型，保留裝置端離線推論能力。
+- 保留 `pyproject.toml` 中 `google-gnm` 的 `[[tool.uv.dependency-metadata]]` 設定，避免自動引入非必要依賴。
 
 ## 專案結構與驗證
 
@@ -21,6 +24,10 @@
 
 - 優先測試核心功能、數值正確性與已知 bug，避免重複及不必要的防禦性測試。
 - 功能移除或棄用時，同步清理相關測試。
+
+## 研究約束
+
+- 研究以受試者穿著緊身衣為目標情境；涉及衣物變化的實驗另行設計，避免同時引入過多變因。
 
 ## Playwright
 
