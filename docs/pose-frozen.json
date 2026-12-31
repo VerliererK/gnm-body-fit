@@ -1,0 +1,271 @@
+{
+  "bodym_v3_sha256": "403c77edce65e10f468f6169284b192937aa29aa361e998d4c9337518171ada7",
+  "gnm_body_sha256": "262c7a3ff1a3b28926b3b251324a58c465eace7a8d1950c9da28f41db3556353",
+  "matting_sha256": "dd92d01d9696352ad5036f7f9a4c8515cb7de552f2580e29b3556cf5b9f04cc5",
+  "candidate_sha256": "4a028b6f3cc9c787ac69a8a6c3384fa31111b1139bcf0b78427f237ce28ef1ef",
+  "candidate_bytes": 1315456,
+  "runtime": {
+    "python": "3.12.3",
+    "architecture": "aarch64",
+    "google-gnm": "3.0.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pillow": "13.0.0",
+    "onnxruntime": "1.32.0",
+    "threadpoolctl": "3.8.0",
+    "trimesh": "5.2.6"
+  },
+  "scripts": {
+    "pyproject.toml": "b67801f94a32aed61c02613dcc46746a03a5891c794a42824df28513f438beb7",
+    "uv.lock": "d4e66507a71a78da443e9f0db85618217d25e2d330cfc32063cc5b916ccd0d6e",
+    "scripts/pose_study/__init__.py": "89b715b919cd1d97739c6f889bebf59ef9ac5028eea7f6271283ffd9c33bd110",
+    "scripts/pose_study/analysis/__init__.py": "c8b162e80a5e7eade9f3201b8fa53177b3bd73beaf312f86ae37ef6bde2aa617",
+    "scripts/pose_study/analysis/conflict.py": "ee60d61c292fa6044464536d1657735056ed1731382da9c853452c8c8b00c74a",
+    "scripts/pose_study/analysis/diagnostics.py": "0854b5aea54da4cec361cccbfacbedd54a2f40e4e575d6a470b9585ecd547708",
+    "scripts/pose_study/analysis/headroom.py": "79b18ec6bbb55981388d17b3332571aedc7c12c71a1fe0fe6869faaf268a66eb",
+    "scripts/pose_study/analysis/learning.py": "fa4e3b91f3e28d1ccfd6950c3e6cab60b15e3fdfc3f51aff9cedcc084902c8b2",
+    "scripts/pose_study/analysis/locations.py": "18d9b51bf53616446371c3db24ae9c079086a3d47587147611c97e76668fca1c",
+    "scripts/pose_study/analysis/mass_proxy.py": "f6442cded150b05ed288599ae9c173bfccaa3ec23b87c8204db7c0de17d84e51",
+    "scripts/pose_study/analysis/offset.py": "0a1efa985fa2dae52c1e40803e9ddace275b680d83865e0e0d0c6e231c3b8fa3",
+    "scripts/pose_study/analysis/optics.py": "f5b32a75401576d76ba54e2b355003314b5b306707aa33a68b37ab06e364e93c",
+    "scripts/pose_study/analysis/oracles.py": "fe19746dec6fb9ae65162bb05efa44bb3704b9d614d3d950bd1ef888c91925b8",
+    "scripts/pose_study/analysis/projections.py": "524fdf19c9647dbdffea6842abc64598e2c601f2b609ecb1b54f52f2897dced2",
+    "scripts/pose_study/analysis/sensitivity.py": "0c49befff7e69e338581507c97508f8fff3e5486da8182c696f2d33cc5ff660b",
+    "scripts/pose_study/analysis/stature.py": "bc40ab39104e56a36bac872e2e7c73bd72e1889a60aa9b328a69ef40abb98788",
+    "scripts/pose_study/analysis/views.py": "3d19af4b64edb77869f75cee0bab2705ae63128d09b3b90069e45778adac9e0a",
+    "scripts/pose_study/audit.py": "0f8de872252fdfdf5569612db2c36dbfecf674c624a6aa6c3a9c27b3bc3178ff",
+    "scripts/pose_study/contours.py": "fc568945630dc5055e22b84ffc3c197b0edc615121a46e39a6f9a494fb21add6",
+    "scripts/pose_study/data.py": "79c3760ae2d44735a6815221fba8f5ba832bf355281fbc8b69443e4b295d561a",
+    "scripts/pose_study/estimator.py": "78deabecfd80b3aec721925024c9e8d5e3435e384cfaaf7c86e2b078c92bbc04",
+    "scripts/pose_study/evaluate.py": "cc3f27d2efd16fb796ac47c00d55b35a201b15c7c8cf1ffdde6b11eeacb61fd5",
+    "scripts/pose_study/freeze.py": "c03ff1e5ebce68c80d41ee0817d72b53d5084b61af8fca2547dd531386cdf500",
+    "scripts/pose_study/geometry/__init__.py": "8f382e87827a48fcb6318eabc783f6287e3f8b0625a76b0c6330651a96f6ab2d",
+    "scripts/pose_study/geometry/ambiguity.py": "c4c3ba2b7f3fcb49fee8b094ae7631af5e249589d4bfb97881ced27695231491",
+    "scripts/pose_study/geometry/angle_eval.py": "b57d84349d0d00febe258c0d1de31c1b11ec7c87102b655e0dcfb23e73c246b5",
+    "scripts/pose_study/geometry/angles.py": "566a6fcf691bd227d11fa411df1d1f68d66ac4b5354afc169da7a740bf3fe715",
+    "scripts/pose_study/geometry/experiment.py": "5d753b0fd3721803e4fb7fa9ce56740290cebc4da911a29441f683af6c87afe6",
+    "scripts/pose_study/geometry/occlusion.py": "3d288e062aa577abdba1b5efad0831d8b4419ce753ca6dcdd9eb8521d62dc239",
+    "scripts/pose_study/geometry/projection.py": "60786e8d52a6861d583404b5f9db734e8e40e42e4770146a20f6fd4e3ef7b363",
+    "scripts/pose_study/geometry/representability.py": "f31651c56605348670accdec10e73904075495848698687836d98abf396249fd",
+    "scripts/pose_study/metrics.py": "1aec877283a776fcbac9fd2edcdce34ea3b7b9416abdd0a96f4c807fb0ffebf1",
+    "scripts/pose_study/predict.py": "29b7345d783b0923a2093e2b2d5c584d9872b77e31c53c7bb5a833b0b67d16d4",
+    "scripts/pose_study/recipes.py": "baff1862d4aefc3f57b4d601aeab5264de5665f6b2006e74be47f75e808e274f",
+    "scripts/pose_study/scan_drift.py": "af8b2430a3c6d45080e9cad26ccb82d77a30b14486833c85ef95c1480253a600",
+    "scripts/pose_study/scan_sections.py": "d19bbc86a9e5819b7deac78bcbbde8682cce9e7ab605e049a6aee3aca81d03fa",
+    "scripts/pose_study/sequence.py": "18d0cf6fa76c5b0123794d61377570213b54ac7fd04684162217fea54c52ffdb",
+    "scripts/pose_study/stress.py": "fe2f1679b3fc68cad270a5fc96624e61e6634d99e96eac848d5b36bb93384af3",
+    "scripts/pose_study/texel.py": "89d52b6a14d986dec0e3ca83b7ff69e9f80dbdc2a51429616e094e4f38e22bbb",
+    "scripts/pose_study/training/__init__.py": "2ae351cd69bc39b6af99143409a78e22d6a771b1bcc332e1d80f5b349863d589",
+    "scripts/pose_study/training/avatar.py": "b6cbb043065c5f6342b3a83f672e2893782c342a122a192fc74fee8a9a0f89a2",
+    "scripts/pose_study/training/avatar_eval.py": "4df24624986d2aca1d78cf2b199958943e69105be913ba4fce4b907cd5e7097c",
+    "scripts/pose_study/training/camera.py": "73c8b509ff8df16c74adf3c12be58c98cd5ae37a8874fa6b6fcf3acab9881f85",
+    "scripts/pose_study/training/noise.py": "87ba5d5ac6e3d77cd8f9174ea27d8db9a7d663f5fcbe62fdafa9eba611371779",
+    "scripts/pose_study/training/partitions.py": "cf253f8679e3dd4b6193a2cfe9657b2f3bbe5af8a5ad8ca2e7b5110fe7d2c6a7",
+    "scripts/pose_study/training/partners.py": "1da01c6947ae9b6a6d57ebc1ff858efba39245ec790fac859a3cfad4536091eb",
+    "scripts/pose_study/training/prepare.py": "61617f02f410e0abb77ef7327ab2aae9a61a68b8dffc46fea6c1d9a33d90c71f",
+    "scripts/pose_study/training/registration.py": "2c34ca09cfd955356eed73180b9391781d063e12d03c971f6a7ff778621b4d90",
+    "scripts/pose_study/training/teacher.py": "13b55a362bbe117270653207cb34bbd919e4fb9680ec6c91e935f8e1b7816542",
+    "scripts/pose_study/training/train.py": "cbd50935c69bb3efb5ae35074c7a05e8f2db18147acea71a934450aea73c64c7",
+    "scripts/pose_study/validation.py": "065ab6f765bf15fa379f816ebcc072644ed39150df497dd84def086a26f972b2",
+    "scripts/pose_study/workspace.py": "cd65427d2af2347ef0b6814bab1800389c88280f62ff0e6a23e99a163d6e44b2",
+    "scripts/pose_study/reproduce.sh": "ba20e826397cef1271fad0bd14eb57cdfef8472947d3bb1ed124a9205132e6e3",
+    "scripts/gnm_augment.py": "01df209e271395e08ce23ce81dbca5b0d0c76a54fc80f52b891f71600d1ffe2d",
+    "scripts/gnm_benchmark.py": "e1b3160f4e7167b4c68c4a1ea2b3961a0b8fa3b38ce8ab0cd21dee2e85a6ae84",
+    "scripts/gnm_boundary.py": "63c69a0076de3d28fd035f1ef6fcf6a245520fa69fe5b7020c15adc143922ff1",
+    "scripts/gnm_capture_check.py": "4c677dceae1fb9dae2f9dc8fa335217029acb60ce508c0b07a30f222eb074715",
+    "scripts/gnm_coverage.py": "d11f021dda7a3a2b7952f550a52ac78a1b384bf5c3a347e0e1e3221b6e3d879c",
+    "scripts/gnm_datasets.py": "bf8c8300ddf27b7d32569b1d9b2b9a576b937a816f293343928c9cecf2c2b4bd",
+    "scripts/gnm_export.py": "1bab057a9d06bb5c1d4f548bd4e2bf20ead9ccb8e5f40732686b074790ac78d2",
+    "scripts/gnm_features.py": "c1e160a201fd0849e2fc7ee39315c78a2131f67f5e31fd3ee4f8a2eeb34c6fd5",
+    "scripts/gnm_labels.py": "4bfc5c87ba68080225d9ac2d70d5e22956236d9e26c1cb18dcb25d7b01deb47e",
+    "scripts/gnm_landscape.py": "969cbf2cfc28740f3137e064ca457b7f0f516407ea7c8ceba693b8ea5080444f",
+    "scripts/gnm_measure.py": "73610da4021ef47bb104412a3f25551c4e370910e0f035332fda453363cda954",
+    "scripts/gnm_mesh_eval.py": "2158bda2e23b028ecbb83969fe38a2b463bf5d29166546963a5e9a06ef93fe50",
+    "scripts/gnm_model.py": "0b32e05becf2e3dfff04910c250d75942ac8c5fac3d640a46c58e1f3d30747fa",
+    "scripts/gnm_nomo.py": "197b2287d18df22490bc7990eec8c212b0e8a66d905b109b0bf510d16d2bc20c",
+    "scripts/gnm_nomo_scans.py": "b51920d8a387444f3e75264d194d0976bf04ae9faf6d9f7e6d2ddae1abb1b108",
+    "scripts/gnm_observations.py": "52d834740008118bd650f23cad1a96898af74756f145c5946ce7a933e88e883a",
+    "scripts/gnm_paths.py": "069143f2813f2ce57616cf5de943be0c2daac4121040dccebf0c40aeb0ec8189",
+    "scripts/gnm_perspective.py": "0f834cf99410a3d172d29cced321ea64f1af843a1d3cc320044a557774d6de11",
+    "scripts/gnm_photo_fit.py": "db941d14a799a6e693e55c44eb4227896bd3e7c321b6d8e860c230410f4e2d0d",
+    "scripts/gnm_photos.py": "8dd536f3a14251d30a8480b00d721a2b319fa0c9fbba3a9653703f1fa3b07c3d",
+    "scripts/gnm_pipeline.py": "07846c6e9402ead8f619ab7b365bca2aaf9ce8d955529a9924bda5e1c408897c",
+    "scripts/gnm_predict.py": "c08a303059d034bd9c2b7d63c9d902b82c42090b63c3fa95711ae8cef9468040",
+    "scripts/gnm_projection.py": "5008270d62c423dba08c06d42aefcd73ca8d945cf9a6aeabae3797040b6e209c",
+    "scripts/gnm_refine.py": "a0b3508fe8c78cbe7a1ab139ff2b0c7c54993ff4c946af4173cca9f21b8ee72a",
+    "scripts/gnm_retake_eval.py": "c109cfb70bbf7d0c834702c2fbbf9c8b44b798a39ceef91e833c19059fb7a599",
+    "scripts/gnm_simulation.py": "e3072e6198e15df011e02a3fd085f40694797e21023e0a8f0fa61970d289ef6f",
+    "scripts/gnm_solver.py": "af748ebac3e4355c1bdf6b56da709334f09c727262e96e5139dfca370cea4a2f",
+    "scripts/gnm_texel.py": "f60f7580b9f78adf1c88aecc9753eb30f59f4701697d96468f4b12465b8a7034",
+    "scripts/gnm_texel_repeat.py": "9c2837fe8a43e57d42f8bf6d708b5c0c57d25276b5c5a3d259153e58da23f3df",
+    "scripts/gnm_texel_sections.py": "d0107f09cc9b59d1ecf424f4d617a7e6b7f1a4957dfb00abc94d897e43321fa2",
+    "scripts/gnm_train.py": "dd5e00d5290362eed21a34d0a3832d4598b2094033cc55f5bc26885547f8f3c2",
+    "scripts/gnm_weight_check.py": "34d052d848b1d761871b0c54f4f63d7dc65341239a694e700548ab343d52abfd",
+    "scripts/gnm_weights.py": "b1a86a683965f43ee1b2c8357064937bd07fe706a9277a98684b3af854cc3f83"
+  },
+  "recipes": {
+    "aligned-0": {
+      "mode": 0,
+      "seed": 652937,
+      "method": "learned",
+      "epochs": 70,
+      "swap": false
+    },
+    "aligned-1": {
+      "mode": 1,
+      "seed": 652937,
+      "method": "learned",
+      "epochs": 70,
+      "swap": false
+    },
+    "aligned-b-1": {
+      "mode": 1,
+      "seed": 119062,
+      "method": "learned",
+      "epochs": 70,
+      "swap": false
+    },
+    "swap-1": {
+      "mode": 1,
+      "seed": 652937,
+      "method": "learned",
+      "epochs": 70,
+      "swap": true
+    }
+  },
+  "fusion": [
+    {
+      "members": [
+        "aligned-0"
+      ],
+      "aligned_weight": 0.6
+    },
+    {
+      "members": [
+        "aligned-1",
+        "aligned-b-1",
+        "swap-1"
+      ],
+      "aligned_weight": 0.6
+    }
+  ],
+  "log_scale_limits": [
+    0.055,
+    0.095
+  ],
+  "view_log_scale_limits": [
+    0.06,
+    0.1
+  ],
+  "head_tip_limits": [
+    0.45,
+    0.55
+  ],
+  "splits": {
+    "testB": [
+      400,
+      1160
+    ],
+    "testA": [
+      87,
+      1684
+    ],
+    "rgb": [
+      null,
+      22
+    ]
+  },
+  "metrics": {
+    "primary": "testB/height_weight",
+    "sites": [
+      "chest",
+      "waist",
+      "hip"
+    ],
+    "target_pct": 90,
+    "predictions": "measure on the final canonical mesh, cm, no rounding",
+    "pass": "max absolute error <= 3 cm",
+    "large": "max absolute error > 5 cm",
+    "aggregation": "pairs with both meshes and all labels, mean within person first",
+    "failures": "also count any failure as a miss over every completely labelled pair",
+    "mae": "mean of the three absolute errors, in cm",
+    "difference": "candidate minus baseline, percentage points or cm",
+    "bootstrap": {
+      "unit": "person",
+      "seed": 428,
+      "draws": 2000,
+      "quantiles": [
+        0.025,
+        0.975
+      ]
+    },
+    "retakes": "match before filtering, two disjoint pairs, mean absolute change across sites",
+    "diagnostics": "descriptive only, never used for selection or exclusion",
+    "after_fit_strata": {
+      "gap_source": "scan height and a train-only mass regression on labelled dimensions",
+      "stature_gap_cm": 3,
+      "typical_mass_gap_kg": 3,
+      "gap_groups": [
+        "both below 3",
+        "either at least 3"
+      ],
+      "reference_flags": [
+        "arms",
+        "side_pose",
+        "side_gap",
+        "raised",
+        "front_cropped",
+        "side_cropped",
+        "unstable",
+        "shape"
+      ],
+      "estimated_max_abs_q": 0.1,
+      "bmi": [
+        30,
+        35
+      ],
+      "min_people": 10
+    },
+    "paired_diagnostics": [
+      "pass transitions",
+      "count and location of sites over 3 cm",
+      "signed error span over 6 cm",
+      "retake cross-product and same-sign misses"
+    ],
+    "rgb": "deduplicate identical pairs, use pelvis for hip, score complete labels only",
+    "external_height_only": {
+      "NOMO": "camera drift, matched closed sections, and TC² named vs known waist height",
+      "Texel": "Part 1 scanner labels, Part 2 retakes at 170 cm only"
+    }
+  },
+  "matting": {
+    "sha256": "dd92d01d9696352ad5036f7f9a4c8515cb7de552f2580e29b3556cf5b9f04cc5",
+    "long_side": 960,
+    "threshold": 0.35,
+    "guided_radius": 2,
+    "guided_epsilon": 0.005,
+    "resolution_curve": [
+      [
+        320,
+        0.23,
+        0
+      ],
+      [
+        480,
+        0.15,
+        0
+      ],
+      [
+        640,
+        0.15,
+        0
+      ],
+      [
+        960,
+        0.35,
+        1
+      ]
+    ]
+  },
+  "frozen_utc": "2026-12-30T18:10:13.741922+00:00"
+}

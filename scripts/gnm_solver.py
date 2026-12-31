@@ -148,6 +148,13 @@ class Problem:
                 rows.append((name, i, reg, LEVELS[idx] - 0.5, data[idx], sd))
         return rows
 
+    def _project(self, identity, centred, view, region, ys):
+        """Default camera sees the same canonical shape as the tape measurements."""
+        b = self.b
+        return profile_edges(
+            centred, b.jac_v, b.edges[region], ys, view * 2, self.distance
+        )
+
     def residual(self, x):
         b, n = self.b, self.n
         v = b.vertices(x[:n])
@@ -179,9 +186,7 @@ class Problem:
         for name, i, region, rows, target, sigma in self.profile:
             scale = h * (self.apparent[i] + cam[i, 0])
             ys = scale * rows + h * (self.shift[i] + cam[i, 1])
-            keep, widths, dg, slope = profile_edges(
-                centred, b.jac_v, b.edges[region], ys, i * 2, self.distance
-            )
+            keep, widths, dg, slope = self._project(x[:n], centred, i, region, ys)
             diff = widths - scale * target[keep]
             jac = np.zeros((len(diff), self.dim))
             jac[:, :n] = dg
