@@ -365,31 +365,22 @@ export function VoiceRehearsalStage({
             aria-hidden="true"
           >
             {phase === 'front' && (
-              <g stroke="var(--accent-tape)" fill="none" strokeWidth="1.6" strokeLinecap="round" opacity="0.88">
-                {/* Left & right ~30° arm-clearance arcs */}
-                <path d="M138 148 Q126 158 122 172" strokeDasharray="3 3" />
-                <path d="M222 148 Q234 158 238 172" strokeDasharray="3 3" />
+              <g stroke="var(--accent-tape)" fill="none" strokeWidth="1.6" strokeLinecap="round" opacity="0.9">
+                {/* Left & right arm-clearance gaps (arms separated from torso, not a body angle) */}
+                <path d="M148 156 L128 150" strokeDasharray="3 3" />
+                <polygon points="122,148 131,146 129,154" fill="var(--accent-tape)" stroke="none" />
+                <path d="M212 156 L232 150" strokeDasharray="3 3" />
+                <polygon points="238,148 229,146 231,154" fill="var(--accent-tape)" stroke="none" />
                 <text
-                  x="114"
-                  y="168"
-                  textAnchor="end"
-                  fontSize="11"
-                  fontWeight="600"
-                  fill="var(--accent-tape)"
-                  stroke="none"
-                >
-                  30°
-                </text>
-                <text
-                  x="246"
-                  y="168"
+                  x="244"
+                  y="152"
                   textAnchor="start"
                   fontSize="11"
                   fontWeight="600"
                   fill="var(--accent-tape)"
                   stroke="none"
                 >
-                  30°
+                  {lang === 'zh-TW' ? '手臂微張離身' : 'Arms slightly out'}
                 </text>
               </g>
             )}
@@ -512,9 +503,24 @@ export function VoiceRehearsalStage({
         <div className="grid grid-cols-3 gap-1.5 text-[11px]">
           {(
             [
-              { key: 'front', sec: 0.4, cue: 'face_front', label: lang === 'zh-TW' ? '1. 正面 30°' : '1. Front 30°' },
-              { key: 'turn', sec: 6.0, cue: 'turn_side', label: lang === 'zh-TW' ? '2. 轉身 90°' : '2. Turn 90°' },
-              { key: 'side', sec: 9.0, cue: 'all_done', label: lang === 'zh-TW' ? '3. 側面完成' : '3. Side done' },
+              {
+                key: 'front',
+                sec: 0.4,
+                cue: 'face_front',
+                label: lang === 'zh-TW' ? '1. 正面・手微張' : '1. Front · Arms out',
+              },
+              {
+                key: 'turn',
+                sec: 6.0,
+                cue: 'turn_side',
+                label: lang === 'zh-TW' ? '2. 原地轉 90°' : '2. Turn 90°',
+              },
+              {
+                key: 'side',
+                sec: 9.0,
+                cue: 'all_done',
+                label: lang === 'zh-TW' ? '3. 側面・手放鬆' : '3. Side · Arms down',
+              },
             ] as const
           ).map((item) => {
             const active = phase === item.key || (item.key === 'side' && phase === 'done');

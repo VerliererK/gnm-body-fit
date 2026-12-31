@@ -818,14 +818,14 @@ export function CaptureScreen({
                             <div className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
                               {slot === 'front' ? text('front', lang) : text('side', lang)}
                             </div>
-                            <p className="text-[11px] leading-snug" style={{ color: 'var(--ink-tertiary)' }}>
+                            <p className="text-[11px] leading-snug whitespace-pre-line" style={{ color: 'var(--ink-tertiary)' }}>
                               {slot === 'front'
                                 ? lang === 'zh-TW'
-                                  ? '點擊選圖或拖放\n雙臂微張 30°'
-                                  : 'Tap or drop\nArms ~30° out'
+                                  ? '點擊選圖或拖放\n正面站直、雙臂微張離身'
+                                  : 'Tap or drop\nFace front, arms slightly out'
                                 : lang === 'zh-TW'
-                                  ? '點擊選圖或拖放\n轉滿 90° 側身'
-                                  : 'Tap or drop\nFull 90° side'}
+                                  ? '點擊選圖或拖放\n90° 側身、手臂放鬆'
+                                  : 'Tap or drop\n90° side, arms relaxed'}
                             </p>
                           </div>
                         )}
