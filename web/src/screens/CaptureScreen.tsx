@@ -8,17 +8,14 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Moon,
-  Play,
-  RotateCcw,
   ShieldCheck,
   Sun,
   Trash2,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import { CameraModal } from '../components/CameraModal';
 import { MaskEditorModal } from '../components/MaskEditorModal';
+import { VoiceRehearsalStage } from '../components/VoiceRehearsalStage';
 import { errorMessage, flagMessage, text } from '../data/i18n';
 import type { Lang } from '../data/measurements';
 import { cuePlayer } from '../engine/audio';
@@ -36,6 +33,7 @@ import {
 import type { BodyModelData, JobProgress, ThemeMode, ViewPhotoEntry, ViewSlot } from '../engine/types';
 
 export interface CaptureScreenProps {
+  demoModel: BodyModelData | null;
   theme: ThemeMode;
   lang: Lang;
   initialSample?: 'bodym' | 'comfi' | null;
@@ -80,209 +78,8 @@ function SilhouetteThumb({ entry, dark }: { entry: ViewPhotoEntry; dark: boolean
   return <canvas ref={ref} className="w-full h-full object-contain" />;
 }
 
-/** Inline 12-second voice & turn rehearsal embedded naturally inside the selfie preparation step. */
-function InlineRehearsalCard({
-  lang,
-  voiceEnabled,
-  onToggleVoice,
-}: {
-  lang: Lang;
-  voiceEnabled: boolean;
-  onToggleVoice: () => void;
-}) {
-  const [running, setRunning] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const lastCueRef = useRef('');
-  const voiceRef = useRef(voiceEnabled);
-  voiceRef.current = voiceEnabled;
-
-  useEffect(() => {
-    return () => {
-      cuePlayer.stopSpeech();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!running) return;
-    const start = performance.now() - elapsed * 1000;
-    let raf = 0;
-
-    const triggerOnce = (key: string, fn: () => void) => {
-      if (lastCueRef.current === key) return;
-      lastCueRef.current = key;
-      if (voiceRef.current) fn();
-    };
-
-    const tick = (now: number) => {
-      const sec = Math.min(12, (now - start) / 1000);
-      setElapsed(sec);
-
-      if (sec < 0.3) {
-        triggerOnce('start', () => {
-          cuePlayer.playChime('tick');
-          void cuePlayer.speak('face_front', lang, true);
-        });
-      } else if (sec >= 3.0 && sec < 4.0) {
-        triggerOnce('c3', () => cuePlayer.playChime('tick'));
-      } else if (sec >= 4.0 && sec < 5.0) {
-        triggerOnce('c2', () => cuePlayer.playChime('tick'));
-      } else if (sec >= 5.0 && sec < 6.0) {
-        triggerOnce('turn', () => {
-          cuePlayer.playChime('turn');
-          void cuePlayer.speak('turn_side', lang, true);
-        });
-      } else if (sec >= 9.0 && sec < 10.0) {
-        triggerOnce('s3', () => cuePlayer.playChime('tick'));
-      } else if (sec >= 10.0 && sec < 11.0) {
-        triggerOnce('s2', () => cuePlayer.playChime('tick'));
-      } else if (sec >= 11.4) {
-        triggerOnce('done', () => {
-          cuePlayer.playChime('done');
-          void cuePlayer.speak('all_done', lang, true);
-        });
-      }
-
-      if (sec < 12) raf = requestAnimationFrame(tick);
-      else setRunning(false);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, lang]);
-
-  const phase: 'front' | 'turn' | 'side' | 'done' =
-    elapsed < 5 ? 'front' : elapsed < 7.2 ? 'turn' : elapsed < 11.5 ? 'side' : 'done';
-  const rotationDeg = elapsed < 5 ? 0 : elapsed < 7 ? ((elapsed - 5) / 2) * 90 : 90;
-
-  const phaseCopy = {
-    front: {
-      'zh-TW': '先面向鏡頭站穩，雙手微微張開約 30°',
-      en: 'Face the camera, arms relaxed ~30° out',
-    },
-    turn: {
-      'zh-TW': '聽到提示音與語音後，原地轉身 90°',
-      en: 'At the chime & voice prompt, turn 90° in place',
-    },
-    side: {
-      'zh-TW': '側面雙腳前後對齊、雙臂放鬆、平視前方',
-      en: 'Align feet, relax arms, look straight ahead',
-    },
-    done: {
-      'zh-TW': '兩張拍完！這就是等一下的拍攝節奏',
-      en: 'Done! That is the exact capture rhythm',
-    },
-  }[phase][lang];
-
-  const handlePlay = () => {
-    cuePlayer.stopSpeech();
-    lastCueRef.current = '';
-    setElapsed(0);
-    setRunning(true);
-  };
-
-  return (
-    <div
-      className="rounded-2xl border p-4 sm:p-5 space-y-4"
-      style={{ background: 'var(--surface)', borderColor: 'var(--border-hairline)' }}
-    >
-      {/* Top-down Footprint Rotation Stage */}
-      <div
-        className="rounded-xl py-4 px-3 flex flex-col items-center justify-center gap-2.5 border"
-        style={{ background: 'var(--bg-stage)', borderColor: 'var(--border-hairline)' }}
-      >
-        <svg viewBox="0 0 220 124" className="w-48 h-28">
-          <line x1="110" y1="12" x2="110" y2="100" stroke="var(--border-strong)" strokeDasharray="4 4" />
-          <line x1="42" y1="56" x2="178" y2="56" stroke="var(--border-strong)" strokeDasharray="4 4" />
-          <text x="110" y="118" textAnchor="middle" fontSize="11" fill="var(--ink-tertiary)">
-            {lang === 'zh-TW' ? '▲ 手機放腰部高度 · 距離 3–4 m' : '▲ Phone at waist height · 3–4 m'}
-          </text>
-          <g transform={`translate(110, 56) rotate(${rotationDeg})`}>
-            <ellipse
-              cx="0"
-              cy="0"
-              rx="34"
-              ry="12"
-              fill="var(--accent-tape-soft)"
-              stroke="var(--accent-tape)"
-              strokeWidth="2"
-            />
-            <circle cx="0" cy="0" r="8.5" fill="var(--accent-tape)" />
-            <polygon points="0,15 -5,8 5,8" fill="var(--accent-tape)" />
-          </g>
-        </svg>
-
-        <div className="text-center space-y-0.5">
-          <div className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
-            {phaseCopy}
-          </div>
-          <div className="text-xs tnum" style={{ color: 'var(--ink-tertiary)' }}>
-            {running || elapsed > 0
-              ? `${elapsed.toFixed(1)}s / 12.0s · ${Math.round(rotationDeg)}°`
-              : lang === 'zh-TW'
-                ? '點下方即可試聽台灣腔自然語音與 12 秒轉身示範'
-                : 'Tap below to hear the natural voice & 12s turn preview'}
-          </div>
-        </div>
-      </div>
-
-      {/* Slim progress track */}
-      <div className="h-1 w-full rounded-full overflow-hidden" style={{ background: 'var(--surface-muted)' }}>
-        <div
-          className="h-full transition-[width] duration-75"
-          style={{ width: `${(elapsed / 12) * 100}%`, background: 'var(--accent-tape)' }}
-        />
-      </div>
-
-      {/* Controls: Play rehearsal + Voice toggle */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={handlePlay}
-          className="h-9 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition hover:opacity-80 cursor-pointer"
-          style={{
-            background: 'var(--bg-stage)',
-            borderColor: 'var(--border-hairline)',
-            color: 'var(--ink-primary)',
-          }}
-        >
-          {running ? (
-            <RotateCcw className="w-3.5 h-3.5" style={{ color: 'var(--accent-tape)' }} />
-          ) : (
-            <Play className="w-3.5 h-3.5" style={{ color: 'var(--accent-tape)' }} />
-          )}
-          <span>
-            {running
-              ? lang === 'zh-TW'
-                ? '重播 12 秒示範'
-                : 'Replay 12s demo'
-              : lang === 'zh-TW'
-                ? '試聽語音＆12 秒示範'
-                : 'Play voice & 12s demo'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (voiceEnabled) cuePlayer.stopSpeech();
-            onToggleVoice();
-          }}
-          className="h-9 px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
-          style={{
-            borderColor: voiceEnabled ? 'transparent' : 'var(--border-hairline)',
-            background: voiceEnabled ? 'var(--accent-tape-soft)' : 'transparent',
-            color: voiceEnabled ? 'var(--accent-tape)' : 'var(--ink-secondary)',
-          }}
-        >
-          {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          <span>{lang === 'zh-TW' ? (voiceEnabled ? '語音開啟' : '已靜音') : voiceEnabled ? 'Voice on' : 'Muted'}</span>
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function CaptureScreen({
+  demoModel,
   theme,
   lang,
   initialSample = null,
@@ -897,7 +694,9 @@ export function CaptureScreen({
                 </p>
               </div>
 
-              <InlineRehearsalCard
+              <VoiceRehearsalStage
+                demoModel={demoModel}
+                theme={theme}
                 lang={lang}
                 voiceEnabled={voiceEnabled}
                 onToggleVoice={() => setVoiceEnabled((v) => !v)}

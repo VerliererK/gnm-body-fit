@@ -129,6 +129,7 @@ export function App() {
 
       {screen === 'capture' && (
         <CaptureScreen
+          demoModel={demoModel}
           theme={theme}
           lang={lang}
           initialSample={captureInitialSample}

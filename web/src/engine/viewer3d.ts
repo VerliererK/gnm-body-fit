@@ -577,6 +577,17 @@ export class Body3DEngine {
     this.animateTo(p);
   }
 
+  /** Direct frame-accurate camera positioning for scripted 3D animations (e.g. voice rehearsal). */
+  setCameraImmediate(yaw: number, pitch = 0.04, zoom = 1.0, targetY = 0.5): void {
+    this.stopAutoSpin();
+    this.animTo = null;
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.zoom = zoom;
+    this.targetY = targetY;
+    this.render();
+  }
+
   private animateTo(target: { yaw: number; pitch: number; zoom: number; targetY: number }): void {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
@@ -690,7 +701,9 @@ export class Body3DEngine {
     this.assets.body.draw();
 
     // Draw context + active tapes with zero clutter
-    if (this.activeKey === 'main') {
+    if (this.activeKey === 'none') {
+      // Clean sculptural mannequin only (used in 3D posture rehearsal)
+    } else if (this.activeKey === 'main') {
       for (const k of ['chest', 'waist', 'hip']) {
         this.assets[k]?.draw(pal.tapeActive);
       }

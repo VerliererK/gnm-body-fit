@@ -66,13 +66,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Skip Range requests (e.g. MP4 streaming) so Cache Storage never rejects HTTP 206 responses
+  if (req.headers.has('range')) return;
+
   // Cache-first for hashed assets, audio clips, and static resources
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(req);
       if (cached) return cached;
       const resp = await fetch(req);
-      if (resp.ok && resp.type === 'basic') {
+      if (resp.status === 200 && resp.type === 'basic') {
         cache.put(req, resp.clone()).catch(() => {});
       }
       return resp;
