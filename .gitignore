@@ -20,6 +20,8 @@ htmlcov/
 Thumbs.db
 node_modules/
 /wasm/target/
+/web/dist/
+/web/public/engine/
 
 # Private inputs, generated fits, evaluation reports and upstream downloads
 /outputs/
