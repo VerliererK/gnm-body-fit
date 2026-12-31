@@ -33,24 +33,24 @@ function easeInOutCubic(t: number): number {
 }
 
 function getPhase(sec: number): RehearsalPhase {
-  if (sec < 5.0) return 'front';
-  if (sec < 7.2) return 'turn';
+  if (sec < 4.2) return 'front';
+  if (sec < 6.4) return 'turn';
   if (sec < 11.4) return 'side';
   return 'done';
 }
 
 function getRotationRad(sec: number): number {
-  if (sec < 5.0) {
+  if (sec < 4.0) {
     // Subtle natural breathing sway on front view
     return Math.sin(sec * 1.1) * 0.04;
   }
-  if (sec < 7.0) {
-    const t = easeInOutCubic((sec - 5.0) / 2.0);
-    // Rotate +90° so the mannequin smoothly turns to face RIGHT, matching the → gaze cue
+  if (sec < 6.2) {
+    const t = easeInOutCubic((sec - 4.0) / 2.2);
+    // Rotate +90° so the mannequin smoothly turns to face RIGHT, matching the MUSE clip & → gaze cue
     return t * (Math.PI / 2);
   }
   // Hold crisp 90-degree right-facing side profile
-  return Math.PI / 2 + Math.sin((sec - 7.0) * 0.9) * 0.025;
+  return Math.PI / 2 + Math.sin((sec - 6.2) * 0.9) * 0.025;
 }
 
 export function VoiceRehearsalStage({
@@ -97,15 +97,15 @@ export function VoiceRehearsalStage({
     engineRef.current?.setTheme(theme);
   }, [theme]);
 
-  // Keep 3D mannequin rotation or optional silent video synced with elapsed timeline
+  // Keep 3D mannequin rotation or silent MUSE video synced with elapsed timeline
   useEffect(() => {
     if (activeVideoUrl) {
       const video = videoRef.current;
       if (video && video.readyState >= 1) {
         const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : TOTAL_SEC;
-        const targetTime = Math.min(dur - 0.05, (elapsed / TOTAL_SEC) * dur);
+        const targetTime = Math.min(dur - 0.05, Math.max(0.05, (elapsed / TOTAL_SEC) * dur));
         if (!running || Math.abs(video.currentTime - targetTime) > 0.35) {
-          video.currentTime = Math.max(0, targetTime);
+          video.currentTime = targetTime;
         }
       }
       return;
@@ -113,7 +113,7 @@ export function VoiceRehearsalStage({
     engineRef.current?.setCameraImmediate(getRotationRad(elapsed), 0.06, 0.96, 0.5);
   }, [elapsed, activeVideoUrl, running]);
 
-  // Play / pause optional silent video in lockstep with timeline state
+  // Play / pause silent video in lockstep with timeline state
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !activeVideoUrl) return;
@@ -156,7 +156,7 @@ export function VoiceRehearsalStage({
       // Update live speaking pulse indicator matching clip durations
       const isVoiceActive =
         voiceRef.current &&
-        ((sec >= 0.05 && sec <= 3.7) || (sec >= 5.05 && sec <= 10.6) || (sec >= 11.4 && sec <= 12.0));
+        ((sec >= 0.05 && sec <= 3.5) || (sec >= 4.3 && sec <= 9.8) || (sec >= 11.4 && sec <= 12.0));
       setSpeaking(isVoiceActive);
 
       if (sec < 0.35) {
@@ -166,15 +166,15 @@ export function VoiceRehearsalStage({
             void cuePlayer.speak('face_front', lang, true);
           }
         });
-      } else if (sec >= 3.0 && sec < 4.0) {
-        triggerOnce('c3', () => {
-          if (voiceRef.current) cuePlayer.playChime('tick');
-        });
-      } else if (sec >= 4.0 && sec < 5.0) {
+      } else if (sec >= 2.2 && sec < 3.2) {
         triggerOnce('c2', () => {
           if (voiceRef.current) cuePlayer.playChime('tick');
         });
-      } else if (sec >= 5.0 && sec < 6.0) {
+      } else if (sec >= 3.2 && sec < 4.2) {
+        triggerOnce('c1', () => {
+          if (voiceRef.current) cuePlayer.playChime('tick');
+        });
+      } else if (sec >= 4.2 && sec < 5.2) {
         triggerOnce('turn', () => {
           flashShutter();
           if (voiceRef.current) {
@@ -185,12 +185,12 @@ export function VoiceRehearsalStage({
             }, 140);
           }
         });
-      } else if (sec >= 9.0 && sec < 10.0) {
-        triggerOnce('s3', () => {
+      } else if (sec >= 9.4 && sec < 10.4) {
+        triggerOnce('s2', () => {
           if (voiceRef.current) cuePlayer.playChime('tick');
         });
-      } else if (sec >= 10.0 && sec < 11.0) {
-        triggerOnce('s2', () => {
+      } else if (sec >= 10.4 && sec < 11.4) {
+        triggerOnce('s1', () => {
           if (voiceRef.current) cuePlayer.playChime('tick');
         });
       } else if (sec >= 11.4) {
@@ -216,8 +216,8 @@ export function VoiceRehearsalStage({
   const turnDeg = Math.round(Math.min(90, Math.max(0, (Math.abs(getRotationRad(elapsed)) * 180) / Math.PI)));
 
   const countdownNum =
-    running && elapsed >= 2.0 && elapsed < 5.0
-      ? Math.ceil(5.0 - elapsed)
+    running && elapsed >= 1.2 && elapsed < 4.2
+      ? Math.ceil(4.2 - elapsed)
       : running && elapsed >= 8.4 && elapsed < 11.4
         ? Math.ceil(11.4 - elapsed)
         : null;
@@ -344,8 +344,13 @@ export function VoiceRehearsalStage({
             muted
             playsInline
             preload="auto"
+            onLoadedMetadata={(e) => {
+              const v = e.currentTarget;
+              if (v.currentTime < 0.05) v.currentTime = 0.05;
+            }}
             onError={() => setVideoFailed(true)}
-            className="relative z-10 w-full h-full object-contain pointer-events-none"
+            className="relative z-10 w-full h-full object-cover object-center pointer-events-none"
+            style={theme === 'dark' ? { filter: 'brightness(0.92) contrast(1.03)' } : undefined}
           />
         ) : (
           demoModel && (
@@ -505,19 +510,19 @@ export function VoiceRehearsalStage({
             [
               {
                 key: 'front',
-                sec: 0.4,
+                sec: 0.5,
                 cue: 'face_front',
                 label: lang === 'zh-TW' ? '1. 正面・手微張' : '1. Front · Arms out',
               },
               {
                 key: 'turn',
-                sec: 6.0,
+                sec: 5.0,
                 cue: 'turn_side',
                 label: lang === 'zh-TW' ? '2. 原地轉 90°' : '2. Turn 90°',
               },
               {
                 key: 'side',
-                sec: 9.0,
+                sec: 8.5,
                 cue: 'all_done',
                 label: lang === 'zh-TW' ? '3. 側面・手放鬆' : '3. Side · Arms down',
               },
