@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronUp, Moon, Ruler, Share2, Sun, X } from 'lucide-react';
 import { BodyStage3D } from '../components/BodyStage3D';
 import { OverlayCanvas } from '../components/OverlayCanvas';
@@ -12,7 +12,8 @@ import {
   type Phase1Tab,
   type Unit,
 } from '../data/measurements';
-import type { BodyModelData, ThemeMode, TorsoRow } from '../engine/types';
+import type { BodyModelData, ThemeMode } from '../engine/types';
+import { resolveTorsoSlice } from '../engine/viewer3d';
 
 export interface ExplorerScreenProps {
   model: BodyModelData;
@@ -56,7 +57,15 @@ export function ExplorerScreen({
     return Math.round(Math.max(model.bounds_cm[0], Math.min(model.bounds_cm[1], w)) * 10) / 10;
   }, [model]);
   const [sliceHeightCm, setSliceHeightCm] = useState<number>(defaultSliceCm);
-  const [sliceRow, setSliceRow] = useState<TorsoRow | null>(null);
+
+  useEffect(() => {
+    setSliceHeightCm(defaultSliceCm);
+  }, [defaultSliceCm]);
+
+  const sliceRow = useMemo(
+    () => (rulerOpen ? resolveTorsoSlice(model, sliceHeightCm) : null),
+    [model, rulerOpen, sliceHeightCm],
+  );
 
   const [camCmd, setCamCmd] = useState<{
     id: number;
@@ -192,8 +201,8 @@ export function ExplorerScreen({
             unit={unit}
             activeKey={activeKey}
             sliceHeightCm={rulerOpen ? sliceHeightCm : null}
+            sliceRow={sliceRow}
             cameraCommand={camCmd}
-            onSliceComputed={setSliceRow}
           />
         ) : (
           <OverlayCanvas

@@ -64,7 +64,7 @@ export function OfflineModal({
   if (!open) return null;
 
   const handleDownload = async () => {
-    if (!status || !status.missingKeys.length) return;
+    if (!status || status.ready) return;
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -160,9 +160,13 @@ export function OfflineModal({
             ) : status?.available ? (
               <>
                 <p className="leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                  {lang === 'zh-TW'
-                    ? `建議在 Wi-Fi 下預先下載公開 AI 模型（剩餘約 ${formatBytes(status.remainingBytes)}，7 MiB 分段驗證，支援中斷續傳），完成後即可完全斷網使用。`
-                    : `Download public models over Wi-Fi (~${formatBytes(status.remainingBytes)} remaining, 7 MiB SHA-256 resumable chunks) for full offline modeling.`}
+                  {status.remainingBytes > 0
+                    ? lang === 'zh-TW'
+                      ? `建議在 Wi-Fi 下預先下載公開 AI 模型與離線檔案（剩餘約 ${formatBytes(status.remainingBytes)}，7 MiB 分段驗證，支援中斷續傳），完成後即可完全斷網使用。`
+                      : `Download public models and offline shell over Wi-Fi (~${formatBytes(status.remainingBytes)} remaining, 7 MiB SHA-256 resumable chunks) for full offline modeling.`
+                    : lang === 'zh-TW'
+                      ? 'AI 模型已驗證完成，尚需補齊應用程式離線殼層檔案才能在斷網時重新開啟。'
+                      : 'AI models are verified, but offline app shell files still need to be cached for offline startup.'}
                 </p>
 
                 {progress && (

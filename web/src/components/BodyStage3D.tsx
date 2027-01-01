@@ -16,6 +16,7 @@ export interface BodyStage3DProps {
   unit: Unit;
   activeKey: string;
   sliceHeightCm?: number | null;
+  sliceRow?: TorsoRow | null;
   autoSpin?: boolean;
   cameraCommand?: { id: number; angle?: 'front' | 'angle' | 'side' | 'back'; preset?: CameraPresetId } | null;
   onSliceComputed?: (row: TorsoRow | null) => void;
@@ -30,6 +31,7 @@ export function BodyStage3D({
   unit,
   activeKey,
   sliceHeightCm,
+  sliceRow,
   autoSpin = false,
   cameraCommand,
   onSliceComputed,
@@ -62,8 +64,12 @@ export function BodyStage3D({
   useEffect(() => {
     if (model && engineRef.current) {
       engineRef.current.load(model);
-      const def = MEASUREMENT_BY_ID[activeKey];
-      engineRef.current.setActive(activeKey, false, def?.defaultCameraPreset);
+      if (activeKey === 'slice' && sliceRow) {
+        engineRef.current.setSliceRow(sliceRow);
+      } else {
+        const def = MEASUREMENT_BY_ID[activeKey];
+        engineRef.current.setActive(activeKey, false, def?.defaultCameraPreset);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model]);
@@ -74,15 +80,19 @@ export function BodyStage3D({
 
   useEffect(() => {
     if (!engineRef.current || !model) return;
-    if (activeKey === 'slice' && sliceHeightCm != null) {
-      const row = engineRef.current.setSliceLevel(sliceHeightCm);
-      onSliceComputed?.(row);
+    if (activeKey === 'slice') {
+      if (sliceRow) {
+        engineRef.current.setSliceRow(sliceRow);
+      } else if (sliceHeightCm != null) {
+        const row = engineRef.current.setSliceLevel(sliceHeightCm);
+        onSliceComputed?.(row);
+      }
     } else {
       const def = MEASUREMENT_BY_ID[activeKey];
       engineRef.current.setActive(activeKey, true, def?.defaultCameraPreset);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, sliceHeightCm]);
+  }, [activeKey, sliceHeightCm, sliceRow]);
 
   useEffect(() => {
     if (!cameraCommand || !engineRef.current) return;

@@ -126,19 +126,161 @@ export function errorMessage(code: string, lang: Lang): string {
   return entry ? entry[lang] : lang === 'zh-TW' ? '推論執行發生錯誤，請重試。' : 'Inference error. Please retry.';
 }
 
+export const ALL_SOLVER_WARNING_FLAGS = [
+  'small',
+  'cropped',
+  'edges',
+  'multiple',
+  'arms',
+  'raised',
+  'stance',
+  'side_pose',
+  'side_gap',
+  'order',
+  'alignment',
+  'shape',
+  'unstable',
+  'residual',
+  'limit',
+  'height',
+  'weight',
+  'conflict',
+] as const;
+
 const FLAG_MESSAGES: Record<string, { 'zh-TW': string; en: string }> = {
-  cropped: { 'zh-TW': '人物靠近上下邊緣，請確認頭頂與腳底完整入鏡。', en: 'Subject is close to top/bottom edge. Check head and feet.' },
-  edges: { 'zh-TW': '人物靠近左右邊緣，建議保留留白。', en: 'Subject is close to left/right edges.' },
-  arms: { 'zh-TW': '正面手臂貼近腰部，建議雙臂微張約 25–35°。', en: 'Front arms are close to waist. Hold arms out ~25–35°.' },
-  raised: { 'zh-TW': '正面手臂舉得偏高，自然微張即可。', en: 'Arms appear raised too high.' },
-  stance: { 'zh-TW': '雙腳站距偏寬或偏窄，自然與髖同寬即可。', en: 'Stance width looks unusual; stand hip-width apart.' },
-  side_pose: { 'zh-TW': '側面站姿或轉身角度可能未滿 90°。', en: 'Side pose may not be turned a full 90°.' },
-  side_gap: { 'zh-TW': '側面手臂或衣物輪廓有空隙，建議在剪影檢查確認。', en: 'Gap detected in side silhouette; verify in mask editor.' },
-  tilt_up: { 'zh-TW': '鏡頭似乎偏仰拍，建議固定在腰部高度保持水平。', en: 'Camera appears tilted upward; keep phone level at waist height.' },
-  tilt_down: { 'zh-TW': '鏡頭似乎偏俯拍，建議降低至腰部高度保持水平。', en: 'Camera appears tilted downward; lower phone to waist height.' },
-  residual: { 'zh-TW': '輪廓殘差偏高，重要尺寸建議用皮尺複核。', en: 'Outline residual is elevated; double-check key dimensions.' },
+  // All 18 WASM solver warning flags (wasm/mesh.mjs)
+  small: {
+    'zh-TW': '人物偏小，請靠近一點，或選用解析度較高的原圖。',
+    en: 'Subject looks small. Move closer or choose a higher-resolution original.',
+  },
+  cropped: {
+    'zh-TW': '頭頂或腳底碰到邊緣。請退後半步，上下各留約一成空間。',
+    en: 'Head or feet touch the frame edge. Step back and leave ~10% margin top and bottom.',
+  },
+  edges: {
+    'zh-TW': '輪廓碰到畫面側邊。請在兩側留白，讓雙手與指尖完整入鏡。',
+    en: 'Outline reaches the side edge. Leave margin on both sides so hands stay visible.',
+  },
+  multiple: {
+    'zh-TW': '偵測到另一個大區塊，請確認只有一人，且剪影未連到背景。',
+    en: 'Another large region was detected. Ensure only one person is in frame and masks are clean.',
+  },
+  arms: {
+    'zh-TW': '腰側和手臂可能重疊。請將雙臂向外張開微離身體，讓腰側露出空隙。',
+    en: 'Arms may overlap the waist. Hold arms slightly away from the torso to leave a clear gap.',
+  },
+  raised: {
+    'zh-TW': '雙手舉得偏高，請放低至腰線以下，雙臂自然微張即可。',
+    en: 'Hands appear raised too high. Lower them below the waist with arms slightly out.',
+  },
+  stance: {
+    'zh-TW': '小腿之間看不到空隙，請讓雙腳自然分開約與髖同寬。',
+    en: 'No clear gap between the legs. Stand naturally with feet hip-width apart.',
+  },
+  side_pose: {
+    'zh-TW': '側面輪廓偏寬，請確認肩膀與髖部一起轉滿 90°。',
+    en: 'Side outline looks broad. Ensure shoulders and hips turned a full 90° together.',
+  },
+  side_gap: {
+    'zh-TW': '側面出現多重輪廓，請前後對齊雙腳、手臂自然垂放身側。',
+    en: 'Multiple outlines detected in side view. Align feet and relax arms along your sides.',
+  },
+  order: {
+    'zh-TW': '請核對正面與側面照片是否放反。',
+    en: 'Check whether the front and side photos are reversed.',
+  },
+  alignment: {
+    'zh-TW': '側面小腿輪廓偏寬，請確認雙腳未前後錯開且已轉滿 90°。',
+    en: 'Lower legs look wide from the side. Check that feet align and the turn is a full 90°.',
+  },
+  shape: {
+    'zh-TW': '輪廓與訓練資料差異較大，建議改穿合身衣物、確認正側面角度並於輪廓對照／遮罩編輯器複核剪影。',
+    en: 'This outline differs from training data. Check fitted clothing, camera angle, and inspect masks in Overlay or Mask Editor.',
+  },
+  unstable: {
+    'zh-TW': '校正模型的估計差距較大，建議先檢查正側面剪影是否有殘缺，或重新拍攝並以皮尺複核關鍵圍度。',
+    en: 'Calibration models disagree. Inspect front/side silhouettes for gaps or retake the photos and verify key girths with a tape.',
+  },
+  residual: {
+    'zh-TW': '3D 模型與照片軀幹輪廓差距偏大，請核對身高、姿勢與剪影。',
+    en: 'Fitted mesh differs from torso outlines. Check height, posture, and silhouettes.',
+  },
+  limit: {
+    'zh-TW': '估算結果接近模型可表達範圍，重要尺寸建議用皮尺複核。',
+    en: 'Shape is near the model range limits. Double-check key dimensions with a tape.',
+  },
+  height: {
+    'zh-TW': '這個身高在訓練資料中較少見，請確認輸入值與單位（cm）。',
+    en: 'This height is uncommon in training data. Double-check the entered value and unit.',
+  },
+  weight: {
+    'zh-TW': '這組身高與體重組合較少見，請核對輸入數值與單位（kg）。',
+    en: 'This height and weight combination is uncommon. Verify entered values and units.',
+  },
+  conflict: {
+    'zh-TW': '部分圍度與照片預測出現落差，建議檢查身高體重與剪影，必要時重新拍攝並用皮尺複核。',
+    en: 'Some girths conflict with photo predictions. Check height/weight and masks, or retake photos and verify with a tape.',
+  },
+  // Photo framing, coverage, lighting, and combined camera tilt warnings
+  head: {
+    'zh-TW': '剪影可能少了頭頂。請在遮罩編輯器對照原圖補回，若原圖已裁切請重拍這張。',
+    en: 'The crown of the head may be missing. Restore visible parts in Mask Editor or retake if cropped.',
+  },
+  feet: {
+    'zh-TW': '剪影可能少了腳底。請確認腳跟與腳尖完整，若原圖已裁切請重拍這張。',
+    en: 'Heels or toes may be missing. Restore in Mask Editor or retake if cropped.',
+  },
+  tilt_high: {
+    'zh-TW': '輪廓可能受俯拍影響。若鏡頭由上往下拍，請降至腰部高度保持水平重拍。',
+    en: 'Outline may be affected by downward tilt. Lower the camera to waist height and keep it level.',
+  },
+  tilt_low: {
+    'zh-TW': '輪廓可能受仰拍影響。若鏡頭由下往上拍，請升至腰部高度保持水平重拍。',
+    en: 'Outline may be affected by upward tilt. Raise the camera to waist height and keep it level.',
+  },
+  tilt_down: {
+    'zh-TW': '輪廓可能受俯拍影響。若鏡頭由上往下拍，請降至腰部高度保持水平重拍。',
+    en: 'Outline may be affected by downward tilt. Lower the camera to waist height and keep it level.',
+  },
+  tilt_up: {
+    'zh-TW': '輪廓可能受仰拍影響。若鏡頭由下往上拍，請升至腰部高度保持水平重拍。',
+    en: 'Outline may be affected by upward tilt. Raise the camera to waist height and keep it level.',
+  },
+  dark: {
+    'zh-TW': '畫面偏暗，請確認鏡頭未受遮擋並均勻補光。',
+    en: 'Frame is too dark. Ensure even lighting and retake.',
+  },
+  bright: {
+    'zh-TW': '畫面過亮曝光，請避開直射鏡頭的強光。',
+    en: 'Frame is too bright. Avoid direct backlight into the lens.',
+  },
+  flat: {
+    'zh-TW': '背景與衣物反差過低，看不清輪廓，請換對比較明顯的背景。',
+    en: 'Low contrast between clothes and background. Try a more contrasting backdrop.',
+  },
+  frontOnly: {
+    'zh-TW': '這張看起來像側面照，請改用面向鏡頭的正面照。',
+    en: 'This looks like a side view. Replace with a front-facing photo.',
+  },
+  sideOnly: {
+    'zh-TW': '這張看起來像正面照，請改用轉滿 90° 的側面照。',
+    en: 'This looks like a front view. Replace with a 90° side photo.',
+  },
 };
 
 export function flagMessage(code: string, lang: Lang): string | null {
+  const prefixed = /^(front|side)_(head|feet|dark|bright|flat)$/.exec(code);
+  if (prefixed) {
+    const slotLabel =
+      prefixed[1] === 'front'
+        ? lang === 'zh-TW'
+          ? '正面'
+          : 'Front'
+        : lang === 'zh-TW'
+          ? '側面'
+          : 'Side';
+    const base = FLAG_MESSAGES[prefixed[2]!]?.[lang];
+    return base ? `${slotLabel} · ${base}` : null;
+  }
   return FLAG_MESSAGES[code]?.[lang] ?? null;
 }

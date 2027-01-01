@@ -21,6 +21,7 @@ import type { Lang } from '../data/measurements';
 import { cuePlayer } from '../engine/audio';
 import {
   closeEngineWorkers,
+  computeCombinedTiltWarning,
   decodeImageFile,
   inspectPhotoCanvas,
   isEnvironmentSupported,
@@ -43,6 +44,22 @@ export interface CaptureScreenProps {
 }
 
 type WizardStep = 'basics' | 'method' | 'selfie-prep' | 'photos';
+
+function collectViewIssues(slot: ViewSlot, entry: ViewPhotoEntry): string[] {
+  const p = entry.profile;
+  if (p.direction && p.direction !== slot) {
+    return [
+      ...(entry.lighting ? [entry.lighting] : []),
+      ...p.flags.filter((k) => ['small', 'cropped', 'edges', 'multiple'].includes(k)),
+      `${slot}Only`,
+    ];
+  }
+  return [
+    ...(entry.lighting ? [entry.lighting] : []),
+    ...(p.review?.coverage ?? []),
+    ...p.flags,
+  ];
+}
 
 function SilhouetteThumb({ entry, dark }: { entry: ViewPhotoEntry; dark: boolean }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -107,6 +124,42 @@ export function CaptureScreen({
   const sideInputRef = useRef<HTMLInputElement | null>(null);
   const autoSampleRan = useRef(false);
 
+  // Per-operation cancellation guard: invalidates stale fetches, workers, progress, and navigation
+  const opIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const viewsRef = useRef(views);
+  viewsRef.current = views;
+
+  const isActive = (opId: number, signal?: AbortSignal) =>
+    opIdRef.current === opId && !signal?.aborted;
+
+  const beginOperation = () => {
+    opIdRef.current += 1;
+    abortRef.current?.abort();
+    closeEngineWorkers();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    return { opId: opIdRef.current, signal: ctrl.signal };
+  };
+
+  const cancelOperation = () => {
+    opIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    closeEngineWorkers();
+    setBusyTitle(null);
+    setBusyProgress(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      opIdRef.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
+      closeEngineWorkers();
+    };
+  }, []);
+
   const supported = isEnvironmentSupported();
   const simd = isSimdSupported();
   const canUseCamera = Boolean(simd && typeof navigator.mediaDevices?.getUserMedia === 'function');
@@ -121,26 +174,48 @@ export function CaptureScreen({
   const updateViewsAndCheck = async (
     next: { front?: ViewPhotoEntry; side?: ViewPhotoEntry },
     srcSample: 'bodym' | 'comfi' | null,
-  ) => {
+    opId?: number,
+    signal?: AbortSignal,
+  ): Promise<boolean> => {
+    const activeOp = opId ?? beginOperation().opId;
+    if (!isActive(activeOp, signal)) return false;
     setViews(next);
     setSampleKey(srcSample);
     setPairError(null);
     setPairFlags([]);
     if (next.front && next.side) {
       try {
-        const obs = await observePhotoPair(next.front, next.side);
-        setPairFlags(obs.flags);
+        const [obs, tiltFlag] = await Promise.all([
+          observePhotoPair(next.front, next.side),
+          computeCombinedTiltWarning(next.front.profile.review?.tilt, next.side.profile.review?.tilt),
+        ]);
+        if (!isActive(activeOp, signal)) return false;
+        const singleFlags = new Set([
+          ...next.front.profile.flags,
+          ...next.side.profile.flags,
+        ]);
+        const mergedFlags = obs.flags.filter((f) => !singleFlags.has(f));
+        if (tiltFlag) mergedFlags.push(tiltFlag);
+        setPairFlags(mergedFlags);
+        return true;
       } catch (err) {
-        setPairError((err as { code?: string }).code ?? 'runtime');
+        if (!isActive(activeOp, signal)) return false;
+        const code = (err as { code?: string }).code ?? 'runtime';
+        if (code !== 'cancelled') setPairError(code);
+        return false;
       }
     }
+    return true;
   };
 
-  const processCanvases = async (
+  const runProcessCanvases = async (
+    opId: number,
+    signal: AbortSignal,
     inputs: Partial<Record<ViewSlot, HTMLCanvasElement>>,
     srcSample: 'bodym' | 'comfi' | null = null,
     autoSolveWith?: { height_cm: number; weight_kg: number },
   ) => {
+    if (!isActive(opId, signal)) return;
     setErrorCode(null);
     setStep('photos');
     const slots = Object.keys(inputs) as ViewSlot[];
@@ -161,13 +236,18 @@ export function CaptureScreen({
     try {
       const additions: { front?: ViewPhotoEntry; side?: ViewPhotoEntry } = {};
       for (const slot of slots) {
+        if (!isActive(opId, signal)) return;
         const canvas = inputs[slot]!;
-        additions[slot] = await inspectPhotoCanvas(slot, canvas, (p) => setBusyProgress(p));
+        additions[slot] = await inspectPhotoCanvas(slot, canvas, (p) => {
+          if (isActive(opId, signal)) setBusyProgress(p);
+        });
       }
-      const merged = srcSample ? additions : { ...views, ...additions };
-      await updateViewsAndCheck(merged, srcSample);
+      if (!isActive(opId, signal)) return;
+      const merged = srcSample ? additions : { ...viewsRef.current, ...additions };
+      const pairOk = await updateViewsAndCheck(merged, srcSample, opId, signal);
+      if (!isActive(opId, signal)) return;
 
-      if (autoSolveWith && merged.front && merged.side) {
+      if (autoSolveWith && pairOk && merged.front && merged.side) {
         setHeightStr(String(autoSolveWith.height_cm));
         setWeightStr(String(autoSolveWith.weight_kg));
         setBusyTitle(lang === 'zh-TW' ? '建立 3D 身形中…' : 'Building 3D body…');
@@ -176,38 +256,58 @@ export function CaptureScreen({
           autoSolveWith.height_cm,
           autoSolveWith.weight_kg,
           srcSample,
-          (p) => setBusyProgress(p),
+          (p) => {
+            if (isActive(opId, signal)) setBusyProgress(p);
+          },
         );
+        if (!isActive(opId, signal)) return;
         setBusyTitle(null);
         setBusyProgress(null);
         onSolved(model);
         return;
       }
     } catch (err) {
+      if (!isActive(opId, signal)) return;
       closeEngineWorkers();
       const code = (err as { code?: string }).code ?? 'runtime';
       if (code !== 'cancelled') setErrorCode(code);
     } finally {
-      setBusyTitle(null);
-      setBusyProgress(null);
+      if (isActive(opId, signal)) {
+        setBusyTitle(null);
+        setBusyProgress(null);
+      }
     }
   };
 
+  const processCanvases = async (
+    inputs: Partial<Record<ViewSlot, HTMLCanvasElement>>,
+    srcSample: 'bodym' | 'comfi' | null = null,
+    autoSolveWith?: { height_cm: number; weight_kg: number },
+  ) => {
+    const { opId, signal } = beginOperation();
+    await runProcessCanvases(opId, signal, inputs, srcSample, autoSolveWith);
+  };
+
   const handleLoadSample = async (key: 'bodym' | 'comfi', autoSolve = false) => {
+    const { opId, signal } = beginOperation();
     setErrorCode(null);
     setStep('photos');
     setBusyTitle(key === 'comfi' ? 'COMFI' : 'BodyM');
     setBusyProgress({ step: 'loading' });
     try {
-      const data = await loadSampleViewCanvases(key);
+      const data = await loadSampleViewCanvases(key, signal);
+      if (!isActive(opId, signal)) return;
       setHeightStr(String(data.height_cm));
       setWeightStr(String(data.weight_kg));
-      await processCanvases(
+      await runProcessCanvases(
+        opId,
+        signal,
         { front: data.front, side: data.side },
         key,
         autoSolve ? { height_cm: data.height_cm, weight_kg: data.weight_kg } : undefined,
       );
     } catch (err) {
+      if (!isActive(opId, signal)) return;
       closeEngineWorkers();
       const code = (err as { code?: string }).code ?? 'network';
       if (code !== 'cancelled') setErrorCode(code);
@@ -225,69 +325,98 @@ export function CaptureScreen({
   }, [initialSample]);
 
   const handleFile = async (slot: ViewSlot, file: File) => {
+    const { opId, signal } = beginOperation();
     setErrorCode(null);
     try {
       const canvas = await decodeImageFile(file);
-      await processCanvases({ [slot]: canvas }, null);
+      if (!isActive(opId, signal)) return;
+      await runProcessCanvases(opId, signal, { [slot]: canvas }, null);
     } catch (err) {
+      if (!isActive(opId, signal)) return;
       setErrorCode((err as { code?: string }).code ?? 'decode');
     }
   };
 
   const handleApplyEditedMask = async (slot: ViewSlot, mask: Uint8Array, edited: boolean) => {
-    const entry = views[slot];
+    const entry = viewsRef.current[slot];
     if (!entry) return;
+    const { opId, signal } = beginOperation();
     setBusyTitle(lang === 'zh-TW' ? '更新剪影中…' : 'Updating mask…');
     try {
-      const prof = await profileView(slot, entry.canvas, mask, (p) => setBusyProgress(p));
+      const prof = await profileView(slot, entry.canvas, mask, (p) => {
+        if (isActive(opId, signal)) setBusyProgress(p);
+      });
+      if (!isActive(opId, signal)) return;
       const updated: ViewPhotoEntry = { ...entry, mask, edited, profile: prof };
-      await updateViewsAndCheck({ ...views, [slot]: updated }, edited ? null : sampleKey);
+      await updateViewsAndCheck(
+        { ...viewsRef.current, [slot]: updated },
+        edited ? null : sampleKey,
+        opId,
+        signal,
+      );
     } catch (err) {
+      if (!isActive(opId, signal)) return;
       closeEngineWorkers();
-      setErrorCode((err as { code?: string }).code ?? 'runtime');
+      const code = (err as { code?: string }).code ?? 'runtime';
+      if (code !== 'cancelled') setErrorCode(code);
     } finally {
-      setBusyTitle(null);
-      setBusyProgress(null);
+      if (isActive(opId, signal)) {
+        setBusyTitle(null);
+        setBusyProgress(null);
+      }
     }
   };
 
   const handleSwap = async () => {
-    if (!views.front || !views.side) return;
+    const current = viewsRef.current;
+    if (!current.front || !current.side) return;
+    const { opId, signal } = beginOperation();
     setBusyTitle(text('swapViews', lang));
     try {
       const [fp, sp] = await Promise.all([
-        profileView('front', views.side.canvas, views.side.mask),
-        profileView('side', views.front.canvas, views.front.mask),
+        profileView('front', current.side.canvas, current.side.mask),
+        profileView('side', current.front.canvas, current.front.mask),
       ]);
+      if (!isActive(opId, signal)) return;
       await updateViewsAndCheck(
-        { front: { ...views.side, profile: fp }, side: { ...views.front, profile: sp } },
+        { front: { ...current.side, profile: fp }, side: { ...current.front, profile: sp } },
         sampleKey,
+        opId,
+        signal,
       );
     } catch (err) {
+      if (!isActive(opId, signal)) return;
       closeEngineWorkers();
-      setErrorCode((err as { code?: string }).code ?? 'runtime');
+      const code = (err as { code?: string }).code ?? 'runtime';
+      if (code !== 'cancelled') setErrorCode(code);
     } finally {
-      setBusyTitle(null);
+      if (isActive(opId, signal)) setBusyTitle(null);
     }
   };
 
   const handleBuild = async () => {
-    if (!views.front || !views.side || !heightValid || !weightValid || pairError) return;
+    const current = viewsRef.current;
+    if (!current.front || !current.side || !heightValid || !weightValid || pairError) return;
+    const { opId, signal } = beginOperation();
     setErrorCode(null);
     setBusyTitle(text('buildModel', lang));
     setBusyProgress({ step: 'fitting' });
     try {
       const model = await solveBodyFit(
-        { front: views.front, side: views.side },
+        { front: current.front, side: current.side },
         heightVal,
         weightVal,
         sampleKey,
-        (p) => setBusyProgress(p),
+        (p) => {
+          if (isActive(opId, signal)) setBusyProgress(p);
+        },
       );
+      if (!isActive(opId, signal)) return;
       setBusyTitle(null);
       setBusyProgress(null);
       onSolved(model);
     } catch (err) {
+      if (!isActive(opId, signal)) return;
       closeEngineWorkers();
       const code = (err as { code?: string }).code ?? 'runtime';
       if (code !== 'cancelled') setErrorCode(code);
@@ -320,6 +449,7 @@ export function CaptureScreen({
 
   const handleHeaderBack = () => {
     cuePlayer.stopSpeech();
+    cancelOperation();
     if (step === 'basics') onBack();
     else if (step === 'method') setStep('basics');
     else if (step === 'selfie-prep') setStep('method');
@@ -442,11 +572,7 @@ export function CaptureScreen({
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    closeEngineWorkers();
-                    setBusyTitle(null);
-                    setBusyProgress(null);
-                  }}
+                  onClick={cancelOperation}
                   className="text-xs px-2.5 py-1 rounded-full border cursor-pointer"
                   style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-secondary)' }}
                 >
@@ -855,6 +981,19 @@ export function CaptureScreen({
                               <Brush className="w-3 h-3" />
                               <span>{text('editMask', lang)}</span>
                             </button>
+                            {canUseCamera && (
+                              <button
+                                type="button"
+                                disabled={Boolean(busyTitle)}
+                                onClick={() => setCameraMode(slot)}
+                                className="w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-70 cursor-pointer disabled:opacity-40"
+                                style={{ color: 'var(--ink-secondary)' }}
+                                aria-label={lang === 'zh-TW' ? `重拍${text(slot, lang)}` : `Retake ${slot}`}
+                                title={lang === 'zh-TW' ? `重拍${text(slot, lang)}` : `Retake ${slot}`}
+                              >
+                                <Camera className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -896,6 +1035,27 @@ export function CaptureScreen({
                           </>
                         )}
                       </div>
+                      {entry && (() => {
+                        const issues = collectViewIssues(slot, entry)
+                          .map((code) => ({ code, msg: flagMessage(code, lang) }))
+                          .filter((x): x is { code: string; msg: string } => Boolean(x.msg));
+                        if (!issues.length) return null;
+                        return (
+                          <div
+                            className="px-2.5 py-2 border-t text-[11px] leading-snug space-y-1"
+                            style={{
+                              background: 'var(--status-warn-bg)',
+                              borderColor: 'var(--status-warn-border)',
+                              color: 'var(--status-warn)',
+                            }}
+                            role="status"
+                          >
+                            {issues.map(({ code, msg }) => (
+                              <p key={code}>{msg}</p>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   );
                 })}

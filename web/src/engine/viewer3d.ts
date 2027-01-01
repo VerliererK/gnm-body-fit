@@ -97,6 +97,54 @@ export function computeTorsoSlice(
   };
 }
 
+const sliceMeshCache = new WeakMap<
+  BodyModelData,
+  { positions: Float32Array; edges: Uint16Array | null }
+>();
+
+/** Resolve a horizontal torso slice at any height for both 3D and Overlay views. */
+export function resolveTorsoSlice(model: BodyModelData, levelCm: number): TorsoRow | null {
+  if (model.torso.length) {
+    const first = model.torso[0]!.height_cm;
+    const idx = Math.round((levelCm - first) * 2);
+    if (idx >= 0 && idx < model.torso.length) {
+      const candidate = model.torso[idx]!;
+      if (Math.abs(candidate.height_cm - levelCm) < 1e-4) {
+        return candidate;
+      }
+    }
+  }
+
+  let cached = sliceMeshCache.get(model);
+  if (!cached) {
+    const geom = parseGlbGeometry(model.glbBuffer);
+    const edges = model.torsoEdgesBase64
+      ? new Uint16Array(base64ToArrayBuffer(model.torsoEdgesBase64))
+      : null;
+    cached = { positions: geom.positions, edges };
+    sliceMeshCache.set(model, cached);
+  }
+  if (cached.edges) {
+    const exact = computeTorsoSlice(cached.positions, cached.edges, levelCm);
+    if (exact) return exact;
+  }
+
+  // Fallback to nearest precomputed row if torso edges are unavailable
+  if (model.torso.length) {
+    let best = model.torso[0]!;
+    let bestDist = Math.abs(best.height_cm - levelCm);
+    for (const row of model.torso) {
+      const d = Math.abs(row.height_cm - levelCm);
+      if (d < bestDist) {
+        best = row;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+  return null;
+}
+
 function buildRibbon(points: [number, number, number][], thickness: number): RenderShape {
   const n = [0, 0, 0];
   const c = [0, 0, 0];
@@ -621,25 +669,32 @@ export class Body3DEngine {
     }
   }
 
-  setSliceLevel(levelCm: number): TorsoRow | null {
-    let row: TorsoRow | null = null;
-    if (this.torsoRows.length) {
-      const idx = (levelCm - this.torsoRows[0]!.height_cm) * 2;
-      if (Number.isInteger(idx) && idx >= 0 && idx < this.torsoRows.length) {
-        row = this.torsoRows[idx]!;
-      }
-    }
-    if (!row && this.positions && this.edges) {
-      row = computeTorsoSlice(this.positions, this.edges, levelCm);
-    }
+  setSliceRow(row: TorsoRow | null): TorsoRow | null {
     if (!row) return null;
     this.activeKey = 'slice';
-    const pts: [number, number, number][] = row.path_xz_m.map(([x, z]) => [x, row!.height_cm / 100, z]);
+    const pts: [number, number, number][] = row.path_xz_m.map(([x, z]) => [x, row.height_cm / 100, z]);
     this.assets.slice?.clear();
     this.paths.slice = pts;
     this.assets.slice = this.renderer.prepare(buildRibbon(pts, 0.0032 * this.bodyHeight));
     this.requestRender();
     return row;
+  }
+
+  setSliceLevel(levelCm: number): TorsoRow | null {
+    let row: TorsoRow | null = null;
+    if (this.torsoRows.length) {
+      const idx = Math.round((levelCm - this.torsoRows[0]!.height_cm) * 2);
+      if (idx >= 0 && idx < this.torsoRows.length) {
+        const candidate = this.torsoRows[idx]!;
+        if (Math.abs(candidate.height_cm - levelCm) < 1e-4) {
+          row = candidate;
+        }
+      }
+    }
+    if (!row && this.positions && this.edges) {
+      row = computeTorsoSlice(this.positions, this.edges, levelCm);
+    }
+    return this.setSliceRow(row);
   }
 
   setViewAngle(angle: 'front' | 'angle' | 'side' | 'back'): void {
