@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { StrictMode, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ALL_SOLVER_WARNING_FLAGS, flagMessage } from '../data/i18n';
@@ -24,6 +24,56 @@ const mockedClient = vi.hoisted(() => ({
 vi.mock('./client', () => mockedClient);
 
 import { CaptureScreen } from '../screens/CaptureScreen';
+
+function makeDummyEntry(slot: 'front' | 'side'): ViewPhotoEntry {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 4;
+  return {
+    canvas,
+    mask: new Uint8Array(16).fill(1),
+    original: new Uint8Array(16).fill(1),
+    source: 'mask',
+    edited: false,
+    profile: {
+      mask: new Uint8Array(16).fill(1),
+      direction: slot,
+      height_px: 4,
+      top: 0,
+      left: 0,
+      facing: 0,
+      flags: [],
+      review: { coverage: [], tilt: 0 },
+    },
+  };
+}
+
+function makeDummyModel(): BodyModelData {
+  const vertices = new Float32Array([
+    -0.15, 0.8, -0.1, 0.15, 0.8, -0.1, 0.15, 0.8, 0.1, -0.15, 0.8, 0.1,
+    -0.2, 1.3, -0.14, 0.2, 1.3, -0.14, 0.2, 1.3, 0.14, -0.2, 1.3, 0.14,
+  ]);
+  const faces = new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  return {
+    id: 'test-model',
+    sample: 'comfi',
+    inputs: { height_cm: 177, weight_kg: 62, front: 'mask', side: 'mask' },
+    glbBuffer: buildGlb(vertices, faces),
+    values_cm: { chest: 97.77, waist: 78.27, hip: 96.96 },
+    section_heights_cm: { waist: 100 },
+    paths: {},
+    lengths: {},
+    torso: [
+      { height_cm: 90.0, girth_cm: 92.0, width_cm: 32, depth_cm: 22, path_xz_m: [[-0.16, -0.11], [0.16, -0.11], [0.16, 0.11], [-0.16, 0.11]] },
+      { height_cm: 90.5, girth_cm: 90.5, width_cm: 31.5, depth_cm: 21.5, path_xz_m: [[-0.15, -0.11], [0.15, -0.11], [0.15, 0.11], [-0.15, 0.11]] },
+      { height_cm: 91.0, girth_cm: 88.0, width_cm: 30, depth_cm: 20, path_xz_m: [[-0.15, -0.1], [0.15, -0.1], [0.15, 0.1], [-0.15, 0.1]] },
+    ],
+    torsoEdgesBase64: '',
+    bounds_cm: [90, 91],
+    projection: null,
+    diagnostics: { flags: [] },
+  };
+}
 
 describe('P2-3: all 18 WASM solver warning flags and capture advice', () => {
   it('covers every warning flag listed in wasm/mesh.mjs in both zh-TW and en', () => {
@@ -57,32 +107,7 @@ describe('P2-3: all 18 WASM solver warning flags and capture advice', () => {
 
 describe('P2-4: shared resolveTorsoSlice independent of 3D stage mount', () => {
   it('returns distinct updated heights and girths when slider moves', () => {
-    const vertices = new Float32Array([
-      -0.15, 0.8, -0.1, 0.15, 0.8, -0.1, 0.15, 0.8, 0.1, -0.15, 0.8, 0.1,
-      -0.2, 1.3, -0.14, 0.2, 1.3, -0.14, 0.2, 1.3, 0.14, -0.2, 1.3, 0.14,
-    ]);
-    const faces = new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-    const glbBuffer = buildGlb(vertices, faces);
-    const model: BodyModelData = {
-      id: 'test-model',
-      sample: null,
-      inputs: { height_cm: 175, weight_kg: 65, front: 'mask', side: 'mask' },
-      glbBuffer,
-      values_cm: { chest: 96, waist: 78, hip: 95 },
-      section_heights_cm: { waist: 100 },
-      paths: {},
-      lengths: {},
-      torso: [
-        { height_cm: 90.0, girth_cm: 92.0, width_cm: 32, depth_cm: 22, path_xz_m: [[-0.16, -0.11], [0.16, -0.11], [0.16, 0.11], [-0.16, 0.11]] },
-        { height_cm: 90.5, girth_cm: 90.5, width_cm: 31.5, depth_cm: 21.5, path_xz_m: [[-0.15, -0.11], [0.15, -0.11], [0.15, 0.11], [-0.15, 0.11]] },
-        { height_cm: 91.0, girth_cm: 88.0, width_cm: 30, depth_cm: 20, path_xz_m: [[-0.15, -0.1], [0.15, -0.1], [0.15, 0.1], [-0.15, 0.1]] },
-      ],
-      torsoEdgesBase64: '',
-      bounds_cm: [90, 91],
-      projection: null,
-      diagnostics: { flags: [] },
-    };
-
+    const model = makeDummyModel();
     const rowA = resolveTorsoSlice(model, 90.0);
     const rowB = resolveTorsoSlice(model, 91.0);
     expect(rowA?.height_cm).toBe(90.0);
@@ -93,7 +118,7 @@ describe('P2-4: shared resolveTorsoSlice independent of 3D stage mount', () => {
   });
 });
 
-describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
+describe('P2-5 & Round 2: CaptureScreen cancellation, StrictMode, and busy-state safety', () => {
   afterEach(() => {
     vi.clearAllMocks();
     document.body.innerHTML = '';
@@ -129,13 +154,11 @@ describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
       );
     });
 
-    // Busy indicator should be visible with Cancel button while COMFI fetch is pending
     const cancelBtn = Array.from(container.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === '取消',
     );
     expect(cancelBtn).toBeTruthy();
 
-    // User cancels while sample fetch is still pending
     await act(async () => {
       cancelBtn!.click();
     });
@@ -143,7 +166,6 @@ describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
     expect(capturedSignal?.aborted).toBe(true);
     expect(mockedClient.closeEngineWorkers).toHaveBeenCalled();
 
-    // Now simulate delayed stale promise resolving anyway after cancellation
     const dummyCanvas = document.createElement('canvas');
     await act(async () => {
       resolveDelayed({ front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 });
@@ -151,7 +173,6 @@ describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
       await Promise.resolve();
     });
 
-    // Stale continuation must NEVER start inspection, fitting, or navigation
     expect(mockedClient.inspectPhotoCanvas).not.toHaveBeenCalled();
     expect(mockedClient.solveBodyFit).not.toHaveBeenCalled();
     expect(onSolved).not.toHaveBeenCalled();
@@ -192,7 +213,6 @@ describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
       );
     });
 
-    // Cancel first COMFI load
     const cancelBtn = Array.from(container.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === '取消',
     );
@@ -200,7 +220,6 @@ describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
       cancelBtn!.click();
     });
 
-    // Start a second sample load (BodyM)
     const bodymBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('BodyM'),
     );
@@ -213,7 +232,6 @@ describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
     expect(signals[0]?.aborted).toBe(true);
     expect(signals[1]?.aborted).toBe(false);
 
-    // Resolve stale first request -> must NOT clear the active BodyM busy status!
     const dummyCanvas = document.createElement('canvas');
     await act(async () => {
       resolvers[0]!({ front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 });
@@ -225,9 +243,263 @@ describe('P2-5: CaptureScreen cancels in-flight sample loading cleanly', () => {
     expect(busyBanner?.textContent).toContain('BodyM');
     expect(mockedClient.inspectPhotoCanvas).not.toHaveBeenCalled();
 
-    // Ensure ViewPhotoEntry type remains usable without unused import warnings
-    const _unusedTypeCheck: ViewPhotoEntry | null = null;
-    expect(_unusedTypeCheck).toBeNull();
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('runs COMFI auto-load cleanly once under <StrictMode> and still honors Cancel', async () => {
+    const signals: Array<AbortSignal | undefined> = [];
+    const resolvers: Array<
+      (v: { front: HTMLCanvasElement; side: HTMLCanvasElement; height_cm: number; weight_kg: number }) => void
+    > = [];
+    mockedClient.loadSampleViewCanvases.mockImplementation((_key: string, signal?: AbortSignal) => {
+      signals.push(signal);
+      return new Promise((resolve) => {
+        resolvers.push(resolve);
+      });
+    });
+    mockedClient.inspectPhotoCanvas.mockImplementation(async (slot: 'front' | 'side') => makeDummyEntry(slot));
+    const solvedModel = makeDummyModel();
+    mockedClient.solveBodyFit.mockResolvedValue(solvedModel);
+
+    const onSolved = vi.fn();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <CaptureScreen
+            demoModel={null}
+            theme="light"
+            lang="zh-TW"
+            initialSample="comfi"
+            onToggleTheme={() => {}}
+            onBack={() => {}}
+            onSolved={onSolved}
+          />
+        </StrictMode>,
+      );
+    });
+
+    // StrictMode ran mount -> cleanup (abort #1) -> remount (#2 active)
+    expect(signals.length).toBe(2);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[1]?.aborted).toBe(false);
+
+    const dummyCanvas = document.createElement('canvas');
+    await act(async () => {
+      // Resolve both: stale #1 must be ignored, only active #2 should complete once
+      resolvers[0]!({ front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 });
+      resolvers[1]!({ front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(mockedClient.solveBodyFit).toHaveBeenCalledTimes(1);
+    expect(onSolved).toHaveBeenCalledTimes(1);
+    expect(onSolved).toHaveBeenCalledWith(solvedModel);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('aborts cleanly when user clicks Cancel during <StrictMode> COMFI auto-load', async () => {
+    const signals: Array<AbortSignal | undefined> = [];
+    const resolvers: Array<
+      (v: { front: HTMLCanvasElement; side: HTMLCanvasElement; height_cm: number; weight_kg: number }) => void
+    > = [];
+    mockedClient.loadSampleViewCanvases.mockImplementation((_key: string, signal?: AbortSignal) => {
+      signals.push(signal);
+      return new Promise((resolve) => {
+        resolvers.push(resolve);
+      });
+    });
+
+    const onSolved = vi.fn();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <CaptureScreen
+            demoModel={null}
+            theme="light"
+            lang="zh-TW"
+            initialSample="comfi"
+            onToggleTheme={() => {}}
+            onBack={() => {}}
+            onSolved={onSolved}
+          />
+        </StrictMode>,
+      );
+    });
+
+    expect(signals.length).toBe(2);
+    expect(signals[1]?.aborted).toBe(false);
+
+    const cancelBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '取消',
+    );
+    expect(cancelBtn).toBeTruthy();
+
+    await act(async () => {
+      cancelBtn!.click();
+    });
+
+    expect(signals[1]?.aborted).toBe(true);
+    const dummyCanvas = document.createElement('canvas');
+    await act(async () => {
+      resolvers[0]!({ front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 });
+      resolvers[1]!({ front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(mockedClient.inspectPhotoCanvas).not.toHaveBeenCalled();
+    expect(mockedClient.solveBodyFit).not.toHaveBeenCalled();
+    expect(onSolved).not.toHaveBeenCalled();
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('cancels an in-flight solve when user taps height/weight summary to edit inputs', async () => {
+    const dummyCanvas = document.createElement('canvas');
+    mockedClient.loadSampleViewCanvases.mockResolvedValue({
+      front: dummyCanvas,
+      side: dummyCanvas,
+      height_cm: 177,
+      weight_kg: 62,
+    });
+    mockedClient.inspectPhotoCanvas.mockImplementation(async (slot: 'front' | 'side') => makeDummyEntry(slot));
+
+    let resolveSolve!: (m: BodyModelData) => void;
+    mockedClient.solveBodyFit.mockImplementation(
+      () =>
+        new Promise<BodyModelData>((resolve) => {
+          resolveSolve = resolve;
+        }),
+    );
+
+    const onSolved = vi.fn();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <CaptureScreen
+          demoModel={null}
+          theme="light"
+          lang="zh-TW"
+          initialSample="comfi"
+          onToggleTheme={() => {}}
+          onBack={() => {}}
+          onSolved={onSolved}
+        />,
+      );
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    // Solve is now pending; user clicks the height/weight summary button ("177 cm · 62 kg")
+    const summaryBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('177 cm'),
+    );
+    expect(summaryBtn).toBeTruthy();
+
+    await act(async () => {
+      summaryBtn!.click();
+    });
+
+    // Busy banner must be cleared immediately and delayed solve must NOT trigger onSolved
+    expect(container.querySelector('[role="status"]')).toBeNull();
+
+    await act(async () => {
+      resolveSolve(makeDummyModel());
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(onSolved).not.toHaveBeenCalled();
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('clears busy state when removing photo 1 while photo 2 is being inspected', async () => {
+    const dummyCanvas = document.createElement('canvas');
+    mockedClient.decodeImageFile.mockResolvedValue(dummyCanvas);
+
+    let resolveSide!: (e: ViewPhotoEntry) => void;
+    mockedClient.inspectPhotoCanvas.mockImplementation((slot: 'front' | 'side') => {
+      if (slot === 'front') return Promise.resolve(makeDummyEntry('front'));
+      return new Promise<ViewPhotoEntry>((resolve) => {
+        resolveSide = resolve;
+      });
+    });
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <CaptureScreen
+          demoModel={null}
+          theme="light"
+          lang="zh-TW"
+          onToggleTheme={() => {}}
+          onBack={() => {}}
+          onSolved={vi.fn()}
+        />,
+      );
+    });
+
+    // Upload front photo first (completes immediately)
+    const fileInputs = container.querySelectorAll('input[type="file"]');
+    const frontFile = new File(['x'], 'front.png', { type: 'image/png' });
+    const sideFile = new File(['y'], 'side.png', { type: 'image/png' });
+
+    await act(async () => {
+      Object.defineProperty(fileInputs[0]!, 'files', { value: [frontFile], configurable: true });
+      fileInputs[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    // Start uploading side photo (stays pending & busy)
+    await act(async () => {
+      Object.defineProperty(fileInputs[1]!, 'files', { value: [sideFile], configurable: true });
+      fileInputs[1]!.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('側面');
+
+    // User removes front photo while side photo is still processing
+    const removeBtn = container.querySelector('button[aria-label="Remove photo"]') as HTMLButtonElement | null;
+    expect(removeBtn).toBeTruthy();
+
+    await act(async () => {
+      removeBtn!.click();
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    // Busy indicator must be cleared (no stuck spinner!)
+    expect(container.querySelector('[role="status"]')).toBeNull();
+
+    // Delayed side photo resolution must be ignored
+    await act(async () => {
+      resolveSide(makeDummyEntry('side'));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(container.querySelector('button[aria-label="Remove photo"]')).toBeNull();
+    expect(container.querySelector('[role="status"]')).toBeNull();
 
     await act(async () => {
       root.unmount();

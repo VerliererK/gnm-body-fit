@@ -31,12 +31,12 @@ export function OfflineModal({
   const [message, setMessage] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const check = async () => {
+  const check = async (preserveMessage = false) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setChecking(true);
-    setMessage(null);
+    if (!preserveMessage) setMessage(null);
     const info = await inspectOfflineAssets(ctrl.signal);
     if (!ctrl.signal.aborted) {
       setStatus(info);
@@ -97,7 +97,7 @@ export function OfflineModal({
               : 'Download interrupted. Check connection and resume.',
         );
       }
-      await check();
+      await check(true);
     }
   };
 

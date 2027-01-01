@@ -93,6 +93,11 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cacheFilesAtomically(cache, SHELL_URLS))
+      .catch(async (err) => {
+        // Never leave a partial revision cache behind when an update fails
+        await caches.delete(CACHE_NAME).catch(() => {});
+        throw err;
+      })
       .then(() => self.skipWaiting()),
   );
 });
@@ -126,47 +131,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigations so fresh deploys take effect when online,
-  // with guaranteed fallback to the precached app shell index.html when offline.
-  if (req.mode === 'navigate') {
-    const clean = new URL(req.url);
-    clean.search = '';
-    clean.hash = '';
-    if (clean.href === ROOT || clean.href === INDEX_URL) {
-      event.respondWith(
-        caches.open(CACHE_NAME).then(async (cache) => {
-          try {
-            const fresh = await fetch(req);
-            if (fresh.status === 200 && fresh.type === 'basic') {
-              cache.put(INDEX_URL, fresh.clone()).catch(() => {});
-            }
-            return fresh;
-          } catch {
-            return (await cache.match(INDEX_URL)) || Response.error();
-          }
-        }),
-      );
-      return;
-    }
-  }
-
   const clean = new URL(req.url);
   clean.search = '';
   clean.hash = '';
+
+  // Serve this revision's own immutable precached index.html on navigation.
+  // Never overwrite this revision's cached HTML with a newer deployment's HTML from the network,
+  // otherwise a failed V2 update would leave V1's cache pointing at missing V2 hashed bundles.
+  if (req.mode === 'navigate' && (clean.href === ROOT || clean.href === INDEX_URL)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(INDEX_URL);
+        if (cached) return cached;
+        return fetch(INDEX_URL, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      }),
+    );
+    return;
+  }
+
   if (!SHELL_SET.has(clean.href)) return;
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(clean.href);
       if (cached) return cached;
-      const resp = await fetch(clean.href, {
+      return fetch(clean.href, {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
       });
-      if (resp.status === 200 && resp.type === 'basic') {
-        cache.put(clean.href, resp.clone()).catch(() => {});
-      }
-      return resp;
     }),
   );
 });

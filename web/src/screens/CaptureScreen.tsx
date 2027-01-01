@@ -70,14 +70,16 @@ function SilhouetteThumb({ entry, dark }: { entry: ViewPhotoEntry; dark: boolean
     const scale = Math.min(260 / width, 340 / height);
     c.width = Math.max(1, Math.round(width * scale));
     c.height = Math.max(1, Math.round(height * scale));
-    const ctx = c.getContext('2d')!;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
     ctx.fillStyle = dark ? '#181A1E' : '#EFECE5';
     ctx.fillRect(0, 0, c.width, c.height);
 
     const tmp = document.createElement('canvas');
     tmp.width = width;
     tmp.height = height;
-    const tctx = tmp.getContext('2d')!;
+    const tctx = tmp.getContext('2d');
+    if (!tctx) return;
     const img = tctx.createImageData(width, height);
     const mask = entry.profile.mask;
     const [r, g, b] = dark ? [196, 202, 212] : [74, 70, 64];
@@ -122,7 +124,6 @@ export function CaptureScreen({
 
   const frontInputRef = useRef<HTMLInputElement | null>(null);
   const sideInputRef = useRef<HTMLInputElement | null>(null);
-  const autoSampleRan = useRef(false);
 
   // Per-operation cancellation guard: invalidates stale fetches, workers, progress, and navigation
   const opIdRef = useRef(0);
@@ -177,8 +178,17 @@ export function CaptureScreen({
     opId?: number,
     signal?: AbortSignal,
   ): Promise<boolean> => {
-    const activeOp = opId ?? beginOperation().opId;
-    if (!isActive(activeOp, signal)) return false;
+    let activeOp = opId;
+    let activeSignal = signal;
+    if (activeOp === undefined) {
+      // Preempting an existing busy operation (e.g. removing a photo mid-job) must clear busy UI too
+      setBusyTitle(null);
+      setBusyProgress(null);
+      const started = beginOperation();
+      activeOp = started.opId;
+      activeSignal = started.signal;
+    }
+    if (!isActive(activeOp, activeSignal)) return false;
     setViews(next);
     setSampleKey(srcSample);
     setPairError(null);
@@ -189,7 +199,7 @@ export function CaptureScreen({
           observePhotoPair(next.front, next.side),
           computeCombinedTiltWarning(next.front.profile.review?.tilt, next.side.profile.review?.tilt),
         ]);
-        if (!isActive(activeOp, signal)) return false;
+        if (!isActive(activeOp, activeSignal)) return false;
         const singleFlags = new Set([
           ...next.front.profile.flags,
           ...next.side.profile.flags,
@@ -199,7 +209,7 @@ export function CaptureScreen({
         setPairFlags(mergedFlags);
         return true;
       } catch (err) {
-        if (!isActive(activeOp, signal)) return false;
+        if (!isActive(activeOp, activeSignal)) return false;
         const code = (err as { code?: string }).code ?? 'runtime';
         if (code !== 'cancelled') setPairError(code);
         return false;
@@ -317,10 +327,11 @@ export function CaptureScreen({
   };
 
   useEffect(() => {
-    if (initialSample && !autoSampleRan.current) {
-      autoSampleRan.current = true;
-      void handleLoadSample(initialSample, true);
-    }
+    if (!initialSample) return;
+    void handleLoadSample(initialSample, true);
+    return () => {
+      cancelOperation();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSample]);
 
@@ -873,7 +884,10 @@ export function CaptureScreen({
                 <div className="space-y-1">
                   <button
                     type="button"
-                    onClick={() => setStep('basics')}
+                    onClick={() => {
+                      cancelOperation();
+                      setStep('basics');
+                    }}
                     className="text-xs font-medium tnum underline underline-offset-2 hover:opacity-75 cursor-pointer"
                     style={{ color: 'var(--ink-tertiary)' }}
                   >
@@ -897,8 +911,9 @@ export function CaptureScreen({
                 {views.front && views.side && (
                   <button
                     type="button"
+                    disabled={Boolean(busyTitle)}
                     onClick={handleSwap}
-                    className="text-xs font-medium flex items-center gap-1 hover:opacity-75 cursor-pointer shrink-0 pb-1"
+                    className="text-xs font-medium flex items-center gap-1 hover:opacity-75 cursor-pointer disabled:opacity-40 shrink-0 pb-1"
                     style={{ color: 'var(--accent-tape)' }}
                   >
                     <ArrowLeftRight className="w-3.5 h-3.5" />
@@ -974,8 +989,9 @@ export function CaptureScreen({
                           <>
                             <button
                               type="button"
+                              disabled={Boolean(busyTitle)}
                               onClick={() => setEditingSlot(slot)}
-                              className="flex-1 h-8 rounded-lg text-xs font-medium flex items-center justify-center gap-1 hover:opacity-80 cursor-pointer"
+                              className="flex-1 h-8 rounded-lg text-xs font-medium flex items-center justify-center gap-1 hover:opacity-80 cursor-pointer disabled:opacity-40"
                               style={{ background: 'var(--surface-muted)', color: 'var(--ink-primary)' }}
                             >
                               <Brush className="w-3 h-3" />
