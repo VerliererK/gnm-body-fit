@@ -177,6 +177,7 @@ export function CaptureScreen({
     srcSample: 'bodym' | 'comfi' | null,
     opId?: number,
     signal?: AbortSignal,
+    sampleInputs?: { height_cm: number; weight_kg: number },
   ): Promise<boolean> => {
     let activeOp = opId;
     let activeSignal = signal;
@@ -191,6 +192,10 @@ export function CaptureScreen({
     if (!isActive(activeOp, activeSignal)) return false;
     setViews(next);
     setSampleKey(srcSample);
+    if (sampleInputs) {
+      setHeightStr(String(sampleInputs.height_cm));
+      setWeightStr(String(sampleInputs.weight_kg));
+    }
     setPairError(null);
     setPairFlags([]);
     if (next.front && next.side) {
@@ -223,7 +228,8 @@ export function CaptureScreen({
     signal: AbortSignal,
     inputs: Partial<Record<ViewSlot, HTMLCanvasElement>>,
     srcSample: 'bodym' | 'comfi' | null = null,
-    autoSolveWith?: { height_cm: number; weight_kg: number },
+    sampleInputs?: { height_cm: number; weight_kg: number },
+    autoSolve = false,
   ) => {
     if (!isActive(opId, signal)) return;
     setErrorCode(null);
@@ -254,17 +260,15 @@ export function CaptureScreen({
       }
       if (!isActive(opId, signal)) return;
       const merged = srcSample ? additions : { ...viewsRef.current, ...additions };
-      const pairOk = await updateViewsAndCheck(merged, srcSample, opId, signal);
+      const pairOk = await updateViewsAndCheck(merged, srcSample, opId, signal, sampleInputs);
       if (!isActive(opId, signal)) return;
 
-      if (autoSolveWith && pairOk && merged.front && merged.side) {
-        setHeightStr(String(autoSolveWith.height_cm));
-        setWeightStr(String(autoSolveWith.weight_kg));
+      if (autoSolve && sampleInputs && pairOk && merged.front && merged.side) {
         setBusyTitle(lang === 'zh-TW' ? '建立 3D 身形中…' : 'Building 3D body…');
         const model = await solveBodyFit(
           { front: merged.front, side: merged.side },
-          autoSolveWith.height_cm,
-          autoSolveWith.weight_kg,
+          sampleInputs.height_cm,
+          sampleInputs.weight_kg,
           srcSample,
           (p) => {
             if (isActive(opId, signal)) setBusyProgress(p);
@@ -292,10 +296,11 @@ export function CaptureScreen({
   const processCanvases = async (
     inputs: Partial<Record<ViewSlot, HTMLCanvasElement>>,
     srcSample: 'bodym' | 'comfi' | null = null,
-    autoSolveWith?: { height_cm: number; weight_kg: number },
+    sampleInputs?: { height_cm: number; weight_kg: number },
+    autoSolve = false,
   ) => {
     const { opId, signal } = beginOperation();
-    await runProcessCanvases(opId, signal, inputs, srcSample, autoSolveWith);
+    await runProcessCanvases(opId, signal, inputs, srcSample, sampleInputs, autoSolve);
   };
 
   const handleLoadSample = async (key: 'bodym' | 'comfi', autoSolve = false) => {
@@ -307,14 +312,15 @@ export function CaptureScreen({
     try {
       const data = await loadSampleViewCanvases(key, signal);
       if (!isActive(opId, signal)) return;
-      setHeightStr(String(data.height_cm));
-      setWeightStr(String(data.weight_kg));
+      // Hold sample height/weight until both views finish inspecting so cancelling
+      // or failing mid-switch never mixes new height/weight with previous photos.
       await runProcessCanvases(
         opId,
         signal,
         { front: data.front, side: data.side },
         key,
-        autoSolve ? { height_cm: data.height_cm, weight_kg: data.weight_kg } : undefined,
+        { height_cm: data.height_cm, weight_kg: data.weight_kg },
+        autoSolve,
       );
     } catch (err) {
       if (!isActive(opId, signal)) return;

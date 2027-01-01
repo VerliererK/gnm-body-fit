@@ -3,20 +3,25 @@
 Covers:
 1. Full offline shell + SHA-256 model readiness, followed by isolated shell-only
    missing file (engine/fit.mjs deleted + 503) -> NOT ready -> restored 200 -> ready again.
-2. V1 -> V2 deployment update safety:
-   - V2 has a renamed entry JS bundle and returns 503 for it.
-   - Online update attempt + navigation fails V2 install cleanly without corrupting V1.
-   - Clear normal browser HTTP cache (preserving Cache Storage), go offline, close tab,
-     open fresh tab -> V1 boots cleanly offline with 0 failed requests.
-   - Restore V2 to 200, go online, update to V2, clear HTTP cache again, go offline,
-     close tab, open fresh tab -> V2 boots cleanly offline with 0 failed requests.
-3. Offline media: voice MP3 (200) and rehearsal MP4 Range (206 Partial Content).
-4. Strict 19-measurement numerical parity against Python (scripts/gnm_wasm_parity.py
+2. Real two-build SW-only update safety (Round 3 P1):
+   - Runs an actual second Vite build with ONLY web/public/sw.js changed (all other
+     shell files identical), verifies BUILD_REVISION changed, serves 503 during SW-only
+     update install, clears HTTP cache via CDP, goes offline, closes tab, opens fresh tab,
+     and verifies V1 still boots AND completes an offline 19-dim BodyM solve cleanly.
+3. Wrong-revision HTML rejection during ENSURE_SHELL repair & V1 -> V2 recovery (Round 3 P2-1):
+   - Deletes index.html from V1's shell cache, switches server to V2 (renamed entry JS
+     returning 503 so V2 SW fails install), clicks Download/Repair while V1 SW is active.
+   - Asserts V1 SW rejects V2's HTML via SHA-256 digest mismatch and does NOT report ready.
+   - Restores V2 entry JS to 200, completes V2 update, clears HTTP cache via CDP, goes
+     offline, closes tab, opens fresh tab -> V2 boots cleanly offline with 0 failed requests.
+4. Offline media: voice MP3 (200) and rehearsal MP4 Range (206 Partial Content).
+5. Strict 19-measurement numerical parity against Python (scripts/gnm_wasm_parity.py
    tolerances: <= 0.1 cm for chest/waist/hip, <= 0.2 cm for all other 16 dimensions)
    for BOTH BodyM (174 cm / 56.7 kg) and COMFI (177 cm / 62 kg), with 0 missing keys.
-5. COMFI 'shape' warning visibility and 3D <-> Overlay Free Horizontal Tape sync.
+6. COMFI 'shape' warning visibility and 3D <-> Overlay Free Horizontal Tape sync.
 """
 
+import hashlib
 import http.server
 import json
 import mimetypes
@@ -32,7 +37,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parents[2]
-DIST = REPO / "web" / "dist"
+WEB = REPO / "web"
+DIST = WEB / "dist"
 VENV_PYTHON = REPO / ".venv" / "bin" / "python"
 
 # Matches scripts/gnm_wasm_parity.py L17-19
@@ -188,8 +194,33 @@ def assert_19_dim_parity(label: str, exported: dict, ref: dict) -> dict:
     }
 
 
+def build_real_sw_only_update(v1_manifest: dict, out_dir: Path) -> str:
+    """Run an actual Vite build with ONLY web/public/sw.js changed, restoring sw.js immediately."""
+    sw_src_path = WEB / "public" / "sw.js"
+    original_bytes = sw_src_path.read_bytes()
+    try:
+        sw_src_path.write_bytes(original_bytes + b"\n// sw-only-update-e2e-probe\n")
+        subprocess.run(
+            ["npx", "vite", "build", "--outDir", str(out_dir)],
+            cwd=str(WEB),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    finally:
+        sw_src_path.write_bytes(original_bytes)
+
+    sw_only_manifest = json.loads((out_dir / "shell-manifest.json").read_text())
+    assert sw_only_manifest["files"] == v1_manifest["files"], "SW-only build changed shell file list!"
+    assert sw_only_manifest["hashes"] == v1_manifest["hashes"], "SW-only build changed non-SW shell asset hashes!"
+    assert sw_only_manifest["revision"] != v1_manifest["revision"], (
+        "SW-only build MUST produce a distinct BUILD_REVISION!"
+    )
+    return sw_only_manifest["revision"]
+
+
 def build_synthetic_v2(v1_dir: Path, v2_dir: Path) -> tuple[str, str, str]:
-    """Copy V1 dist to V2 with a renamed entry JS bundle and new SW revision."""
+    """Copy V1 dist to V2 with a renamed entry JS bundle, recomputed SHA-256 hashes, and new SW revision."""
     shutil.copytree(v1_dir, v2_dir)
     manifest = json.loads((v2_dir / "shell-manifest.json").read_text())
     v1_entry = next(f for f in manifest["files"] if re.match(r"^\./assets/index-[^/]+\.js$", f))
@@ -206,12 +237,19 @@ def build_synthetic_v2(v1_dir: Path, v2_dir: Path) -> tuple[str, str, str]:
     assert v1_entry in html_text, f"Expected {v1_entry} in index.html"
     html_path.write_text(html_text.replace(v1_entry, v2_entry))
 
+    # Recompute hashes for updated files
+    hashes = dict(manifest["hashes"])
+    js_hash = hashes.pop(v1_entry)
+    hashes[v2_entry] = js_hash
+    hashes["./index.html"] = hashlib.sha256(html_path.read_bytes()).hexdigest()
+
     # Update shell-manifest.json
     manifest["revision"] = v2_rev
     manifest["files"] = [v2_entry if f == v1_entry else f for f in manifest["files"]]
+    manifest["hashes"] = hashes
     (v2_dir / "shell-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
-    # Update sw.js with new revision & renamed entry JS
+    # Update sw.js with new revision, renamed entry JS, and updated per-file SHA-256 hashes
     sw_path = v2_dir / "sw.js"
     sw_text = sw_path.read_text()
     sw_text = re.sub(
@@ -220,8 +258,18 @@ def build_synthetic_v2(v1_dir: Path, v2_dir: Path) -> tuple[str, str, str]:
         sw_text,
         count=1,
     )
-    assert v1_entry in sw_text, f"Expected {v1_entry} in sw.js"
-    sw_text = sw_text.replace(v1_entry, v2_entry)
+    sw_text = re.sub(
+        r"const BUILD_SHELL_FILES = \[[^\n]+\];",
+        f"const BUILD_SHELL_FILES = {json.dumps(manifest['files'])};",
+        sw_text,
+        count=1,
+    )
+    sw_text = re.sub(
+        r"const BUILD_SHELL_HASHES = \{[^\n]+\};",
+        f"const BUILD_SHELL_HASHES = {json.dumps(hashes)};",
+        sw_text,
+        count=1,
+    )
     sw_path.write_text(sw_text)
     return v1_entry, v2_entry, v2_rev
 
@@ -262,16 +310,22 @@ def export_json(page) -> dict:
 
 def run_all():
     assert (DIST / "shell-manifest.json").exists(), "Build web/dist first"
-    manifest = json.loads((DIST / "shell-manifest.json").read_text())
-    v1_rev = manifest["revision"]
-    rehearsal_rel = next(f for f in manifest["files"] if "rehearsal-" in f)
-    print(f"[Manifest] V1 revision={v1_rev}, files={len(manifest['files'])}, rehearsal={rehearsal_rel}")
+    v1_manifest = json.loads((DIST / "shell-manifest.json").read_text())
+    v1_rev = v1_manifest["revision"]
+    assert "hashes" in v1_manifest and len(v1_manifest["hashes"]) == len(v1_manifest["files"])
+    rehearsal_rel = next(f for f in v1_manifest["files"] if "rehearsal-" in f)
+    print(f"[Manifest] V1 revision={v1_rev}, files={len(v1_manifest['files'])}, rehearsal={rehearsal_rel}")
 
     print("[Python] Computing 19-measurement references for BodyM & COMFI...")
     py_refs = compute_python_references()
 
-    with tempfile.TemporaryDirectory(prefix="gnm-v2-") as tmpdir:
-        v2_dir = Path(tmpdir) / "dist_v2"
+    with tempfile.TemporaryDirectory(prefix="gnm-e2e-") as tmpdir:
+        tmp = Path(tmpdir)
+        sw_only_dir = tmp / "dist_sw_only"
+        sw_only_rev = build_real_sw_only_update(v1_manifest, sw_only_dir)
+        print(f"[Real SW-Only Build] V1 rev={v1_rev} -> SW-only rev={sw_only_rev} (all non-SW shell hashes identical)")
+
+        v2_dir = tmp / "dist_v2"
         v1_entry, v2_entry, v2_rev = build_synthetic_v2(DIST, v2_dir)
         print(f"[Synthetic V2] v1_entry={v1_entry} -> v2_entry={v2_entry}, rev={v2_rev}")
 
@@ -323,22 +377,16 @@ def run_all():
                 )
                 assert deleted is True, "Failed to delete ./engine/fit.mjs from shell cache"
 
-                # Simulate 503 on /engine/fit.mjs while all model chunks are already cached
                 RangeHandler.fail_path = "/engine/fit.mjs"
                 page.locator("button[aria-label='離線資產']").click()
                 page.wait_for_selector("text=AI 模型已驗證完成，尚需補齊應用程式離線殼層檔案", timeout=15000)
                 modal_text = page.locator("[role='dialog']").inner_text()
-                assert "所有公開模型已通過 SHA-256 驗證並快取於本機" not in modal_text, (
-                    f"Must NOT report ready when engine/fit.mjs is missing! Got: {modal_text}"
-                )
-                # Attempt repair while /engine/fit.mjs still returns 503 -> must remain NOT ready
+                assert "所有公開模型已通過 SHA-256 驗證並快取於本機" not in modal_text
                 page.get_by_role("button", name="下載全部離線資產").click()
                 page.wait_for_selector("text=下載中斷，請檢查網路後繼續", timeout=15000)
-                modal_after_503 = page.locator("[role='dialog']").inner_text()
-                assert "所有公開模型已通過 SHA-256 驗證並快取於本機" not in modal_after_503
+                assert "所有公開模型已通過 SHA-256 驗證並快取於本機" not in page.locator("[role='dialog']").inner_text()
                 print("[PASS 1b] Isolated shell-only missing engine/fit.mjs (503) accurately reports NOT ready while models stay cached")
 
-                # Restore /engine/fit.mjs to 200 and retry -> must report ready again
                 RangeHandler.fail_path = None
                 page.get_by_role("button", name="繼續下載").click()
                 page.wait_for_selector("text=所有公開模型已通過 SHA-256 驗證並快取於本機", timeout=30000)
@@ -346,11 +394,9 @@ def run_all():
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(300)
 
-                # ---- TEST 2: V1 -> V2 failed update protection & successful V2 recovery ----
-                RangeHandler.root = v2_dir
-                RangeHandler.fail_path = "/assets/index-v2test.js"
-
-                # Trigger SW update check AND online navigation while V2's entry JS returns 503
+                # ---- TEST 2 (Round 3 P1): Real two-build SW-only update failing with 503 preserves active V1 cache & offline modeling ----
+                RangeHandler.root = sw_only_dir
+                RangeHandler.fail_path = "/engine/fit.mjs"
                 page.evaluate(
                     """async () => {
                       const reg = await navigator.serviceWorker.getRegistration('./');
@@ -361,37 +407,106 @@ def run_all():
                 page.goto(f"{base}/?lang=zh-TW", wait_until="load")
                 page.wait_for_timeout(1200)
 
-                # Verify V2 failed install left NO partial V2 cache behind and active SW is still V1
-                sw_after_fail = inspect_sw_shell(page)
-                caches_after_fail = page.evaluate("() => caches.keys()")
-                assert sw_after_fail.get("revision") == v1_rev and sw_after_fail.get("ready") is True, sw_after_fail
-                assert not any(v2_rev in k for k in caches_after_fail), (
-                    f"Partial V2 cache leaked: {caches_after_fail}"
+                sw_after_sw_only_fail = inspect_sw_shell(page)
+                caches_after_sw_only_fail = page.evaluate("() => caches.keys()")
+                assert sw_after_sw_only_fail.get("revision") == v1_rev and sw_after_sw_only_fail.get("ready") is True, (
+                    sw_after_sw_only_fail
+                )
+                assert any(v1_rev in k for k in caches_after_sw_only_fail), (
+                    f"Active V1 cache was deleted on SW-only failed update! {caches_after_sw_only_fail}"
+                )
+                assert not any(sw_only_rev in k for k in caches_after_sw_only_fail), (
+                    f"Partial SW-only cache leaked: {caches_after_sw_only_fail}"
                 )
 
-                # Clear normal HTTP cache (keep Cache Storage), go offline, close tab, open brand-new tab -> V1 MUST still boot!
+                # Clear normal HTTP cache, go offline, close tab, open fresh tab -> V1 must boot AND complete offline modeling!
                 clear_http_cache(ctx, page)
                 ctx.set_offline(True)
                 page.close()
 
-                v1_offline = ctx.new_page()
-                failed_v1 = []
-                errs_v1 = []
-                v1_offline.on("requestfailed", lambda r: failed_v1.append(f"{r.url}: {r.failure}"))
-                v1_offline.on("pageerror", lambda e: errs_v1.append(str(e)))
-                v1_offline.goto(f"{base}/?lang=zh-TW", wait_until="load")
-                v1_offline.wait_for_selector("canvas", timeout=15000)
-                v1_offline.wait_for_timeout(800)
-                v1_script_src = v1_offline.locator('script[type="module"]').first.get_attribute("src")
-                assert not failed_v1, f"V1 offline after failed V2 update had failed requests: {failed_v1}"
-                assert not errs_v1, f"V1 offline after failed V2 update had page errors: {errs_v1}"
-                assert v1_script_src == v1_entry, f"Expected V1 entry {v1_entry}, got {v1_script_src}"
-                print(f"[PASS 2a] Failed V2 update (503) preserved V1 cleanly offline with cleared HTTP cache ({v1_script_src})")
+                sw_v1_offline = ctx.new_page()
+                failed_sw_v1 = []
+                errs_sw_v1 = []
+                sw_v1_offline.on("requestfailed", lambda r: failed_sw_v1.append(f"{r.url}: {r.failure}"))
+                sw_v1_offline.on("pageerror", lambda e: errs_sw_v1.append(str(e)))
+                sw_v1_offline.goto(f"{base}/?lang=zh-TW", wait_until="load")
+                sw_v1_offline.wait_for_selector("canvas", timeout=15000)
+                sw_v1_offline.wait_for_timeout(600)
+                assert not failed_sw_v1, f"V1 offline after failed SW-only update had failed requests: {failed_sw_v1}"
+                assert not errs_sw_v1, f"V1 offline after failed SW-only update had page errors: {errs_sw_v1}"
+                # Verify offline modeling still works end-to-end on preserved V1
+                sw_v1_offline.get_by_role("button", name="建立我的 3D 身形").click()
+                sw_v1_offline.wait_for_timeout(300)
+                sw_v1_offline.get_by_role("button", name="載入 BodyM 剪影").click()
+                sw_v1_offline.wait_for_selector("button:has-text('修正剪影')", timeout=90000)
+                sw_v1_offline.get_by_role("button", name="建立 3D 身形").click()
+                sw_v1_offline.wait_for_selector("button:has-text('自由皮尺')", timeout=90000)
+                exported_sw_v1_bodym = export_json(sw_v1_offline)
+                assert_19_dim_parity("BodyM (V1 offline after SW-only 503)", exported_sw_v1_bodym, py_refs["bodym"])
+                print("[PASS 2] Real two-build SW-only 503 failure preserved active V1 cache, offline boot, and full 19-dim BodyM modeling")
 
-                # Go back online, heal V2 (200), update SW -> wait for V2 activation
+                # Return to home & back online for Test 3
                 ctx.set_offline(False)
+                sw_v1_offline.goto(f"{base}/?lang=zh-TW", wait_until="load")
+                sw_v1_offline.wait_for_timeout(800)
+
+                # ---- TEST 3 (Round 3 P2-1 + Round 2 P1): V1 missing index.html + V2 broken (503) -> ENSURE_SHELL MUST reject wrong-revision HTML -> Heal V2 -> V2 boots offline ----
+                deleted_html = sw_v1_offline.evaluate(
+                    """async () => {
+                      const keys = await caches.keys();
+                      const shellKey = keys.find((k) => k.includes(':shell:'));
+                      if (!shellKey) return false;
+                      const cache = await caches.open(shellKey);
+                      const target = new URL('./index.html', window.location.href).href;
+                      return await cache.delete(target);
+                    }"""
+                )
+                assert deleted_html is True, "Failed to delete ./index.html from V1 shell cache"
+
+                RangeHandler.root = v2_dir
+                RangeHandler.fail_path = "/assets/index-v2test.js"
+                sw_v1_offline.evaluate(
+                    """async () => {
+                      const reg = await navigator.serviceWorker.getRegistration('./');
+                      if (reg) await reg.update().catch(() => {});
+                    }"""
+                )
+                sw_v1_offline.wait_for_timeout(1200)
+
+                # Open Offline Modal -> V1 SW detects missing index.html; clicking Download invokes ENSURE_SHELL
+                # Server returns V2's index.html (HTTP 200) -> V1 SW MUST reject it via SHA-256 mismatch!
+                sw_v1_offline.locator("button[aria-label='離線資產']").click()
+                sw_v1_offline.wait_for_selector("text=AI 模型已驗證完成，尚需補齊應用程式離線殼層檔案", timeout=15000)
+                sw_v1_offline.get_by_role("button", name="下載全部離線資產").click()
+                sw_v1_offline.wait_for_selector("text=下載中斷，請檢查網路後繼續", timeout=15000)
+                modal_mismatch = sw_v1_offline.locator("[role='dialog']").inner_text()
+                assert "所有公開模型已通過 SHA-256 驗證並快取於本機" not in modal_mismatch, (
+                    f"V1 MUST NOT report ready after fetching mismatched V2 HTML! Got: {modal_mismatch}"
+                )
+                sw_after_mismatch = inspect_sw_shell(sw_v1_offline)
+                assert sw_after_mismatch.get("revision") == v1_rev and sw_after_mismatch.get("ready") is False, (
+                    sw_after_mismatch
+                )
+                # Also verify V1's cache did NOT store V2's index.html
+                cached_html_in_v1 = sw_v1_offline.evaluate(
+                    """async (v1Rev) => {
+                      const keys = await caches.keys();
+                      const shellKey = keys.find((k) => k.endsWith(':shell:' + v1Rev));
+                      if (!shellKey) return null;
+                      const cache = await caches.open(shellKey);
+                      const hit = await cache.match(new URL('./index.html', window.location.href).href);
+                      return hit ? await hit.text() : null;
+                    }""",
+                    v1_rev,
+                )
+                assert cached_html_in_v1 is None, "V2 HTML was mistakenly cached into V1's shell cache!"
+                print("[PASS 3a] ENSURE_SHELL rejected wrong-revision V2 HTML via SHA-256 digest mismatch and refused ready state")
+                sw_v1_offline.keyboard.press("Escape")
+                sw_v1_offline.wait_for_timeout(300)
+
+                # Heal V2 (200), update SW -> wait for V2 activation -> clear HTTP cache -> offline cold-start V2!
                 RangeHandler.fail_path = None
-                v1_offline.evaluate(
+                sw_v1_offline.evaluate(
                     """async (targetRev) => {
                       const reg = await navigator.serviceWorker.getRegistration('./');
                       if (!reg) throw new Error('missing registration');
@@ -414,10 +529,9 @@ def run_all():
                     v2_rev,
                 )
 
-                # Clear normal HTTP cache again, go 100% offline, close tab, open brand-new tab -> V2 MUST boot!
-                clear_http_cache(ctx, v1_offline)
+                clear_http_cache(ctx, sw_v1_offline)
                 ctx.set_offline(True)
-                v1_offline.close()
+                sw_v1_offline.close()
 
                 cold = ctx.new_page()
                 failed_v2 = []
@@ -435,9 +549,9 @@ def run_all():
                 assert any(v2_rev in k for k in caches_after_v2) and not any(v1_rev in k for k in caches_after_v2), (
                     f"Expected only V2 shell cache to remain: {caches_after_v2}"
                 )
-                print(f"[PASS 2b] Recovered V2 update activated and booted offline with cleared HTTP cache ({v2_script_src})")
+                print(f"[PASS 3b] Recovered V2 update activated and booted offline with cleared HTTP cache ({v2_script_src})")
 
-                # ---- TEST 3: Offline media (MP3 200 + MP4 Range 206) ----
+                # ---- TEST 4: Offline media (MP3 200 + MP4 Range 206) ----
                 media_check = cold.evaluate(
                     """async (rehearsalRel) => {
                       const mp3 = await fetch('./audio/zh-TW/face_front.mp3');
@@ -457,11 +571,11 @@ def run_all():
                 assert media_check["mp3Status"] == 200 and media_check["mp3Len"] > 10000, media_check
                 assert media_check["mp4Status"] == 206 and media_check["mp4Len"] == 1024 and media_check["mp4Range"], media_check
                 print(
-                    f"[PASS 3] Offline media verified: MP3={media_check['mp3Status']} ({media_check['mp3Len']}B), "
+                    f"[PASS 4] Offline media verified: MP3={media_check['mp3Status']} ({media_check['mp3Len']}B), "
                     f"MP4={media_check['mp4Status']} ({media_check['mp4Range']})"
                 )
 
-                # ---- TEST 4: Offline COMFI auto-solve -> strict 19-dim parity + shape warning + Free Tape sync ----
+                # ---- TEST 5: Offline COMFI auto-solve -> strict 19-dim parity + shape warning + Free Tape sync ----
                 cold.get_by_role("button", name="試跑實拍去背範例").click()
                 cold.wait_for_selector("button:has-text('自由皮尺')", timeout=90000)
                 cold.wait_for_timeout(800)
@@ -471,7 +585,6 @@ def run_all():
                 exported_comfi_auto = export_json(cold)
                 assert_19_dim_parity("COMFI (auto offline)", exported_comfi_auto, py_refs["comfi"])
 
-                # Free Horizontal Tape: 3D -> Overlay (95cm -> 120cm) -> 3D
                 cold.get_by_role("button", name="自由皮尺").click()
                 cold.wait_for_timeout(400)
                 cold.get_by_role("button", name="輪廓對照").click()
@@ -491,35 +604,34 @@ def run_all():
                 cold.wait_for_timeout(400)
                 region_3d = cold.locator("[role='region'][aria-label='自由皮尺']").inner_text()
                 assert "120.0" in region_3d, f"Height lost after returning to 3D: {region_3d}"
-                print("[PASS 4] COMFI shape warning + 3D <-> Overlay Free Tape sync (95cm -> 120cm -> 3D) verified")
+                print("[PASS 5] COMFI shape warning + 3D <-> Overlay Free Tape sync (95cm -> 120cm -> 3D) verified")
 
-                # ---- TEST 5: Offline BodyM sample -> strict 19-dim parity ----
+                # ---- TEST 6: Offline BodyM + manual COMFI -> strict 19-dim parity ----
                 cold.get_by_role("button", name="返回").click()
                 cold.wait_for_timeout(400)
                 cold.get_by_role("button", name="載入 BodyM 剪影").click()
                 cold.wait_for_selector("button:has-text('修正剪影')", timeout=90000)
                 cold.wait_for_timeout(400)
                 bodym_cap = cold.locator("body").inner_text()
-                assert "174" in bodym_cap and "56.7" in bodym_cap, f"Expected 174 cm / 56.7 kg summary: {bodym_cap[:300]}"
+                assert "174" in bodym_cap and "56.7" in bodym_cap
                 cold.get_by_role("button", name="建立 3D 身形").click()
                 cold.wait_for_selector("button:has-text('自由皮尺')", timeout=90000)
                 cold.wait_for_timeout(500)
                 exported_bodym = export_json(cold)
-                assert_19_dim_parity("BodyM (offline)", exported_bodym, py_refs["bodym"])
+                assert_19_dim_parity("BodyM (V2 offline)", exported_bodym, py_refs["bodym"])
 
-                # ---- TEST 6: Offline manual COMFI sample -> strict 19-dim parity ----
                 cold.get_by_role("button", name="返回").click()
                 cold.wait_for_timeout(400)
                 cold.get_by_role("button", name="載入 COMFI 實拍").click()
                 cold.wait_for_selector("button:has-text('修正剪影')", timeout=90000)
                 cold.wait_for_timeout(400)
                 comfi_cap = cold.locator("body").inner_text()
-                assert "177" in comfi_cap and "62" in comfi_cap, f"Expected 177 cm / 62 kg summary: {comfi_cap[:300]}"
+                assert "177" in comfi_cap and "62" in comfi_cap
                 cold.get_by_role("button", name="建立 3D 身形").click()
                 cold.wait_for_selector("button:has-text('自由皮尺')", timeout=90000)
                 cold.wait_for_timeout(500)
                 exported_comfi_manual = export_json(cold)
-                assert_19_dim_parity("COMFI (manual offline)", exported_comfi_manual, py_refs["comfi"])
+                assert_19_dim_parity("COMFI (V2 manual offline)", exported_comfi_manual, py_refs["comfi"])
 
                 ctx.close()
                 browser.close()

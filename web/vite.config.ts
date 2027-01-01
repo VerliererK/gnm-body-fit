@@ -21,7 +21,10 @@ function productionCspPlugin(): Plugin {
   };
 }
 
-function collectShellFiles(distDir: string): { files: string[]; totalBytes: number; revision: string } {
+function collectShellFiles(
+  distDir: string,
+  swSource = '',
+): { files: string[]; hashes: Record<string, string>; totalBytes: number; revision: string } {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -40,18 +43,26 @@ function collectShellFiles(distDir: string): { files: string[]; totalBytes: numb
   walk(distDir);
   files.sort();
 
-  const hash = createHash('sha256');
+  const hashes: Record<string, string> = {};
+  const revHash = createHash('sha256');
   let totalBytes = 0;
   for (const rel of files) {
     const full = path.join(distDir, rel.slice(2));
     const buf = fs.readFileSync(full);
+    const fileSha = createHash('sha256').update(buf).digest('hex');
+    hashes[rel] = fileSha;
     totalBytes += buf.byteLength;
-    hash.update(rel);
-    hash.update('\0');
-    hash.update(buf);
+    revHash.update(rel);
+    revHash.update('\0');
+    revHash.update(fileSha);
+    revHash.update('\n');
   }
-  const revision = hash.digest('hex').slice(0, 16);
-  return { files, totalBytes, revision };
+  // Include raw sw.js source (before header injection) so a SW-only deployment
+  // always receives a distinct BUILD_REVISION and isolated CACHE_NAME.
+  revHash.update('__sw_source__\0');
+  revHash.update(swSource);
+  const revision = revHash.digest('hex').slice(0, 16);
+  return { files, hashes, totalBytes, revision };
 }
 
 function pwaShellManifestPlugin(): Plugin {
@@ -63,18 +74,19 @@ function pwaShellManifestPlugin(): Plugin {
       outDir = path.resolve(cfg.root, cfg.build.outDir);
     },
     closeBundle() {
-      const { files, totalBytes, revision } = collectShellFiles(outDir);
-      const manifest = { revision, totalBytes, files };
+      const swPath = path.join(outDir, 'sw.js');
+      const swSource = fs.existsSync(swPath) ? fs.readFileSync(swPath, 'utf-8') : '';
+      const { files, hashes, totalBytes, revision } = collectShellFiles(outDir, swSource);
+      const manifest = { revision, totalBytes, files, hashes };
       fs.writeFileSync(path.join(outDir, 'shell-manifest.json'), JSON.stringify(manifest, null, 2));
 
-      const swPath = path.join(outDir, 'sw.js');
       if (fs.existsSync(swPath)) {
-        const src = fs.readFileSync(swPath, 'utf-8');
         const header =
           `// Auto-generated shell manifest by Vite build\n` +
           `const BUILD_REVISION = ${JSON.stringify(revision)};\n` +
-          `const BUILD_SHELL_FILES = ${JSON.stringify(files)};\n`;
-        fs.writeFileSync(swPath, `${header}\n${src}`);
+          `const BUILD_SHELL_FILES = ${JSON.stringify(files)};\n` +
+          `const BUILD_SHELL_HASHES = ${JSON.stringify(hashes)};\n`;
+        fs.writeFileSync(swPath, `${header}\n${swSource}`);
       }
     },
   };

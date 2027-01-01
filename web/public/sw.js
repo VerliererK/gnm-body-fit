@@ -7,6 +7,10 @@ const REVISION = typeof BUILD_REVISION === 'string' ? BUILD_REVISION : 'dev';
 const SHELL_FILES = Array.isArray(typeof BUILD_SHELL_FILES !== 'undefined' ? BUILD_SHELL_FILES : null)
   ? BUILD_SHELL_FILES
   : ['./index.html', './manifest.webmanifest', './mark.svg'];
+const SHELL_HASHES =
+  typeof BUILD_SHELL_HASHES !== 'undefined' && BUILD_SHELL_HASHES && typeof BUILD_SHELL_HASHES === 'object'
+    ? BUILD_SHELL_HASHES
+    : {};
 
 const ROOT = self.registration.scope;
 const abs = (path) => new URL(path, ROOT).href;
@@ -15,9 +19,25 @@ const CACHE_NAME = CACHE_PREFIX + REVISION;
 const INDEX_URL = abs('./index.html');
 const SHELL_URLS = SHELL_FILES.map(abs);
 const SHELL_SET = new Set(SHELL_URLS);
+const SHELL_HASH_MAP = new Map(
+  Object.entries(SHELL_HASHES).map(([rel, digest]) => [abs(rel), String(digest)]),
+);
+
+async function sha256Hex(buffer) {
+  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  const bytes = new Uint8Array(digest);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
 
 async function cacheFilesAtomically(cache, urls) {
-  await Promise.all(
+  // Fetch & verify ALL requested files against this revision's SHA-256 digests
+  // BEFORE writing any of them into the cache, so wrong-revision assets (e.g. V2 HTML
+  // fetched during V1 repair) are always rejected cleanly.
+  const verified = await Promise.all(
     urls.map(async (url) => {
       const req = new Request(url, {
         cache: 'reload',
@@ -28,14 +48,46 @@ async function cacheFilesAtomically(cache, urls) {
       if (resp.status !== 200) {
         throw new Error(`Failed to cache ${url}: HTTP ${resp.status}`);
       }
-      await cache.put(url, resp);
+      const buf = await resp.arrayBuffer();
+      const expected = SHELL_HASH_MAP.get(url);
+      if (expected) {
+        const actual = await sha256Hex(buf);
+        if (actual !== expected) {
+          throw new Error(`Hash mismatch for ${url}: expected ${expected.slice(0, 12)}, got ${actual.slice(0, 12)}`);
+        }
+      }
+      const headers = new Headers();
+      const contentType = resp.headers.get('Content-Type');
+      if (contentType) headers.set('Content-Type', contentType);
+      headers.set('Content-Length', String(buf.byteLength));
+      const acceptRanges = resp.headers.get('Accept-Ranges');
+      if (acceptRanges) headers.set('Accept-Ranges', acceptRanges);
+      return {
+        url,
+        response: new Response(buf, { status: 200, statusText: 'OK', headers }),
+      };
     }),
   );
+  await Promise.all(verified.map(({ url, response }) => cache.put(url, response)));
 }
 
 async function findMissingShellUrls(cache) {
-  const keys = new Set((await cache.keys()).map((r) => r.url));
-  return SHELL_URLS.filter((u) => !keys.has(u));
+  const checks = await Promise.all(
+    SHELL_URLS.map(async (url) => {
+      const hit = await cache.match(url);
+      if (!hit) return url;
+      const expected = SHELL_HASH_MAP.get(url);
+      if (expected) {
+        const actual = await sha256Hex(await hit.arrayBuffer());
+        if (actual !== expected) {
+          await cache.delete(url).catch(() => {});
+          return url;
+        }
+      }
+      return null;
+    }),
+  );
+  return checks.filter(Boolean);
 }
 
 async function serveRangeFromCache(req, cache) {
@@ -90,15 +142,21 @@ async function serveRangeFromCache(req, cache) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cacheFilesAtomically(cache, SHELL_URLS))
-      .catch(async (err) => {
-        // Never leave a partial revision cache behind when an update fails
-        await caches.delete(CACHE_NAME).catch(() => {});
+    (async () => {
+      const existed = await caches.has(CACHE_NAME);
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cacheFilesAtomically(cache, SHELL_URLS);
+        await self.skipWaiting();
+      } catch (err) {
+        // Only delete a brand-new revision cache created by this failed install;
+        // never delete an existing active cache.
+        if (!existed) {
+          await caches.delete(CACHE_NAME).catch(() => {});
+        }
         throw err;
-      })
-      .then(() => self.skipWaiting()),
+      }
+    })(),
   );
 });
 

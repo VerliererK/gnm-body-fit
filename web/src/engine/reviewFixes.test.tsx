@@ -505,4 +505,236 @@ describe('P2-5 & Round 2: CaptureScreen cancellation, StrictMode, and busy-state
       root.unmount();
     });
   });
+
+  it('keeps BodyM photos and 174/56.7 solver inputs intact when cancelling a switch to COMFI mid-matting', async () => {
+    const bodymFront = makeDummyEntry('front');
+    const bodymSide = makeDummyEntry('side');
+    const dummyCanvas = document.createElement('canvas');
+
+    mockedClient.loadSampleViewCanvases.mockImplementation(async (key: 'bodym' | 'comfi') =>
+      key === 'bodym'
+        ? { front: dummyCanvas, side: dummyCanvas, height_cm: 174, weight_kg: 56.7 }
+        : { front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 },
+    );
+
+    let callCount = 0;
+    let resolveComfiSide!: (e: ViewPhotoEntry) => void;
+    mockedClient.inspectPhotoCanvas.mockImplementation((slot: 'front' | 'side') => {
+      callCount += 1;
+      if (callCount === 1) return Promise.resolve(bodymFront);
+      if (callCount === 2) return Promise.resolve(bodymSide);
+      if (callCount === 3) return Promise.resolve(makeDummyEntry(slot));
+      return new Promise<ViewPhotoEntry>((resolve) => {
+        resolveComfiSide = resolve;
+      });
+    });
+    mockedClient.solveBodyFit.mockResolvedValue(makeDummyModel());
+
+    const onSolved = vi.fn();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <CaptureScreen
+          demoModel={null}
+          theme="light"
+          lang="zh-TW"
+          onToggleTheme={() => {}}
+          onBack={() => {}}
+          onSolved={onSolved}
+        />,
+      );
+    });
+
+    // 1. Load BodyM manually
+    const bodymBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('BodyM'),
+    );
+    await act(async () => {
+      bodymBtn!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(container.textContent).toContain('174 cm');
+    expect(container.textContent).toContain('56.7 kg');
+
+    // 2. Tap height/weight summary -> return to basics -> choose COMFI
+    const summaryBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('174 cm'),
+    );
+    await act(async () => {
+      summaryBtn!.click();
+    });
+
+    const comfiBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('COMFI'),
+    );
+    await act(async () => {
+      comfiBtn!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    // 3. Cancel while COMFI side view is still matting
+    const cancelBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '取消',
+    );
+    expect(cancelBtn).toBeTruthy();
+    await act(async () => {
+      cancelBtn!.click();
+      resolveComfiSide(makeDummyEntry('side'));
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    // Summary must still show BodyM's 174 cm / 56.7 kg (NOT 177 / 62!)
+    expect(container.textContent).toContain('174 cm');
+    expect(container.textContent).toContain('56.7 kg');
+    expect(container.textContent).not.toContain('177 cm');
+
+    // 4. Build model -> solver must receive BodyM photos + 174 / 56.7 / 'bodym'
+    const buildBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('建立 3D 身形'),
+    );
+    expect(buildBtn).toBeTruthy();
+    await act(async () => {
+      buildBtn!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    expect(mockedClient.solveBodyFit).toHaveBeenCalledTimes(1);
+    const [viewsArg, hArg, wArg, sampleArg] = mockedClient.solveBodyFit.mock.calls[0]!;
+    expect(viewsArg.front).toBe(bodymFront);
+    expect(viewsArg.side).toBe(bodymSide);
+    expect(hArg).toBe(174);
+    expect(wArg).toBe(56.7);
+    expect(sampleArg).toBe('bodym');
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('keeps BodyM intact if COMFI side inspect fails, then swaps atomically to COMFI on successful retry', async () => {
+    const bodymFront = makeDummyEntry('front');
+    const bodymSide = makeDummyEntry('side');
+    const comfiFront = makeDummyEntry('front');
+    const comfiSide = makeDummyEntry('side');
+    const dummyCanvas = document.createElement('canvas');
+
+    mockedClient.loadSampleViewCanvases.mockImplementation(async (key: 'bodym' | 'comfi') =>
+      key === 'bodym'
+        ? { front: dummyCanvas, side: dummyCanvas, height_cm: 174, weight_kg: 56.7 }
+        : { front: dummyCanvas, side: dummyCanvas, height_cm: 177, weight_kg: 62 },
+    );
+
+    let callCount = 0;
+    mockedClient.inspectPhotoCanvas.mockImplementation((slot: 'front' | 'side') => {
+      callCount += 1;
+      if (callCount === 1) return Promise.resolve(bodymFront);
+      if (callCount === 2) return Promise.resolve(bodymSide);
+      if (callCount === 3) return Promise.resolve(makeDummyEntry(slot)); // COMFI front ok
+      if (callCount === 4) return Promise.reject(Object.assign(new Error('boom'), { code: 'runtime' })); // COMFI side fails!
+      if (callCount === 5) return Promise.resolve(comfiFront);
+      return Promise.resolve(comfiSide);
+    });
+    mockedClient.solveBodyFit.mockResolvedValue(makeDummyModel());
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <CaptureScreen
+          demoModel={null}
+          theme="light"
+          lang="zh-TW"
+          onToggleTheme={() => {}}
+          onBack={() => {}}
+          onSolved={vi.fn()}
+        />,
+      );
+    });
+
+    // 1. Load BodyM
+    const bodymBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('BodyM'),
+    );
+    await act(async () => {
+      bodymBtn!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    // 2. Return to basics and attempt COMFI switch (2nd photo fails)
+    const summary1 = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('174 cm'),
+    );
+    await act(async () => {
+      summary1!.click();
+    });
+    const comfiBtn1 = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('COMFI'),
+    );
+    await act(async () => {
+      comfiBtn1!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    // BodyM photos & 174 / 56.7 must still be intact
+    expect(container.textContent).toContain('174 cm');
+    expect(container.textContent).toContain('56.7 kg');
+    expect(container.textContent).not.toContain('177 cm');
+
+    const buildAfterFail = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('建立 3D 身形'),
+    );
+    await act(async () => {
+      buildAfterFail!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(mockedClient.solveBodyFit).toHaveBeenCalledTimes(1);
+    expect(mockedClient.solveBodyFit.mock.calls[0]!.slice(0, 4)).toEqual([
+      { front: bodymFront, side: bodymSide },
+      174,
+      56.7,
+      'bodym',
+    ]);
+
+    // 3. Retry COMFI switch -> succeeds atomically
+    const summary2 = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('174 cm'),
+    );
+    await act(async () => {
+      summary2!.click();
+    });
+    const comfiBtn2 = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('COMFI'),
+    );
+    await act(async () => {
+      comfiBtn2!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    expect(container.textContent).toContain('177 cm');
+    expect(container.textContent).toContain('62 kg');
+
+    const buildAfterSuccess = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('建立 3D 身形'),
+    );
+    await act(async () => {
+      buildAfterSuccess!.click();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(mockedClient.solveBodyFit).toHaveBeenCalledTimes(2);
+    expect(mockedClient.solveBodyFit.mock.calls[1]!.slice(0, 4)).toEqual([
+      { front: comfiFront, side: comfiSide },
+      177,
+      62,
+      'comfi',
+    ]);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
 });
