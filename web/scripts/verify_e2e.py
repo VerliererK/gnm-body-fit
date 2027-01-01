@@ -3,23 +3,28 @@
 Covers:
 1. Full offline shell + SHA-256 model readiness, followed by isolated shell-only
    missing file (engine/fit.mjs deleted + 503) -> NOT ready -> restored 200 -> ready again.
-2. Real two-build SW-only update safety (Round 3 P1 + Round 4 P2):
+2. Real two-build SW-only update safety (Round 3 P1 + Round 4 P2 + Round 5 P3):
    - Builds the SW-only update using an isolated temporary publicDir & Vite config
      (NEVER mutating web/public/sw.js or any file in the working tree).
-   - Verifies that serving unchanged V1 sw.js fails the updatefound check (negative proof).
+   - Verifies a stalled /sw.js exceeds timeout promptly with reason='update-timeout'
+     (never hanging on reg.update(), and never confused with 'no-updatefound').
+   - Verifies serving unchanged V1 sw.js fails cleanly with reason='no-updatefound'.
    - Serves SW-only build with 503 on /engine/fit.mjs, observes updatefound -> redundant,
      confirms per-case HTTP 503 count >= 1 on /engine/fit.mjs, clears HTTP cache via CDP,
      goes offline, closes tab, opens fresh tab, and verifies V1 still boots AND completes
      an offline 19-dim BodyM solve cleanly.
-3. Wrong-revision HTML rejection during ENSURE_SHELL repair & V1 -> V2 recovery (Round 3 P2-1 + Round 4 P2):
-   - Deletes index.html from V1's shell cache, switches server to V2 (renamed entry JS
-     returning 503 so V2 SW triggers updatefound -> redundant with recorded 503).
-   - Verifies plain offline disconnect does NOT satisfy the hash-mismatch assertion (negative proof).
-   - Online: triggers repair via UI + ENSURE_SHELL, verifies per-case HTTP 200 count >= 1
-     on /index.html AND exact ENSURE_SHELL error ("Hash mismatch" for "index.html"),
-     confirming V1 refuses ready state and never stores V2 HTML.
-   - Restores V2 entry JS to 200, completes V2 update, clears HTTP cache via CDP, goes
-     offline, closes tab, opens fresh tab -> V2 boots cleanly offline with 0 failed requests.
+3. Intact V1 navigation guard + missing-HTML ENSURE_SHELL SHA-256 rejection + V2 recovery
+   (Round 2 P1 + Round 3 P2-1 + Round 4 P2 + Round 5 P2):
+   - Test 3a (Intact V1): BEFORE deleting V1 index.html, switch server to renamed-entry V2
+     returning 503 on /assets/index-v2test.js -> observe updatefound -> redundant + 503 >= 1
+     -> navigate online -> clear HTTP cache -> go offline -> open fresh tab -> verify V1
+     still boots with v1_entry and 0 failed requests.
+   - Test 3b (Missing V1 HTML): Delete index.html from V1 cache; self-test helper rejects
+     bad payloads (wrong rev, ready=True, no-active-worker, empty error, hash-mismatch);
+     offline ENSURE_SHELL explicitly asserts V1 rev, ready=False, non-empty non-hash error;
+     online repair confirms HTTP 200 on V2 /index.html and exact SHA-256 Hash mismatch error.
+   - Test 3c (V2 recovery): Restore V2 entry JS to 200, complete V2 update, clear HTTP cache,
+     go offline, close tab, open fresh tab -> V2 boots cleanly with v2_entry and 0 failures.
 4. Offline media: voice MP3 (200) and rehearsal MP4 Range (206 Partial Content).
 5. Strict 19-measurement numerical parity against Python (scripts/gnm_wasm_parity.py
    tolerances: <= 0.1 cm for chest/waist/hip, <= 0.2 cm for all other 16 dimensions)
@@ -38,6 +43,7 @@ import socketserver
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -53,9 +59,16 @@ PRIMARY_CM = 0.1
 OTHER_CM = 0.2
 
 
+class ThreadedHTTPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 class RangeHandler(http.server.BaseHTTPRequestHandler):
     root: Path = DIST
     fail_path: str | None = None
+    delay_path: str | None = None
+    delay_seconds: float = 0.0
     _lock = threading.Lock()
     _requests: list[tuple[str, int]] = []
 
@@ -84,6 +97,8 @@ class RangeHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path_only = self.path.split("?", 1)[0]
+        if self.delay_path and path_only == self.delay_path and self.delay_seconds > 0:
+            time.sleep(self.delay_seconds)
         if self.fail_path and path_only == self.fail_path:
             self.record_request(path_only, 503)
             self.send_response(503)
@@ -136,7 +151,7 @@ class RangeHandler(http.server.BaseHTTPRequestHandler):
 
 
 def start_server():
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), RangeHandler)
+    httpd = ThreadedHTTPServer(("127.0.0.1", 0), RangeHandler)
     port = httpd.server_address[1]
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
     t.start()
@@ -374,30 +389,38 @@ def ensure_sw_shell(page) -> dict:
 
 
 def trigger_failed_sw_update(page, timeout_ms: int = 15000) -> dict:
-    """Attach updatefound BEFORE reg.update(), wait for installing worker -> redundant.
-
-    Raises RuntimeError if no updatefound event fires (e.g. server kept serving unchanged
-    sw.js or sw.js fetch failed) or if the installing worker does not become redundant.
+    """Attach updatefound BEFORE reg.update(), bound BOTH reg.update() and worker state
+    transitions under ONE single deadline, and distinguish 'update-timeout' (stalled
+    reg.update()) from 'no-updatefound' (reg.update() completed with no new worker).
     """
     result = page.evaluate(
         """async (timeoutMs) => {
           const reg = await navigator.serviceWorker.getRegistration('./');
           if (!reg) return { ok: false, reason: 'no-registration' };
 
-          let observedStates = [];
+          const observedStates = [];
           let updateFound = false;
+          let updateSettled = false;
+          let settled = false;
 
-          const done = new Promise((resolve) => {
-            const timer = setTimeout(() => {
-              reg.removeEventListener('updatefound', onFound);
-              resolve({ ok: false, reason: updateFound ? 'redundant-timeout' : 'no-updatefound', updateFound, states: observedStates });
-            }, timeoutMs);
-
+          return await new Promise((resolve) => {
             const finish = (payload) => {
+              if (settled) return;
+              settled = true;
               clearTimeout(timer);
               reg.removeEventListener('updatefound', onFound);
               resolve(payload);
             };
+
+            const timer = setTimeout(() => {
+              if (!updateSettled) {
+                finish({ ok: false, reason: 'update-timeout', updateFound, states: observedStates });
+              } else if (!updateFound) {
+                finish({ ok: false, reason: 'no-updatefound', updateFound, states: observedStates });
+              } else {
+                finish({ ok: false, reason: 'redundant-timeout', updateFound, states: observedStates });
+              }
+            }, timeoutMs);
 
             const track = (worker) => {
               if (!worker) {
@@ -425,14 +448,20 @@ def trigger_failed_sw_update(page, timeout_ms: int = 15000) -> dict:
             };
 
             reg.addEventListener('updatefound', onFound, { once: true });
-          });
 
-          try {
-            await reg.update();
-          } catch (err) {
-            return { ok: false, reason: 'update-rejected', error: String(err), updateFound, states: observedStates };
-          }
-          return await done;
+            // Run reg.update() inside the SAME deadline so a stalled /sw.js never hangs past timeoutMs
+            Promise.resolve()
+              .then(() => reg.update())
+              .then(
+                () => {
+                  updateSettled = true;
+                },
+                (err) => {
+                  updateSettled = true;
+                  finish({ ok: false, reason: 'update-rejected', error: String(err), updateFound, states: observedStates });
+                },
+              );
+          });
         }""",
         timeout_ms,
     )
@@ -449,6 +478,36 @@ def assert_hash_mismatch_error(resp: dict, expected_rev: str, expected_path: str
     assert "Hash mismatch" in err and expected_path in err, (
         f"Expected SHA-256 Hash mismatch for '{expected_path}', got: {resp}"
     )
+
+
+def assert_offline_repair_error(resp: dict, expected_rev: str):
+    """Directly assert an offline ENSURE_SHELL response: from expected_rev, ready=False,
+    has a non-empty download/network error, and is NOT a SHA-256 Hash mismatch.
+    """
+    assert resp.get("revision") == expected_rev, f"Expected revision {expected_rev}, got: {resp}"
+    assert resp.get("ready") is False, f"Offline repair MUST report ready=False, got: {resp}"
+    err = str(resp.get("error") or "").strip()
+    assert err, f"Offline repair MUST report a non-empty error, got: {resp}"
+    assert "Hash mismatch" not in err, f"Offline repair unexpectedly reported Hash mismatch: {resp}"
+
+
+def verify_offline_assertion_self_checks(expected_rev: str):
+    """Prove assert_offline_repair_error rejects wrong rev, ready=True, no-active-worker, missing error, and hash-mismatch."""
+    bad_payloads = [
+        ("wrong-revision", {"revision": "wrong-rev", "ready": False, "error": "Failed to fetch"}),
+        ("false-ready", {"revision": expected_rev, "ready": True, "error": "Failed to fetch"}),
+        ("no-active-worker", {"error": "no-active-worker"}),
+        ("missing-error", {"revision": expected_rev, "ready": False}),
+        ("empty-error", {"revision": expected_rev, "ready": False, "error": "   "}),
+        ("hash-mismatch", {"revision": expected_rev, "ready": False, "error": "Hash mismatch for index.html"}),
+    ]
+    for label, payload in bad_payloads:
+        rejected = False
+        try:
+            assert_offline_repair_error(payload, expected_rev)
+        except AssertionError:
+            rejected = True
+        assert rejected, f"assert_offline_repair_error MUST reject {label}: {payload}"
 
 
 def export_json(page) -> dict:
@@ -470,6 +529,9 @@ def run_all():
     rehearsal_rel = next(f for f in v1_manifest["files"] if "rehearsal-" in f)
     print(f"[Manifest] V1 revision={v1_rev}, files={len(v1_manifest['files'])}, rehearsal={rehearsal_rel}")
 
+    verify_offline_assertion_self_checks(v1_rev)
+    print("[Self-Check] assert_offline_repair_error rejects wrong-rev, ready=True, no-active-worker, empty-error, and hash-mismatch")
+
     print("[Python] Computing 19-measurement references for BodyM & COMFI...")
     py_refs = compute_python_references()
 
@@ -488,6 +550,8 @@ def run_all():
 
         RangeHandler.root = DIST
         RangeHandler.fail_path = None
+        RangeHandler.delay_path = None
+        RangeHandler.delay_seconds = 0.0
         RangeHandler.reset_requests()
         httpd, port = start_server()
         base = f"http://127.0.0.1:{port}"
@@ -558,8 +622,29 @@ def run_all():
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(300)
 
-                # ---- TEST 2 (Round 3 P1 + Round 4 P2): Real two-build SW-only update failing with 503 preserves active V1 cache & offline modeling ----
-                # Negative proof: while server still serves unchanged V1 sw.js, updatefound check MUST fail!
+                # ---- TEST 2 (Round 3 P1 + Round 4 P2 + Round 5 P3): Real two-build SW-only update failing with 503 ----
+                # 2a-1: Timeout proof — stalling /sw.js longer than timeout_ms MUST return promptly with 'update-timeout' (NOT 'no-updatefound')
+                RangeHandler.delay_path = "/sw.js"
+                RangeHandler.delay_seconds = 1.5
+                t0 = time.monotonic()
+                timed_out_properly = False
+                try:
+                    trigger_failed_sw_update(page, timeout_ms=400)
+                except RuntimeError as exc:
+                    elapsed = time.monotonic() - t0
+                    assert elapsed < 1.2, f"trigger_failed_sw_update hung past deadline ({elapsed:.2f}s): {exc}"
+                    assert "update-timeout" in str(exc) and "no-updatefound" not in str(exc), (
+                        f"Expected 'update-timeout' for stalled /sw.js, got: {exc}"
+                    )
+                    timed_out_properly = True
+                finally:
+                    RangeHandler.delay_path = None
+                    RangeHandler.delay_seconds = 0.0
+                assert timed_out_properly, "Stalled /sw.js MUST trigger update-timeout!"
+                # Let the background delayed /sw.js thread finish cleanly before next check
+                page.wait_for_timeout(1300)
+
+                # 2a-2: Negative proof — serving unchanged V1 sw.js normally MUST fail with 'no-updatefound'
                 unchanged_failed = False
                 try:
                     trigger_failed_sw_update(page, timeout_ms=1500)
@@ -567,9 +652,9 @@ def run_all():
                     assert "no-updatefound" in str(exc), f"Unexpected error for unchanged sw.js: {exc}"
                     unchanged_failed = True
                 assert unchanged_failed, "trigger_failed_sw_update MUST fail when server keeps serving unchanged V1 sw.js!"
-                print("[PASS 2a] Negative check verified: unchanged V1 sw.js fails updatefound assertion (no false positive)")
+                print("[PASS 2a] Timeout & negative checks verified: stalled /sw.js -> 'update-timeout' promptly; unchanged V1 sw.js -> 'no-updatefound'")
 
-                # Switch to real SW-only build with isolated per-case counter & 503 on /engine/fit.mjs
+                # 2b: Switch to real SW-only build with isolated per-case counter & 503 on /engine/fit.mjs
                 RangeHandler.reset_requests()
                 RangeHandler.root = sw_only_dir
                 RangeHandler.fail_path = "/engine/fit.mjs"
@@ -582,7 +667,6 @@ def run_all():
                     f"Expected /engine/fit.mjs 503 during SW-only install, got: {RangeHandler.snapshot_requests()}"
                 )
 
-                # Also perform an online navigation while broken SW-only build is served
                 page.goto(f"{base}/?lang=zh-TW", wait_until="load")
                 page.wait_for_timeout(800)
 
@@ -598,7 +682,6 @@ def run_all():
                     f"Partial SW-only cache leaked: {caches_after_sw_only_fail}"
                 )
 
-                # Clear normal HTTP cache, go offline, close tab, open fresh tab -> V1 must boot AND complete offline modeling!
                 clear_http_cache(ctx, page)
                 ctx.set_offline(True)
                 page.close()
@@ -627,13 +710,50 @@ def run_all():
                     f"preserved V1 cache, offline boot, and full 19-dim BodyM modeling"
                 )
 
-                # Return to home & back online for Test 3
+                # ---- TEST 3a (Round 2 P1 + Round 5 P2-1): Intact V1 + Renamed-Entry V2 (503) + Online Navigation -> V1 still boots offline with v1_entry ----
                 ctx.set_offline(False)
-                sw_v1_offline.goto(f"{base}/?lang=zh-TW", wait_until="load")
-                sw_v1_offline.wait_for_timeout(800)
+                RangeHandler.reset_requests()
+                RangeHandler.root = v2_dir
+                RangeHandler.fail_path = "/assets/index-v2test.js"
 
-                # ---- TEST 3 (Round 3 P2-1 + Round 4 P2): V1 missing index.html + V2 broken (503) -> ENSURE_SHELL MUST reject wrong-revision HTML via SHA-256 -> Heal V2 -> V2 boots offline ----
-                deleted_html = sw_v1_offline.evaluate(
+                sw_v1_offline.goto(f"{base}/?lang=zh-TW", wait_until="load")
+                sw_v1_offline.wait_for_timeout(600)
+
+                v2_intact_fail = trigger_failed_sw_update(sw_v1_offline, timeout_ms=15000)
+                v2_intact_503s = RangeHandler.count_requests("/assets/index-v2test.js", 503)
+                assert v2_intact_503s >= 1, (
+                    f"Expected 503 on /assets/index-v2test.js in Test 3a, got: {RangeHandler.snapshot_requests()}"
+                )
+
+                # Online navigation while renamed-entry V2 is broken MUST NOT overwrite intact V1's cached index.html
+                sw_v1_offline.goto(f"{base}/?lang=zh-TW", wait_until="load")
+                sw_v1_offline.wait_for_timeout(600)
+                sw_intact_state = inspect_sw_shell(sw_v1_offline)
+                assert sw_intact_state.get("revision") == v1_rev and sw_intact_state.get("ready") is True, sw_intact_state
+
+                clear_http_cache(ctx, sw_v1_offline)
+                ctx.set_offline(True)
+                sw_v1_offline.close()
+
+                v1_intact_offline = ctx.new_page()
+                failed_v1_intact = []
+                errs_v1_intact = []
+                v1_intact_offline.on("requestfailed", lambda r: failed_v1_intact.append(f"{r.url}: {r.failure}"))
+                v1_intact_offline.on("pageerror", lambda e: errs_v1_intact.append(str(e)))
+                v1_intact_offline.goto(f"{base}/?lang=zh-TW", wait_until="load")
+                v1_intact_offline.wait_for_selector("canvas", timeout=15000)
+                v1_intact_offline.wait_for_timeout(600)
+                v1_intact_src = v1_intact_offline.locator('script[type="module"]').first.get_attribute("src")
+                assert not failed_v1_intact, f"Intact V1 offline after renamed V2 503 had failed requests: {failed_v1_intact}"
+                assert not errs_v1_intact, f"Intact V1 offline after renamed V2 503 had page errors: {errs_v1_intact}"
+                assert v1_intact_src == v1_entry, f"Expected intact V1 entry {v1_entry}, got {v1_intact_src}"
+                print(
+                    f"[PASS 3a] Intact V1 preserved after renamed-entry V2 503 + online navigation "
+                    f"(states={v2_intact_fail['states']}, js 503s={v2_intact_503s}, offline entry={v1_intact_src})"
+                )
+
+                # ---- TEST 3b (Round 3 P2-1 + Round 5 P2-2): Missing V1 index.html -> Offline error check & Online ENSURE_SHELL SHA-256 rejection ----
+                deleted_html = v1_intact_offline.evaluate(
                     """async () => {
                       const keys = await caches.keys();
                       const shellKey = keys.find((k) => k.includes(':shell:'));
@@ -645,36 +765,19 @@ def run_all():
                 )
                 assert deleted_html is True, "Failed to delete ./index.html from V1 shell cache"
 
-                # First trigger V2 broken install and verify updatefound -> redundant + 503 on V2 entry JS
-                RangeHandler.reset_requests()
-                RangeHandler.root = v2_dir
-                RangeHandler.fail_path = "/assets/index-v2test.js"
-                v2_fail_update = trigger_failed_sw_update(sw_v1_offline, timeout_ms=15000)
-                v2_js_503_count = RangeHandler.count_requests("/assets/index-v2test.js", 503)
-                assert v2_js_503_count >= 1, (
-                    f"Expected 503 on /assets/index-v2test.js during V2 install, got: {RangeHandler.snapshot_requests()}"
-                )
+                # Direct assertion on offline ENSURE_SHELL response (still offline!):
+                # must come from V1, ready=False, non-empty download error, and NOT 'Hash mismatch'
+                offline_repair_resp = ensure_sw_shell(v1_intact_offline)
+                assert_offline_repair_error(offline_repair_resp, v1_rev)
 
-                # Negative proof: plain offline disconnect must NOT pass assert_hash_mismatch_error
-                ctx.set_offline(True)
-                offline_repair_resp = ensure_sw_shell(sw_v1_offline)
-                offline_rejected_properly = False
-                try:
-                    assert_hash_mismatch_error(offline_repair_resp, v1_rev, "index.html")
-                except AssertionError:
-                    offline_rejected_properly = True
-                assert offline_rejected_properly, (
-                    f"Plain offline disconnect unexpectedly passed hash-mismatch assertion: {offline_repair_resp}"
-                )
+                # Go back online (still serving broken V2 with 503 on /assets/index-v2test.js and HTTP 200 on V2 /index.html)
                 ctx.set_offline(False)
-
-                # Online repair via UI + direct ENSURE_SHELL check with fresh per-case request log
                 RangeHandler.reset_requests()
-                sw_v1_offline.locator("button[aria-label='離線資產']").click()
-                sw_v1_offline.wait_for_selector("text=AI 模型已驗證完成，尚需補齊應用程式離線殼層檔案", timeout=15000)
-                sw_v1_offline.get_by_role("button", name="下載全部離線資產").click()
-                sw_v1_offline.wait_for_selector("text=下載中斷，請檢查網路後繼續", timeout=15000)
-                modal_mismatch = sw_v1_offline.locator("[role='dialog']").inner_text()
+                v1_intact_offline.locator("button[aria-label='離線資產']").click()
+                v1_intact_offline.wait_for_selector("text=AI 模型已驗證完成，尚需補齊應用程式離線殼層檔案", timeout=15000)
+                v1_intact_offline.get_by_role("button", name="下載全部離線資產").click()
+                v1_intact_offline.wait_for_selector("text=下載中斷，請檢查網路後繼續", timeout=15000)
+                modal_mismatch = v1_intact_offline.locator("[role='dialog']").inner_text()
                 assert "所有公開模型已通過 SHA-256 驗證並快取於本機" not in modal_mismatch, (
                     f"V1 MUST NOT report ready after fetching mismatched V2 HTML! Got: {modal_mismatch}"
                 )
@@ -683,15 +786,14 @@ def run_all():
                     f"Expected V1 repair to fetch HTTP 200 V2 /index.html, got: {RangeHandler.snapshot_requests()}"
                 )
 
-                # Verify exact ENSURE_SHELL error reports SHA-256 Hash mismatch for index.html
-                direct_mismatch_resp = ensure_sw_shell(sw_v1_offline)
+                direct_mismatch_resp = ensure_sw_shell(v1_intact_offline)
                 assert_hash_mismatch_error(direct_mismatch_resp, v1_rev, "index.html")
 
-                sw_after_mismatch = inspect_sw_shell(sw_v1_offline)
+                sw_after_mismatch = inspect_sw_shell(v1_intact_offline)
                 assert sw_after_mismatch.get("revision") == v1_rev and sw_after_mismatch.get("ready") is False, (
                     sw_after_mismatch
                 )
-                cached_html_in_v1 = sw_v1_offline.evaluate(
+                cached_html_in_v1 = v1_intact_offline.evaluate(
                     """async (v1Rev) => {
                       const keys = await caches.keys();
                       const shellKey = keys.find((k) => k.endsWith(':shell:' + v1Rev));
@@ -704,17 +806,17 @@ def run_all():
                 )
                 assert cached_html_in_v1 is None, "V2 HTML was mistakenly cached into V1's shell cache!"
                 print(
-                    f"[PASS 3a] V2 install failed (states={v2_fail_update['states']}, js 503s={v2_js_503_count}); "
-                    f"V1 ENSURE_SHELL fetched HTTP 200 V2 /index.html ({html_200_count}x) and rejected it with: "
+                    f"[PASS 3b] Offline ENSURE_SHELL returned non-hash error ({offline_repair_resp['error']}); "
+                    f"online V1 ENSURE_SHELL fetched HTTP 200 V2 /index.html ({html_200_count}x) and rejected it with: "
                     f"{direct_mismatch_resp['error']}"
                 )
-                sw_v1_offline.keyboard.press("Escape")
-                sw_v1_offline.wait_for_timeout(300)
+                v1_intact_offline.keyboard.press("Escape")
+                v1_intact_offline.wait_for_timeout(300)
 
-                # Heal V2 (200), update SW -> wait for V2 activation -> clear HTTP cache -> offline cold-start V2!
+                # ---- TEST 3c: Heal V2 (200) -> Activate V2 -> Clear HTTP cache -> V2 cold-starts offline cleanly ----
                 RangeHandler.reset_requests()
                 RangeHandler.fail_path = None
-                sw_v1_offline.evaluate(
+                v1_intact_offline.evaluate(
                     """async (targetRev) => {
                       const reg = await navigator.serviceWorker.getRegistration('./');
                       if (!reg) throw new Error('missing registration');
@@ -737,9 +839,9 @@ def run_all():
                     v2_rev,
                 )
 
-                clear_http_cache(ctx, sw_v1_offline)
+                clear_http_cache(ctx, v1_intact_offline)
                 ctx.set_offline(True)
-                sw_v1_offline.close()
+                v1_intact_offline.close()
 
                 cold = ctx.new_page()
                 failed_v2 = []
@@ -757,7 +859,7 @@ def run_all():
                 assert any(v2_rev in k for k in caches_after_v2) and not any(v1_rev in k for k in caches_after_v2), (
                     f"Expected only V2 shell cache to remain: {caches_after_v2}"
                 )
-                print(f"[PASS 3b] Recovered V2 update activated and booted offline with cleared HTTP cache ({v2_script_src})")
+                print(f"[PASS 3c] Recovered V2 update activated and booted offline with cleared HTTP cache ({v2_script_src})")
 
                 # ---- TEST 4: Offline media (MP3 200 + MP4 Range 206) ----
                 media_check = cold.evaluate(
