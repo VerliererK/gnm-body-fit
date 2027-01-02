@@ -86,7 +86,7 @@ Web 點「橫拍重算」才會在本機從原檔重做全圖定位和裁圖去�
 - 校正目標為胸、腰、臀、大腿、小腿、上臂、前臂、腳踝、手腕圍與三個長度指標。共 12 個模型，分成 `full`／`compact`、`h`／`hw`、`standard`／`oblique`／`tilt`。每次推論使用符合條件的三個成員。`compact` 減少對手臂和上半身跨度的依賴。
 - 有體重時，使用 `sqrt(weight_kg / 65 × (170 / height_cm)^3)` 作為寬度尺度特徵。無體重時改用可見寬度。`full`、`compact` 的描述向量分別有 1,367、236 維。PCA rank 為 48、26。以標準化特徵、身高與尺度特徵、PCA 分數的二次交互項做多輸出 ridge，基礎 penalty 分別為 250、65。PCA 局部殘差截在 ±1 個標準化單位。訓練以同一人的樣本數負 0.8 次方降權，另對三圍殘差做 IRLS。
 - `gnm_augment.py` 的訓練模擬種子為 45240–47287。獨立 `gnm_simulation.py` 評估從 782095 開始。開發驗證在 train 用 seed 5 按人留出 400 人，同一人的所有照片與擾動一起排除。正式權重用全體 train 重訓。Test-A、Test-B 與其他資料集的尺寸皆未用於擬合權重。
-- 原始剪影的 train 內留出結果如下。這些數字針對 `full` 分支輸出的尺寸約束，最終 3D 網格的正式評估請看[尺寸誤差摘要](../README.zh-TW.md#尺寸誤差)。
+- 原始剪影的 train 內留出結果如下。這些數字針對 `full` 分支輸出的尺寸約束，最終 3D 網格的正式評估請看[尺寸誤差摘要](../docs/guide.zh-TW.md#尺寸誤差)。
 
 | 400 人開發留出，MAE（cm） | 胸 | 參考腰 | 臀 |
 | --- | ---: | ---: | ---: |
@@ -128,7 +128,7 @@ Web 點「橫拍重算」才會在本機從原檔重做全圖定位和裁圖去�
 
 ## 重建與重訓
 
-既有 `parameters.npz` 可用 GNM 原生函數重建，見 [test_npz_replay](../tests/test_pipeline.py)。先執行 [CLI 範例](../README.zh-TW.md#命令列) 建立 `bodym_demo`，再從專案根目錄執行。
+既有 `parameters.npz` 可用 GNM 原生函數重建，見 [test_npz_replay](../tests/test_pipeline.py)。先執行 [CLI 範例](../docs/guide.zh-TW.md#命令列) 建立 `bodym_demo`，再從專案根目錄執行。
 
 ```bash
 PYTHONPATH=scripts .venv/bin/python - <<'PY'

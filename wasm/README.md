@@ -9,7 +9,7 @@
 
 ## 重跑
 
-從專案根目錄執行。使用[現有 Python 環境](../README.zh-TW.md#python-工作台)、Rust 1.88 以上、`wasm32-unknown-unknown` target 和 Node.js 22 以上。確認 `cargo`、`rustc`、`node` 都在 `PATH`。Rust crate 無第三方相依，使用 `--locked --offline` 編譯。Python 會按[專案規則](../models/README.md)尋找與驗證 GNM 權重，缺少時會下載。
+從專案根目錄執行。使用[現有 Python 環境](../docs/guide.zh-TW.md#python-工作台)、Rust 1.88 以上、`wasm32-unknown-unknown` target 和 Node.js 22 以上。確認 `cargo`、`rustc`、`node` 都在 `PATH`。Rust crate 無第三方相依，使用 `--locked --offline` 編譯。Python 會按[專案規則](../models/README.md)尋找與驗證 GNM 權重，缺少時會下載。
 
 ```bash
 rustup target list --installed
