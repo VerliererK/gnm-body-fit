@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+/*
+ * GNM Body Fit — Dual Theme Design System
+ * Light Mode: Direction A (Atelier Porcelain & Vermilion Tape)
+ * Dark Mode:  Direction B (Optical Darkroom & Amber Reticle)
+ */
+:root,
+[data-theme="light"] {
+  --bg-stage: #F2EFE9;
+  --bg-stage-glow: #F8F6F1;
+  --bg-stage-edge: #E8E3D9;
+  --surface: #FAF8F4;
+  --surface-glass: rgba(250, 248, 244, 0.86);
+  --surface-muted: #EAE5DC;
+  --border-hairline: #DDD6CB;
+  --border-strong: #C2B9AC;
+  --ink-primary: #1C1A17;
+  --ink-secondary: #5F5A53;
+  --ink-tertiary: #7A736A;
+  --accent-tape: #C4452C;
+  --accent-tape-hover: #A93822;
+  --accent-tape-fg: #FFFFFF;
+  --accent-tape-soft: rgba(196, 69, 44, 0.10);
+  --accent-ruler: #2E5D57;
+  --accent-ruler-soft: rgba(46, 93, 87, 0.12);
+  --status-ok: #2D6A52;
+  --status-warn: #9A5B13;
+  --status-warn-bg: #FBF3E4;
+  --status-warn-border: #EBD2A8;
+  --status-error: #B02E23;
+  --pill-bg: #FFFFFF;
+  --pill-shadow: 0 6px 20px rgba(28, 26, 23, 0.10);
+  --sheet-shadow: 0 -8px 28px rgba(28, 26, 23, 0.08);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-stage: #131416;
+  --bg-stage-glow: #202227;
+  --bg-stage-edge: #0D0E10;
+  --surface: #1B1D21;
+  --surface-glass: rgba(27, 29, 33, 0.86);
+  --surface-muted: #262930;
+  --border-hairline: #2E323A;
+  --border-strong: #464C58;
+  --ink-primary: #F2F0EC;
+  --ink-secondary: #A0A5AE;
+  --ink-tertiary: #767C86;
+  --accent-tape: #E5A035;
+  --accent-tape-hover: #D48E24;
+  --accent-tape-fg: #131416;
+  --accent-tape-soft: rgba(229, 160, 53, 0.15);
+  --accent-ruler: #56B8A7;
+  --accent-ruler-soft: rgba(86, 184, 167, 0.16);
+  --status-ok: #4CA984;
+  --status-warn: #E2A34B;
+  --status-warn-bg: rgba(226, 163, 75, 0.12);
+  --status-warn-border: rgba(226, 163, 75, 0.30);
+  --status-error: #E56358;
+  --pill-bg: #23262C;
+  --pill-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --sheet-shadow: 0 -10px 32px rgba(0, 0, 0, 0.50);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-stage);
+  color: var(--ink-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Suppress iOS 26/27 Liquid Glass scroll-pocket blur without altering visual headers.
+ * WebKit fixedContainerEdges hit-tests (viewportWidth/2, 4px) and reads computed
+ * background-color on fixed elements >= 90% wide and > 10px tall. */
+.ios-status-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  z-index: 40;
+  pointer-events: none;
+  background-color: var(--bg-stage);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.stage-surface {
+  background: radial-gradient(circle at 50% 34%, var(--bg-stage-glow) 0%, var(--bg-stage) 58%, var(--bg-stage-edge) 100%);
+}
+
+.glass-surface {
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-hairline);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.list-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.list-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.list-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.list-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
