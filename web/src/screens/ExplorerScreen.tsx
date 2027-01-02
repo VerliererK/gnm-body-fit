@@ -436,56 +436,57 @@ export function ExplorerScreen({
 
         {/* Generous Scrollable Measurement List */}
         <div
-          className="flex-1 min-h-0 list-scroll divide-y"
+          className="flex-1 min-h-0 list-scroll"
           style={{
-            borderColor: 'var(--border-hairline)',
             scrollPaddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
           }}
         >
-          {visibleItems.map((item) => {
-            const active = activeKey === item.id;
-            const cm = model.values_cm[item.id] ?? 0;
-            const elev = model.section_heights_cm[item.id];
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectMeasurement(item.id)}
-                className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition cursor-pointer"
-                style={{
-                  background: active ? 'var(--accent-tape-soft)' : 'transparent',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                <div className="min-w-0">
-                  <div
-                    className="text-sm leading-snug truncate"
-                    style={{
-                      color: active ? 'var(--accent-tape)' : 'var(--ink-primary)',
-                      fontWeight: active ? 600 : 500,
-                    }}
-                  >
-                    {item.label[lang]}
-                  </div>
-                  <div className="text-xs truncate mt-0.5" style={{ color: 'var(--ink-tertiary)' }}>
-                    {elev != null
-                      ? `${lang === 'zh-TW' ? '離地' : 'Floor'} ${formatLength(elev, unit)} ${unit}`
-                      : item.shortContext[lang]}
-                  </div>
-                </div>
-
-                <div
-                  className="text-sm font-semibold tnum shrink-0"
-                  style={{ color: active ? 'var(--accent-tape)' : 'var(--ink-primary)' }}
+          <div className="divide-y" style={{ borderColor: 'var(--border-hairline)' }}>
+            {visibleItems.map((item) => {
+              const active = activeKey === item.id;
+              const cm = model.values_cm[item.id] ?? 0;
+              const elev = model.section_heights_cm[item.id];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectMeasurement(item.id)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition cursor-pointer"
+                  style={{
+                    background: active ? 'var(--accent-tape-soft)' : 'transparent',
+                    borderColor: 'var(--border-hairline)',
+                  }}
                 >
-                  {formatLength(cm, unit)}{' '}
-                  <span className="text-xs font-normal" style={{ color: 'var(--ink-tertiary)' }}>
-                    {unit}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+                  <div className="min-w-0">
+                    <div
+                      className="text-sm leading-snug truncate"
+                      style={{
+                        color: active ? 'var(--accent-tape)' : 'var(--ink-primary)',
+                        fontWeight: active ? 600 : 500,
+                      }}
+                    >
+                      {item.label[lang]}
+                    </div>
+                    <div className="text-xs truncate mt-0.5" style={{ color: 'var(--ink-tertiary)' }}>
+                      {elev != null
+                        ? `${lang === 'zh-TW' ? '離地' : 'Floor'} ${formatLength(elev, unit)} ${unit}`
+                        : item.shortContext[lang]}
+                    </div>
+                  </div>
+
+                  <div
+                    className="text-sm font-semibold tnum shrink-0"
+                    style={{ color: active ? 'var(--accent-tape)' : 'var(--ink-primary)' }}
+                  >
+                    {formatLength(cm, unit)}{' '}
+                    <span className="text-xs font-normal" style={{ color: 'var(--ink-tertiary)' }}>
+                      {unit}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
           {/* Diagnostics warnings only if present, placed calmly at the bottom of the list */}
           {warnings.length > 0 && (
@@ -511,7 +512,7 @@ export function ExplorerScreen({
           <div
             aria-hidden="true"
             data-testid="measurement-list-safe-spacer"
-            className="shrink-0 !border-t-0"
+            className="shrink-0"
             style={{ height: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
           />
         </div>

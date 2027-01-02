@@ -36,25 +36,163 @@ function decodeAudioBuffer(ctx: AudioContext, raw: ArrayBuffer): Promise<AudioBu
  */
 export class VoiceAndCuePlayer {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private muted = false;
+  private rawCache = new Map<string, ArrayBuffer>();
   private bufferCache = new Map<string, AudioBuffer>();
   private decodePromises = new Map<string, Promise<AudioBuffer | null>>();
   private currentSource: AudioBufferSourceNode | null = null;
   private fallbackAudio: HTMLAudioElement | null = null;
+  private needsContextReset = false;
+  private lifecycleBound = false;
   private speechToken = 0;
   private speaking = false;
   private lastCue = '';
   private lastSpokenAt = 0;
 
-  private ensureContext(): AudioContext | null {
+  private resumeOnForeground(): void {
+    this.configureAudioSession(true);
+    if (this.ctx && (this.ctx.state as string) !== 'running' && this.ctx.state !== 'closed') {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
+
+  private handleVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.needsContextReset = true;
+      return;
+    }
+    this.resumeOnForeground();
+  };
+
+  private handlePageShow = (): void => {
+    this.resumeOnForeground();
+  };
+
+  private bindLifecycle(): void {
+    if (this.lifecycleBound || typeof document === 'undefined' || typeof window === 'undefined') {
+      return;
+    }
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    window.addEventListener('pageshow', this.handlePageShow);
+    this.lifecycleBound = true;
+  }
+
+  private unbindLifecycle(): void {
+    if (!this.lifecycleBound || typeof document === 'undefined' || typeof window === 'undefined') {
+      return;
+    }
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    window.removeEventListener('pageshow', this.handlePageShow);
+    this.lifecycleBound = false;
+  }
+
+  private configureAudioSession(forceReassert = false): void {
     try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (!nav.audioSession) return;
+      if (forceReassert && nav.audioSession.type === 'playback') {
+        nav.audioSession.type = 'auto';
+      }
+      nav.audioSession.type = 'playback';
+    } catch {
+      // Ignore on browsers without W3C AudioSession API
+    }
+  }
+
+  private isContextStale(ctx: AudioContext): boolean {
+    const state = ctx.state as string;
+    return state === 'closed' || state === 'interrupted';
+  }
+
+  private resetContext(): void {
+    this.stopSpeech();
+    this.bufferCache.clear();
+    this.decodePromises.clear();
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.masterGain = null;
+    }
+    if (this.ctx) {
+      const stale = this.ctx;
+      this.ctx = null;
+      try {
+        stale.onstatechange = null;
+      } catch {
+        // ignore
+      }
+      if (stale.state !== 'closed') {
+        void stale.close().catch(() => {});
+      }
+    }
+    this.needsContextReset = false;
+  }
+
+  private getOutputNode(ctx: AudioContext): AudioNode {
+    if (typeof ctx.createGain === 'function') {
+      if (!this.masterGain) {
+        const gain = ctx.createGain();
+        gain.gain.value = this.muted ? 0 : 1;
+        gain.connect(ctx.destination);
+        this.masterGain = gain;
+      }
+      return this.masterGain;
+    }
+    return ctx.destination;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.masterGain) {
+      try {
+        const now = this.ctx?.currentTime ?? 0;
+        if (typeof this.masterGain.gain.setValueAtTime === 'function') {
+          this.masterGain.gain.setValueAtTime(muted ? 0 : 1, now);
+        } else {
+          this.masterGain.gain.value = muted ? 0 : 1;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (this.fallbackAudio) {
+      try {
+        this.fallbackAudio.muted = muted;
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private ensureContext(forceReset = false): AudioContext | null {
+    this.bindLifecycle();
+    try {
+      const shouldReset = Boolean(this.ctx && (forceReset || this.isContextStale(this.ctx)));
+      if (shouldReset) {
+        this.resetContext();
+        this.configureAudioSession(true);
+      } else {
+        this.configureAudioSession(false);
+      }
       if (!this.ctx) {
         const AudioCtx =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return null;
-        this.ctx = new AudioCtx();
+        const created = new AudioCtx();
+        created.onstatechange = () => {
+          const state = created.state as string;
+          if (state === 'interrupted' || state === 'closed') {
+            this.needsContextReset = true;
+          }
+        };
+        this.ctx = created;
       }
-      if (this.ctx.state === 'suspended') {
+      if ((this.ctx.state as string) !== 'running') {
         void this.ctx.resume().catch(() => {});
       }
       return this.ctx;
@@ -72,12 +210,9 @@ export class VoiceAndCuePlayer {
    * playback for subsequent timer-driven chimes and voice cues, and warm up local clips.
    */
   unlock(lang?: Lang, preloadCues?: readonly AudioCueKey[]): void {
-    const ctx = this.ensureContext();
+    const ctx = this.ensureContext(this.needsContextReset);
     if (ctx) {
       try {
-        if (ctx.state === 'suspended') {
-          void ctx.resume().catch(() => {});
-        }
         // Play a 1-sample silent buffer inside the gesture to unlock iOS WebKit audio output.
         if (typeof ctx.createBuffer === 'function' && typeof ctx.createBufferSource === 'function') {
           const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
@@ -95,6 +230,7 @@ export class VoiceAndCuePlayer {
       try {
         const el = new Audio();
         el.preload = 'auto';
+        el.muted = this.muted;
         this.fallbackAudio = el;
       } catch {
         // ignore
@@ -128,17 +264,25 @@ export class VoiceAndCuePlayer {
     const url = this.getCueUrl(cue, lang);
     const task = (async (): Promise<AudioBuffer | null> => {
       try {
-        const resp = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-        if (!resp.ok) return null;
-        const raw = await resp.arrayBuffer();
-        if (!raw.byteLength) return null;
+        let raw = this.rawCache.get(key);
+        if (!raw) {
+          const resp = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+          if (!resp.ok) return null;
+          raw = await resp.arrayBuffer();
+          if (!raw.byteLength) return null;
+          this.rawCache.set(key, raw);
+        }
         const decoded = await decodeAudioBuffer(ctx, raw);
-        this.bufferCache.set(key, decoded);
+        if (this.ctx === ctx) {
+          this.bufferCache.set(key, decoded);
+        }
         return decoded;
       } catch {
         return null;
       } finally {
-        this.decodePromises.delete(key);
+        if (this.ctx === ctx) {
+          this.decodePromises.delete(key);
+        }
       }
     })();
 
@@ -192,8 +336,9 @@ export class VoiceAndCuePlayer {
         overGain.gain.linearRampToValueAtTime(note.gain * 0.18, t0 + 0.008);
         overGain.gain.exponentialRampToValueAtTime(0.0001, t0 + note.dur * 0.55);
 
-        osc.connect(gain).connect(ctx.destination);
-        overtone.connect(overGain).connect(ctx.destination);
+        const output = this.getOutputNode(ctx);
+        osc.connect(gain).connect(output);
+        overtone.connect(overGain).connect(output);
 
         osc.start(t0);
         overtone.start(t0);
@@ -224,7 +369,7 @@ export class VoiceAndCuePlayer {
       typeof ctx.createBufferSource === 'function'
     ) {
       try {
-        if (ctx.state === 'suspended') {
+        if ((ctx.state as string) !== 'running') {
           await ctx.resume().catch(() => {});
         }
         if (token !== this.speechToken) return false;
@@ -232,25 +377,27 @@ export class VoiceAndCuePlayer {
         const buffer = await this.loadBuffer(cue, lang, ctx);
         if (token !== this.speechToken) return false;
 
-        if (buffer) {
-          if (ctx.state === 'suspended') {
+        if (buffer && this.ctx === ctx) {
+          if ((ctx.state as string) !== 'running') {
             await ctx.resume().catch(() => {});
           }
           if (token !== this.speechToken) return false;
 
-          const src = ctx.createBufferSource();
-          src.buffer = buffer;
-          src.connect(ctx.destination);
-          this.currentSource = src;
-          this.speaking = true;
-          src.onended = () => {
-            if (this.currentSource === src) {
-              this.currentSource = null;
-              this.speaking = false;
-            }
-          };
-          src.start(0);
-          return true;
+          if (this.ctx === ctx && (ctx.state as string) === 'running') {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.connect(this.getOutputNode(ctx));
+            this.currentSource = src;
+            this.speaking = true;
+            src.onended = () => {
+              if (this.currentSource === src) {
+                this.currentSource = null;
+                this.speaking = false;
+              }
+            };
+            src.start(0);
+            return true;
+          }
         }
       } catch {
         // Fall through to single reusable HTMLAudioElement fallback
@@ -263,11 +410,13 @@ export class VoiceAndCuePlayer {
       if (!this.fallbackAudio) {
         const el = new Audio();
         el.preload = 'auto';
+        el.muted = this.muted;
         this.fallbackAudio = el;
       }
       if (token !== this.speechToken) return false;
 
       const el = this.fallbackAudio;
+      el.muted = this.muted;
       el.src = this.getCueUrl(cue, lang);
       try {
         el.currentTime = 0;
@@ -329,15 +478,22 @@ export class VoiceAndCuePlayer {
   }
 
   dispose(): void {
-    this.stopSpeech();
-    this.bufferCache.clear();
-    this.decodePromises.clear();
+    this.unbindLifecycle();
+    this.resetContext();
+    this.rawCache.clear();
     this.fallbackAudio = null;
-    if (this.ctx) {
-      void this.ctx.close().catch(() => {});
-      this.ctx = null;
-    }
+    this.muted = false;
   }
 }
+
+export const CAMERA_AUDIO_CUES: readonly AudioCueKey[] = [
+  'face_front',
+  'turn_side',
+  'side_pose',
+  'count_3',
+  'count_2',
+  'count_1',
+  'all_done',
+];
 
 export const cuePlayer = new VoiceAndCuePlayer();

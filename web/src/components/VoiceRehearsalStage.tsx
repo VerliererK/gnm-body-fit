@@ -155,6 +155,7 @@ export function VoiceRehearsalStage({
         flashTimerRef.current = null;
       }
       cuePlayer.stopSpeech();
+      cuePlayer.setMuted(false);
     };
   }, []);
 
@@ -314,6 +315,7 @@ export function VoiceRehearsalStage({
   };
 
   const handlePlay = () => {
+    cuePlayer.setMuted(!voiceRef.current);
     if (voiceRef.current) {
       cuePlayer.unlock(lang, REHEARSAL_CUES);
     }
@@ -342,6 +344,7 @@ export function VoiceRehearsalStage({
     firedRef.current.clear();
     setShutterFlash(false);
     setElapsed(targetSec);
+    cuePlayer.setMuted(!voiceEnabled);
     if (voiceEnabled) {
       cuePlayer.unlock(lang, [cue]);
       cuePlayer.playChime(cue === 'turn_side' ? 'turn' : 'tick');
@@ -674,8 +677,9 @@ export function VoiceRehearsalStage({
           <button
             type="button"
             onClick={() => {
-              if (voiceEnabled) cuePlayer.stopSpeech();
-              else cuePlayer.unlock(lang, REHEARSAL_CUES);
+              const next = !voiceEnabled;
+              cuePlayer.setMuted(!next);
+              if (next) cuePlayer.unlock(lang, REHEARSAL_CUES);
               onToggleVoice();
             }}
             className="h-9 px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"

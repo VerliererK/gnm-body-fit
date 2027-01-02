@@ -112,7 +112,9 @@ export interface JobProgress {
 export type AudioCueKey =
   | 'face_front'
   | 'hold_steady'
-  | 'countdown'
+  | 'count_3'
+  | 'count_2'
+  | 'count_1'
   | 'turn_side'
   | 'side_pose'
   | 'all_done'

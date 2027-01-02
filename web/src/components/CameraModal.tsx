@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { VOICE_GUIDANCE } from '../data/i18n';
 import type { Lang } from '../data/measurements';
-import { cuePlayer } from '../engine/audio';
+import { CAMERA_AUDIO_CUES, cuePlayer } from '../engine/audio';
 import { captureToCanvas } from '../engine/client';
 import type { AudioCueKey, ViewSlot } from '../engine/types';
 
@@ -16,8 +16,6 @@ export interface CameraModalProps {
   onCapturePair: (front: HTMLCanvasElement, side: HTMLCanvasElement) => void;
   onFallbackAlbum: (view: ViewSlot) => void;
 }
-
-const PAIR_AUDIO_CUES: readonly AudioCueKey[] = ['face_front', 'turn_side', 'countdown', 'all_done'];
 
 export function CameraModal({
   open,
@@ -97,13 +95,15 @@ export function CameraModal({
       return;
     }
 
+    const initialSlot: ViewSlot = mode === 'side' ? 'side' : 'front';
     completedWithVoiceRef.current = false;
     sideTurnPromptedRef.current = false;
     frontShotRef.current = null;
     setHasFrontShot(false);
-    setActiveSlot(mode === 'side' ? 'side' : 'front');
+    setActiveSlot(initialSlot);
     setSoundOn(voiceEnabled);
     soundOnRef.current = voiceEnabled;
+    cuePlayer.setMuted(!voiceEnabled);
     setCountdown(null);
     setStatusText('');
     setCameraError(null);
@@ -123,6 +123,7 @@ export function CameraModal({
       if (!completedWithVoiceRef.current) {
         cuePlayer.stopSpeech();
       }
+      cuePlayer.setMuted(false);
       completedWithVoiceRef.current = false;
       sideTurnPromptedRef.current = false;
       stopStream();
@@ -214,16 +215,16 @@ export function CameraModal({
   };
 
   const toggleSound = () => {
-    setSoundOn((prev) => {
-      const next = !prev;
-      soundOnRef.current = next;
-      if (!next) {
-        cuePlayer.stopSpeech();
-      } else {
-        cuePlayer.unlock(lang, PAIR_AUDIO_CUES);
+    const next = !soundOnRef.current;
+    soundOnRef.current = next;
+    setSoundOn(next);
+    cuePlayer.setMuted(!next);
+    if (next) {
+      cuePlayer.unlock(lang, CAMERA_AUDIO_CUES);
+      if (countdown !== null && !cuePlayer.isSpeaking()) {
+        cuePlayer.playChime('tick');
       }
-      return next;
-    });
+    }
   };
 
   const switchFacing = () => {
@@ -235,7 +236,7 @@ export function CameraModal({
     if (!videoRef.current || !canShoot || countdown !== null) return;
 
     if (soundOnRef.current) {
-      cuePlayer.unlock(lang, PAIR_AUDIO_CUES);
+      cuePlayer.unlock(lang, CAMERA_AUDIO_CUES);
     }
 
     const isPair = mode === 'pair';
@@ -292,8 +293,10 @@ export function CameraModal({
           setCountdown(left);
           if (left <= 3 && soundOnRef.current) {
             cuePlayer.playChime('tick');
-            if (left === 3 && (seconds >= 8 || !cuePlayer.isSpeaking())) {
-              void cuePlayer.speak('countdown', lang, true);
+            const countCue: AudioCueKey =
+              left === 3 ? 'count_3' : left === 2 ? 'count_2' : 'count_1';
+            if (left < 3 || seconds >= 8 || !cuePlayer.isSpeaking()) {
+              void cuePlayer.speak(countCue, lang, true);
             }
           }
           return;
@@ -344,7 +347,7 @@ export function CameraModal({
     if (!videoRef.current || !canShoot || countdown !== null) return;
 
     if (soundOnRef.current) {
-      cuePlayer.unlock(lang, PAIR_AUDIO_CUES);
+      cuePlayer.unlock(lang, CAMERA_AUDIO_CUES);
     }
 
     let shot: HTMLCanvasElement;
@@ -487,11 +490,13 @@ export function CameraModal({
         ) : (
           <>
             <video
+              key={facing}
               ref={videoRef}
+              autoPlay
               playsInline
               muted
-              className="w-full h-full object-contain"
-              style={{ transform: facing === 'user' ? 'scaleX(-1)' : undefined }}
+              className="absolute inset-0 w-full h-full object-contain"
+              style={{ transform: facing === 'user' ? 'scaleX(-1) translateZ(0)' : 'translateZ(0)' }}
             />
             {/* Clean framing brackets */}
             <div className="pointer-events-none absolute inset-6 sm:inset-10 border border-white/20 rounded-2xl">

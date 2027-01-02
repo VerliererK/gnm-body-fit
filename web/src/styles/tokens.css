@@ -82,6 +82,22 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+/* Suppress iOS 26/27 Liquid Glass scroll-pocket blur without altering visual headers.
+ * WebKit fixedContainerEdges hit-tests (viewportWidth/2, 4px) and reads computed
+ * background-color on fixed elements >= 90% wide and > 10px tall. */
+.ios-status-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  z-index: 40;
+  pointer-events: none;
+  background-color: var(--bg-stage);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
 .tnum {
   font-variant-numeric: tabular-nums lining-nums;
 }

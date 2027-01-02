@@ -49,12 +49,17 @@ const mockedShareCard = vi.hoisted(() => ({
 vi.mock('./client', () => mockedClient);
 vi.mock('./offline', () => mockedOffline);
 vi.mock('./shareCard', () => mockedShareCard);
+vi.mock('../components/BodyStage3D', () => ({
+  BodyStage3D: () => <div data-testid="mock-body-stage-3d" />,
+}));
 
 import { App } from '../App';
 import { CameraModal } from '../components/CameraModal';
 import { extractForegroundMaskFromRgba } from '../components/OverlayCanvas';
 import { ShareExportModal } from '../components/ShareExportModal';
 import { REHEARSAL_TIMING, VoiceRehearsalStage } from '../components/VoiceRehearsalStage';
+import { CaptureScreen } from '../screens/CaptureScreen';
+import { ExplorerScreen } from '../screens/ExplorerScreen';
 import { cuePlayer, VoiceAndCuePlayer } from './audio';
 
 function setInputValue(input: HTMLInputElement, value: string): void {
@@ -171,13 +176,13 @@ describe('iOS QA #12: VoiceAndCuePlayer gesture unlock, Web Audio buffer playbac
     })) as unknown as typeof fetch;
 
     const player = new VoiceAndCuePlayer();
-    player.unlock('zh-TW', ['face_front', 'turn_side', 'countdown']);
+    player.unlock('zh-TW', ['face_front', 'turn_side', 'count_3']);
     // 1 silent unlock buffer started synchronously on gesture
     expect(startCalls.length).toBe(1);
     expect(resumeSpy).toHaveBeenCalled();
 
     const ok1 = await player.speak('turn_side', 'zh-TW', true);
-    const ok2 = await player.speak('countdown', 'zh-TW', true);
+    const ok2 = await player.speak('count_3', 'zh-TW', true);
     expect(ok1).toBe(true);
     expect(ok2).toBe(true);
     // 1 silent unlock + 2 voice cue buffers started via AudioContext
@@ -330,11 +335,20 @@ describe('iOS QA #10, #11, #12: CameraModal 10+8 sequence, manual-to-timer hando
     await act(async () => {
       vi.advanceTimersByTime(7000);
     });
-    expect(speakSpy).toHaveBeenCalledWith('countdown', 'zh-TW', true);
+    expect(speakSpy).toHaveBeenCalledWith('count_3', 'zh-TW', true);
 
-    // Advance remaining 3s -> front shot captured at 10s, then 180ms turn_side cue
+    // Advance 1s -> left === 2, 1s -> left === 1, then remaining 1.2s -> front shot + turn_side
     await act(async () => {
-      vi.advanceTimersByTime(3200);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(speakSpy).toHaveBeenCalledWith('count_2', 'zh-TW', true);
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(speakSpy).toHaveBeenCalledWith('count_1', 'zh-TW', true);
+
+    await act(async () => {
+      vi.advanceTimersByTime(1200);
     });
     expect(mockedClient.captureToCanvas).toHaveBeenCalledTimes(1);
     expect(speakSpy).toHaveBeenCalledWith('turn_side', 'zh-TW', true);
@@ -344,13 +358,14 @@ describe('iOS QA #10, #11, #12: CameraModal 10+8 sequence, manual-to-timer hando
     await act(async () => {
       vi.advanceTimersByTime(4800);
     });
-    const countdownCalls = speakSpy.mock.calls.filter((c) => c[0] === 'countdown');
-    expect(countdownCalls).toHaveLength(2);
+    expect(speakSpy.mock.calls.filter((c) => c[0] === 'count_3')).toHaveLength(2);
 
-    // Advance final 3s -> side shot captured at 18s
+    // Advance final 3s -> side count_2, count_1, and shot captured at 18s
     await act(async () => {
       vi.advanceTimersByTime(3000);
     });
+    expect(speakSpy.mock.calls.filter((c) => c[0] === 'count_2')).toHaveLength(2);
+    expect(speakSpy.mock.calls.filter((c) => c[0] === 'count_1')).toHaveLength(2);
     expect(onCapturePair).toHaveBeenCalledWith(frontCanvas, sideCanvas);
     expect(speakSpy).toHaveBeenCalledWith('all_done', 'zh-TW', true);
     expect(chimeSpy).toHaveBeenCalledWith('done');
@@ -467,10 +482,16 @@ describe('iOS QA #10, #11, #12: CameraModal 10+8 sequence, manual-to-timer hando
     expect(flipBtn.disabled).toBe(false);
     expect(container.textContent).toContain('2/2 側面（正面已拍）');
 
-    // 4. Flip camera -> buttons disabled while stream switches (no accidental capture)
+    // 4. Flip camera -> remounts <video> with fixed composited sizing and disables shutter while switching
+    const videoBeforeFlip = container.querySelector('video');
+    expect(videoBeforeFlip?.className).toContain('absolute inset-0 w-full h-full object-contain');
+    expect(videoBeforeFlip?.style.transform).toContain('translateZ(0)');
     await act(async () => {
       flipBtn.click();
     });
+    const videoAfterFlip = container.querySelector('video');
+    expect(videoAfterFlip).not.toBe(videoBeforeFlip);
+    expect(videoAfterFlip?.style.transform).toBe('translateZ(0)');
     expect(gum).toHaveBeenCalledTimes(2);
     expect(gum).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -494,7 +515,7 @@ describe('iOS QA #10, #11, #12: CameraModal 10+8 sequence, manual-to-timer hando
     });
     expect(container.textContent).toContain('2/2 側面（正面已拍）');
 
-    // 5. Restart countdown -> runs ONLY 8s side countdown, speaks 3-2-1 countdown, emits (manualFront, timedSide)
+    // 5. Restart countdown -> runs ONLY 8s side countdown, speaks count_3/count_2/count_1, emits (manualFront, timedSide)
     speakSpy.mockClear();
     const sideTimerAgain = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('開始側面倒數（8s）'),
@@ -506,7 +527,9 @@ describe('iOS QA #10, #11, #12: CameraModal 10+8 sequence, manual-to-timer hando
     });
 
     expect(speakSpy).not.toHaveBeenCalledWith('turn_side', 'zh-TW', true);
-    expect(speakSpy).toHaveBeenCalledWith('countdown', 'zh-TW', true);
+    expect(speakSpy).toHaveBeenCalledWith('count_3', 'zh-TW', true);
+    expect(speakSpy).toHaveBeenCalledWith('count_2', 'zh-TW', true);
+    expect(speakSpy).toHaveBeenCalledWith('count_1', 'zh-TW', true);
     expect(onCapturePair).toHaveBeenCalledTimes(1);
     expect(onCapturePair).toHaveBeenCalledWith(manualFront, timedSide);
 
@@ -918,6 +941,411 @@ describe('iOS QA #07 & #08: OBJ model/obj MIME and split native share vs downloa
     });
     expect(createUrlSpy).toHaveBeenCalledTimes(1);
     expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+});
+
+describe('iOS QA round 2 fixes: audioSession, GainNode mute/unmute, divide-y scope, and sample tilt suppression', () => {
+  const origAudioContext = window.AudioContext;
+  const origAudio = globalThis.Audio;
+  const origFetch = globalThis.fetch;
+  const origAudioSession = Object.getOwnPropertyDescriptor(navigator, 'audioSession');
+  const origMediaDevices = navigator.mediaDevices;
+  const origPlay = HTMLMediaElement.prototype.play;
+  const origPause = HTMLMediaElement.prototype.pause;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    window.AudioContext = origAudioContext;
+    globalThis.Audio = origAudio;
+    globalThis.fetch = origFetch;
+    if (origAudioSession) {
+      Object.defineProperty(navigator, 'audioSession', origAudioSession);
+    } else {
+      delete (navigator as { audioSession?: unknown }).audioSession;
+    }
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: origMediaDevices,
+      configurable: true,
+    });
+    HTMLMediaElement.prototype.play = origPlay;
+    HTMLMediaElement.prototype.pause = origPause;
+    document.body.innerHTML = '';
+    cuePlayer.setMuted(false);
+  });
+
+  it('sets navigator.audioSession.type to playback and toggles master GainNode without stopping speech', async () => {
+    const audioSession = { type: 'ambient' };
+    Object.defineProperty(navigator, 'audioSession', {
+      value: audioSession,
+      configurable: true,
+    });
+
+    const masterGainNode = {
+      gain: {
+        value: 1,
+        setValueAtTime: vi.fn((val: number) => {
+          masterGainNode.gain.value = val;
+        }),
+      },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    const connectedTargets: unknown[] = [];
+    const sourceStopSpy = vi.fn();
+
+    class MockAudioContext {
+      state: AudioContextState = 'running';
+      sampleRate = 24000;
+      currentTime = 1.25;
+      destination = { kind: 'destination' } as unknown as AudioDestinationNode;
+      resume = vi.fn(async () => {});
+      createGain = vi.fn(() => masterGainNode);
+      createBuffer = () => ({}) as AudioBuffer;
+      createBufferSource = () => ({
+        buffer: null as AudioBuffer | null,
+        onended: null as (() => void) | null,
+        connect: (target: unknown) => {
+          connectedTargets.push(target);
+          return target;
+        },
+        disconnect: vi.fn(),
+        start: vi.fn(),
+        stop: sourceStopSpy,
+      });
+      decodeAudioData = vi.fn(async () => ({ duration: 1.5 }) as AudioBuffer);
+      close = vi.fn(async () => {});
+    }
+
+    window.AudioContext = MockAudioContext as unknown as typeof AudioContext;
+    globalThis.Audio = class {
+      preload = '';
+      src = '';
+      muted = false;
+      currentTime = 0;
+      pause = vi.fn();
+      play = vi.fn(async () => {});
+    } as unknown as typeof Audio;
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+    })) as unknown as typeof fetch;
+
+    const player = new VoiceAndCuePlayer();
+    player.unlock('zh-TW', ['face_front']);
+    expect(audioSession.type).toBe('playback');
+
+    expect(await player.speak('face_front', 'zh-TW', true)).toBe(true);
+    expect(connectedTargets).toContain(masterGainNode);
+
+    player.setMuted(true);
+    expect(masterGainNode.gain.value).toBe(0);
+    expect(sourceStopSpy).not.toHaveBeenCalled();
+
+    player.setMuted(false);
+    expect(masterGainNode.gain.value).toBe(1);
+    expect(sourceStopSpy).not.toHaveBeenCalled();
+
+    player.dispose();
+  });
+
+  it('mute then unmute mid-countdown uses setMuted and resumes audio synchronously without restarting timer', async () => {
+    vi.useFakeTimers();
+    HTMLMediaElement.prototype.play = vi.fn(async () => {});
+    HTMLMediaElement.prototype.pause = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn(async () => makeFakeStream()) },
+      configurable: true,
+    });
+    mockedClient.captureToCanvas
+      .mockReturnValueOnce(document.createElement('canvas'))
+      .mockReturnValueOnce(document.createElement('canvas'));
+
+    const setMutedSpy = vi.spyOn(cuePlayer, 'setMuted').mockImplementation(() => {});
+    const unlockSpy = vi.spyOn(cuePlayer, 'unlock').mockImplementation(() => {});
+    const speakSpy = vi.spyOn(cuePlayer, 'speak').mockResolvedValue(true);
+    const stopSpy = vi.spyOn(cuePlayer, 'stopSpeech').mockImplementation(() => {});
+    vi.spyOn(cuePlayer, 'playChime').mockImplementation(() => {});
+    vi.spyOn(cuePlayer, 'isSpeaking').mockReturnValue(false);
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <CameraModal
+          open
+          mode="pair"
+          lang="zh-TW"
+          voiceEnabled
+          onClose={vi.fn()}
+          onCaptureSingle={vi.fn()}
+          onCapturePair={vi.fn()}
+          onFallbackAlbum={vi.fn()}
+        />,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const startBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('開始倒數連拍（10s + 8s）'),
+    );
+    await act(async () => {
+      startBtn!.click();
+    });
+
+    const muteBtn = container.querySelector('button[aria-label="Toggle voice"]') as HTMLButtonElement;
+    const playChimeSpy = vi.spyOn(cuePlayer, 'playChime').mockImplementation(() => {});
+    stopSpy.mockClear();
+    setMutedSpy.mockClear();
+    unlockSpy.mockClear();
+    speakSpy.mockClear();
+    playChimeSpy.mockClear();
+
+    await act(async () => {
+      vi.advanceTimersByTime(4000); // left === 6, face_front already played
+      muteBtn.click();
+    });
+    expect(setMutedSpy).toHaveBeenCalledWith(true);
+    expect(stopSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000); // left === 4, right before 3-2-1
+      muteBtn.click();
+    });
+    expect(setMutedSpy).toHaveBeenCalledWith(false);
+    expect(unlockSpy).toHaveBeenCalledTimes(1);
+    expect(playChimeSpy).toHaveBeenCalledWith('tick');
+    expect(speakSpy).not.toHaveBeenCalledWith('face_front', 'zh-TW', true);
+
+    await act(async () => {
+      vi.advanceTimersByTime(12200);
+    });
+    expect(speakSpy).toHaveBeenCalledWith('count_3', 'zh-TW', true);
+    expect(speakSpy).toHaveBeenCalledWith('count_2', 'zh-TW', true);
+    expect(speakSpy).toHaveBeenCalledWith('count_1', 'zh-TW', true);
+    expect(speakSpy).toHaveBeenCalledWith('all_done', 'zh-TW', true);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('recreates interrupted AudioContext after app switch, re-asserts audioSession, and reuses rawCache offline', async () => {
+    const origHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+
+    const sessionHistory: string[] = [];
+    const audioSession = {
+      _type: 'ambient',
+      get type() {
+        return this._type;
+      },
+      set type(val: string) {
+        this._type = val;
+        sessionHistory.push(val);
+      },
+    };
+    Object.defineProperty(navigator, 'audioSession', {
+      value: audioSession,
+      configurable: true,
+    });
+
+    const instances: MockAudioContext[] = [];
+    const closeSpies: ReturnType<typeof vi.fn>[] = [];
+    const startCounts: number[] = [];
+
+    class MockAudioContext {
+      state: AudioContextState = 'running';
+      sampleRate = 24000;
+      currentTime = 0;
+      destination = {} as AudioDestinationNode;
+      onstatechange: (() => void) | null = null;
+      idx: number;
+      resume = vi.fn(async () => {});
+      createGain = () => ({
+        gain: { value: 1, setValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+      });
+      createBuffer = () => ({}) as AudioBuffer;
+      createBufferSource = () => ({
+        buffer: null as AudioBuffer | null,
+        onended: null as (() => void) | null,
+        connect: () => ({}),
+        disconnect: vi.fn(),
+        start: () => {
+          startCounts[this.idx] = (startCounts[this.idx] ?? 0) + 1;
+        },
+        stop: vi.fn(),
+      });
+      decodeAudioData = vi.fn(async () => ({ duration: 1.0 }) as AudioBuffer);
+      close = vi.fn(async () => {
+        this.state = 'closed';
+      });
+      constructor() {
+        this.idx = instances.length;
+        instances.push(this);
+        closeSpies.push(this.close);
+      }
+    }
+
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+    }));
+    window.AudioContext = MockAudioContext as unknown as typeof AudioContext;
+    globalThis.Audio = class {
+      preload = '';
+      src = '';
+      muted = false;
+      currentTime = 0;
+      pause = vi.fn();
+      play = vi.fn(async () => {});
+    } as unknown as typeof Audio;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    const player = new VoiceAndCuePlayer();
+    try {
+      player.unlock('zh-TW', ['face_front']);
+      expect(instances).toHaveLength(1);
+      expect(await player.speak('face_front', 'zh-TW', true)).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      // Simulate switching away from PWA -> iOS marks AudioContext interrupted
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      (instances[0] as unknown as { state: string }).state = 'interrupted';
+      instances[0]!.onstatechange?.();
+
+      // Switch back to PWA
+      sessionHistory.length = 0;
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(sessionHistory).toEqual(['auto', 'playback']);
+
+      // Next user tap unlocks a brand-new AudioContext and replays from rawCache with 0 extra fetches
+      player.unlock('zh-TW', ['face_front']);
+      expect(closeSpies[0]).toHaveBeenCalledTimes(1);
+      expect(instances).toHaveLength(2);
+      expect(await player.speak('face_front', 'zh-TW', true)).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(startCounts[1]).toBe(2); // silent unlock buffer + face_front
+    } finally {
+      player.dispose();
+      if (origHidden) {
+        Object.defineProperty(document, 'hidden', origHidden);
+      } else {
+        delete (document as { hidden?: unknown }).hidden;
+      }
+    }
+  });
+
+  it('scopes divide-y only to measurement buttons and excludes the warning box and safe spacer', async () => {
+    const model = makeDummyModel();
+    model.diagnostics.capture_advice = ['tilt_low'];
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <ExplorerScreen
+          model={model}
+          theme="dark"
+          lang="zh-TW"
+          unit="cm"
+          onToggleTheme={() => {}}
+          onToggleUnit={() => {}}
+          onBack={() => {}}
+          onOpenShare={() => {}}
+          onBuildOwn={() => {}}
+        />,
+      );
+    });
+
+    const spacer = container.querySelector('[data-testid="measurement-list-safe-spacer"]')!;
+    const warningEl = Array.from(container.querySelectorAll('p')).find((p) =>
+      p.textContent?.includes('輪廓可能受仰拍影響'),
+    )!;
+    const warningWrapper = warningEl.parentElement!.parentElement!;
+    expect(spacer.parentElement).not.toBeNull();
+    expect(spacer.parentElement!.classList.contains('divide-y')).toBe(false);
+    expect(warningWrapper.parentElement!.classList.contains('divide-y')).toBe(false);
+
+    const measurementBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('臀圍'),
+    )!;
+    expect(measurementBtn.parentElement!.classList.contains('divide-y')).toBe(true);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it('suppresses tilt_low warning for built-in bodym sample while keeping it for user photos', async () => {
+    mockedClient.loadSampleViewCanvases.mockResolvedValue({
+      front: document.createElement('canvas'),
+      side: document.createElement('canvas'),
+      height_cm: 174,
+      weight_kg: 56.7,
+    });
+    mockedClient.inspectPhotoCanvas
+      .mockResolvedValueOnce(makeDummyEntry('front'))
+      .mockResolvedValueOnce(makeDummyEntry('side'));
+    mockedClient.computeCombinedTiltWarning.mockClear();
+    mockedClient.computeCombinedTiltWarning.mockResolvedValue('tilt_low' as never);
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <CaptureScreen
+          demoModel={null}
+          theme="dark"
+          lang="zh-TW"
+          initialSample="bodym"
+          onToggleTheme={() => {}}
+          onBack={() => {}}
+          onSolved={vi.fn()}
+        />,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockedClient.computeCombinedTiltWarning).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain('輪廓可能受仰拍影響');
+
+    // Removing & replacing side with a user photo clears sampleKey -> tilt check runs again
+    mockedClient.inspectPhotoCanvas.mockResolvedValueOnce(makeDummyEntry('side'));
+    mockedClient.decodeImageFile.mockResolvedValueOnce(document.createElement('canvas'));
+    const fileInput = container.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], 'side.png', { type: 'image/png' });
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
+    await act(async () => {
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockedClient.computeCombinedTiltWarning).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('輪廓可能受仰拍影響');
 
     await act(async () => {
       root.unmount();

@@ -32,9 +32,17 @@ PROMPTS = {
         "zh-TW": "很好，請保持不動，準備倒數。",
         "en": "Great, hold steady for the countdown.",
     },
-    "countdown": {
-        "zh-TW": "三、二、一。",
-        "en": "Three, two, one.",
+    "count_3": {
+        "zh-TW": "三",
+        "en": "Three",
+    },
+    "count_2": {
+        "zh-TW": "二",
+        "en": "Two",
+    },
+    "count_1": {
+        "zh-TW": "一",
+        "en": "One",
     },
     "turn_side": {
         "zh-TW": "轉九十度，雙腳前後對齊，手臂放鬆，平視前方。",

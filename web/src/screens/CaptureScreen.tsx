@@ -18,7 +18,7 @@ import { MaskEditorModal } from '../components/MaskEditorModal';
 import { VoiceRehearsalStage } from '../components/VoiceRehearsalStage';
 import { errorMessage, flagMessage, text } from '../data/i18n';
 import type { Lang } from '../data/measurements';
-import { cuePlayer } from '../engine/audio';
+import { CAMERA_AUDIO_CUES, cuePlayer } from '../engine/audio';
 import {
   closeEngineWorkers,
   computeCombinedTiltWarning,
@@ -47,18 +47,23 @@ export interface CaptureScreenProps {
 
 type WizardStep = 'basics' | 'method' | 'selfie-prep' | 'photos';
 
-function collectViewIssues(slot: ViewSlot, entry: ViewPhotoEntry): string[] {
+function collectViewIssues(
+  slot: ViewSlot,
+  entry: ViewPhotoEntry,
+  includeCaptureAdvice = true,
+): string[] {
   const p = entry.profile;
+  const lighting = includeCaptureAdvice && entry.lighting ? [entry.lighting] : [];
   if (p.direction && p.direction !== slot) {
     return [
-      ...(entry.lighting ? [entry.lighting] : []),
+      ...lighting,
       ...p.flags.filter((k) => ['small', 'cropped', 'edges', 'multiple'].includes(k)),
       `${slot}Only`,
     ];
   }
   return [
-    ...(entry.lighting ? [entry.lighting] : []),
-    ...(p.review?.coverage ?? []),
+    ...lighting,
+    ...(includeCaptureAdvice ? (p.review?.coverage ?? []) : []),
     ...p.flags,
   ];
 }
@@ -206,7 +211,12 @@ export function CaptureScreen({
       try {
         const [obs, tiltFlag] = await Promise.all([
           observePhotoPair(next.front, next.side),
-          computeCombinedTiltWarning(next.front.profile.review?.tilt, next.side.profile.review?.tilt),
+          srcSample === null
+            ? computeCombinedTiltWarning(
+                next.front.profile.review?.tilt,
+                next.side.profile.review?.tilt,
+              )
+            : Promise.resolve(null),
         ]);
         if (!isActive(activeOp, activeSignal)) return false;
         const singleFlags = new Set([
@@ -871,7 +881,7 @@ export function CaptureScreen({
                     onClick={() => {
                       cuePlayer.stopSpeech();
                       if (voiceEnabled) {
-                        cuePlayer.unlock(lang, ['face_front', 'turn_side', 'countdown', 'all_done']);
+                        cuePlayer.unlock(lang, CAMERA_AUDIO_CUES);
                       }
                       setCameraMode('pair');
                     }}
@@ -1080,7 +1090,7 @@ export function CaptureScreen({
                         )}
                       </div>
                       {entry && (() => {
-                        const issues = collectViewIssues(slot, entry)
+                        const issues = collectViewIssues(slot, entry, sampleKey === null)
                           .map((code) => ({ code, msg: flagMessage(code, lang) }))
                           .filter((x): x is { code: string; msg: string } => Boolean(x.msg));
                         if (!issues.length) return null;

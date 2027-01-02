@@ -283,18 +283,20 @@ export async function solveBodyFit(
   ];
   const edited_views: ViewSlot[] = (['front', 'side'] as const).filter((s) => views[s].edited);
   const capture_advice: string[] = [];
-  for (const slot of ['front', 'side'] as const) {
-    const v = views[slot];
-    if (v.lighting) capture_advice.push(`${slot}_${v.lighting}`);
-    for (const cov of v.profile.review?.coverage ?? []) {
-      capture_advice.push(`${slot}_${cov}`);
+  if (sample === null) {
+    for (const slot of ['front', 'side'] as const) {
+      const v = views[slot];
+      if (v.lighting) capture_advice.push(`${slot}_${v.lighting}`);
+      for (const cov of v.profile.review?.coverage ?? []) {
+        capture_advice.push(`${slot}_${cov}`);
+      }
     }
+    const tiltFlag = await computeCombinedTiltWarning(
+      views.front.profile.review?.tilt,
+      views.side.profile.review?.tilt,
+    );
+    if (tiltFlag) capture_advice.push(tiltFlag);
   }
-  const tiltFlag = await computeCombinedTiltWarning(
-    views.front.profile.review?.tilt,
-    views.side.profile.review?.tilt,
-  );
-  if (tiltFlag) capture_advice.push(tiltFlag);
 
   return {
     id: `fit-${Date.now()}`,
