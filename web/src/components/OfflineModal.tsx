@@ -17,6 +17,18 @@ export interface OfflineModalProps {
   onClearSession: () => void;
 }
 
+function modelSizeHint(status: OfflineStatus, lang: Lang) {
+  const storage = formatBytes(status.remainingBytes);
+  const download = status.estimatedDownloadBytes && formatBytes(status.estimatedDownloadBytes);
+  const partial = status.remainingBytes < status.totalBytes;
+  if (lang === 'zh-TW') {
+    const prefix = partial ? '剩餘下載量約' : '預計下載約';
+    return `${download ? `${prefix} ${download}，` : ''}需約 ${storage} 儲存空間。建議使用 Wi-Fi 下載離線模型，支援中斷續傳。`;
+  }
+  const action = partial ? 'left to download' : 'to download';
+  return `${download ? `About ${download} ${action}. ` : ''}Allow about ${storage} of storage for offline models. Wi-Fi is recommended. You can pause and resume.`;
+}
+
 export function OfflineModal({
   open,
   lang,
@@ -161,9 +173,7 @@ export function OfflineModal({
               <>
                 <p className="leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
                   {status.remainingBytes > 0
-                    ? lang === 'zh-TW'
-                      ? `建議在 Wi-Fi 下預先下載公開 AI 模型與離線檔案（剩餘約 ${formatBytes(status.remainingBytes)}，7 MiB 分段驗證，支援中斷續傳），完成後即可完全斷網使用。`
-                      : `Download public models and offline shell over Wi-Fi (~${formatBytes(status.remainingBytes)} remaining, 7 MiB SHA-256 resumable chunks) for full offline modeling.`
+                    ? modelSizeHint(status, lang)
                     : lang === 'zh-TW'
                       ? 'AI 模型已驗證完成，尚需補齊應用程式離線殼層檔案才能在斷網時重新開啟。'
                       : 'AI models are verified, but offline app shell files still need to be cached for offline startup.'}
@@ -172,7 +182,7 @@ export function OfflineModal({
                 {progress && (
                   <div className="space-y-1.5">
                     <div className="flex justify-between tnum" style={{ color: 'var(--ink-secondary)' }}>
-                      <span>{lang === 'zh-TW' ? '下載並驗證中…' : 'Downloading & verifying…'}</span>
+                      <span>{lang === 'zh-TW' ? '模型進度（解壓後）' : 'Model data (uncompressed)'}</span>
                       <span>
                         {formatBytes(progress.loaded)} / {formatBytes(progress.total)}
                       </span>

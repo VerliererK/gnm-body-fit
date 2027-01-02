@@ -14,6 +14,7 @@ export interface OfflineStatus {
   shellReady: boolean;
   missingShellCount: number;
   remainingBytes: number;
+  estimatedDownloadBytes?: number;
   totalBytes: number;
   missingKeys: string[];
   simd: boolean;
@@ -31,7 +32,7 @@ interface ResourcesModule {
 }
 
 interface AssetsModule {
-  assets: Record<string, { url: string; sha256: string; bytes: number }>;
+  assets: Record<string, { url: string; sha256: string; bytes: number; gzipBytes?: number }>;
   bundles: Record<string, { parts: string[]; bytes: number; sha256: string }>;
 }
 
@@ -143,6 +144,10 @@ export async function inspectOfflineAssets(signal?: AbortSignal): Promise<Offlin
     const verified = new Set<string>();
     const missingKeys = await res.missingAssets(cache, signal, verified);
     const remainingBytes = missingKeys.reduce((sum, k) => sum + (mod.assets[k]?.bytes ?? 0), 0);
+    const transferSizes = missingKeys.map((k) => mod.assets[k]?.gzipBytes);
+    const estimatedDownloadBytes = transferSizes.every((size) => size !== undefined)
+      ? transferSizes.reduce((sum, size) => sum + size, 0)
+      : undefined;
     const shellReady = shell.ready && shell.missingCount === 0;
     return {
       available: true,
@@ -150,6 +155,7 @@ export async function inspectOfflineAssets(signal?: AbortSignal): Promise<Offlin
       shellReady,
       missingShellCount: shell.missingCount,
       remainingBytes,
+      estimatedDownloadBytes,
       totalBytes,
       missingKeys,
       simd: sup.simd,

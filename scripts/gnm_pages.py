@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import gzip
 import hashlib
 import json
 import shutil
@@ -294,6 +295,10 @@ def site_assets(site, *, fp16=True):
         ("ort", "ort-wasm-simd-threaded.wasm"),
     ):
         package_binary(site / name, key, assets, bundles)
+    # Estimate HTTP transfer per file so resumed downloads count only missing parts.
+    for asset in assets.values():
+        data = (site / asset["url"]).read_bytes()
+        asset["gzipBytes"] = len(gzip.compress(data, compresslevel=6, mtime=0))
     (site / "assets.mjs").write_text(
         f"export const assets = {json.dumps(assets, indent=2)};\n"
         f"export const bundles = {json.dumps(bundles, indent=2)};\n"
