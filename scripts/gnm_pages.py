@@ -1,5 +1,6 @@
 """Build a self-contained static site using only allowlisted public inputs."""
 
+import argparse
 import base64
 import hashlib
 import json
@@ -20,12 +21,18 @@ from gnm_measure import length_sites
 from gnm_model import body
 from gnm_paths import ROOT, output_dir
 from gnm_real_example import DIRECTORY, public_bytes
-from gnm_wasm_assets import WASM, build, sha256, write_calibration, write_model
+from gnm_wasm_assets import (
+    WASM,
+    build,
+    sha256,
+    write_calibration,
+    write_model,
+    write_onnx_fp16,
+)
 from gnm_weights import CACHE, MATTE, Weights
 
 SOURCE = Path(__file__).with_name("browser")
-# Seven full parts cover the stable vertex basis up to its last 270 kB.
-# The small final part contains the BLAS-sensitive joint coefficients.
+# Split assets larger than 7 MiB into resumable SHA-256 verified parts.
 PART_BYTES = 7 * 1024 * 1024
 RUNTIME = CACHE / "gnm-body-fit" / "web" / "1.31.1"
 POSE_REV = "48b10fa505aeb51fbd127fc60a5c660040e823b7"
@@ -210,12 +217,36 @@ def write_review(path):
     }
 
 
-def site_assets(site):
+def write_notice(path, *, fp16, matte_sha, pose_sha):
+    """Copy NOTICE.md and append build-specific provenance and modification notices."""
+    base = (ROOT / "models" / "licenses" / "NOTICE.md").read_text(encoding="utf-8").rstrip()
+    if fp16:
+        section = (
+            "## 本次建置包檔案說明\n\n"
+            "本建置包採預設 **FP16** 模式（`scripts/gnm_pages.py`）：\n\n"
+            "- `model.bin`：`GNM4` v3，將 GNM Body V4 投影後之 `jac_v` 以 IEEE-754 FP16 儲存，載入時原地展開為 FP32。\n"
+            f"- `matte.onnx`（封裝 SHA-256：`{matte_sha}`）：由本專案修改自上游 `{MATTE.filename}`（原始 SHA-256：`{MATTE.sha256}`），執行 `ORT_ENABLE_BASIC` 圖最佳化與大型 `float32` 權重之標準 FP16 轉換（加掛 `Cast(to=FLOAT)`）。修改聲明已寫入檔內 `doc_string` 與 `metadata_props`。\n"
+            f"- `pose.onnx`（封裝 SHA-256：`{pose_sha}`）：由本專案修改自上游 `{POSE.filename}`（原始 SHA-256：`{POSE.sha256}`），執行相同最佳化與 FP16 轉換。修改聲明已寫入檔內 `doc_string` 與 `metadata_props`。\n"
+        )
+    else:
+        if matte_sha != MATTE.sha256 or pose_sha != POSE.sha256:
+            raise ValueError("--fp32 建置的 ONNX 摘要與上游原始檔不符。")
+        section = (
+            "## 本次建置包檔案說明\n\n"
+            "本建置包採 **FP32** 模式（`scripts/gnm_pages.py --fp32`）：\n\n"
+            "- `model.bin`：`GNM4` v2，以原始 `float32` 儲存 `jac_v`。\n"
+            f"- `matte.onnx`（SHA-256：`{matte_sha}`）：未修改之上游原始 `{MATTE.filename}`。\n"
+            f"- `pose.onnx`（SHA-256：`{pose_sha}`）：未修改之上游原始 `{POSE.filename}`。\n"
+        )
+    Path(path).write_text(f"{base}\n\n{section}", encoding="utf-8")
+
+
+def site_assets(site, *, fp16=True):
     # No copying arbitrary paths from outputs, no precomputed user fits.
     write_runtime(site)
     samples = write_examples(site)
     write_icons(site)
-    for name in ("NOTICE.md", "GNM-LICENSE.txt", "PP-MattingV2-LICENSE.txt"):
+    for name in ("GNM-LICENSE.txt", "PP-MattingV2-LICENSE.txt"):
         shutil.copyfile(ROOT / "models" / "licenses" / name, site / name)
     (site / "viewer.js").write_text(viewer_script(), encoding="utf-8")
     shutil.copyfile(WASM / "mesh.mjs", site / "mesh.mjs")
@@ -225,11 +256,31 @@ def site_assets(site):
             (site / "gnm_mesh.wasm").rename(site / "gnm_scalar.wasm")
     with threadpool_limits(limits=1, user_api="blas"):
         model = body()
-        write_model(site / "model.bin", model)
+        write_model(site / "model.bin", model, fp16=fp16)
     write_calibration(site / "calibration.bin")
     review = write_review(site / "review.bin")
-    shutil.copyfile(MATTE.resolve(), site / "matte.onnx")
-    shutil.copyfile(POSE.resolve(), site / "pose.onnx")
+    if fp16:
+        write_onnx_fp16(
+            MATTE.resolve(),
+            site / "matte.onnx",
+            source_name=f"{MATTE.name} ({MATTE.filename})",
+            source_sha256=MATTE.sha256,
+        )
+        write_onnx_fp16(
+            POSE.resolve(),
+            site / "pose.onnx",
+            source_name=f"{POSE.name} ({POSE.filename})",
+            source_sha256=POSE.sha256,
+        )
+    else:
+        shutil.copyfile(MATTE.resolve(), site / "matte.onnx")
+        shutil.copyfile(POSE.resolve(), site / "pose.onnx")
+    write_notice(
+        site / "NOTICE.md",
+        fp16=fp16,
+        matte_sha=sha256(site / "matte.onnx"),
+        pose_sha=sha256(site / "pose.onnx"),
+    )
     shutil.copyfile(POSE_LICENSE.resolve(), site / POSE_LICENSE.filename)
     assets, bundles = {}, {}
     for key, name in (
@@ -278,13 +329,20 @@ def finish(site, assets, bundles):
     )
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--fp32",
+        action="store_true",
+        help="Package original FP32 GNM v2 and ONNX models instead of standard FP16.",
+    )
+    args = parser.parse_args(argv)
     parent = output_dir("samples")
     dest = parent / "pages"
     with TemporaryDirectory(dir=parent) as work:
         stage = Path(work) / "site"
         stage.mkdir()
-        finish(stage, *site_assets(stage))
+        finish(stage, *site_assets(stage, fp16=not args.fp32))
         if dest.exists():
             dest.rename(Path(work) / "previous")
         stage.rename(dest)

@@ -69,7 +69,14 @@ try {
         const mask = new Uint8Array(width*height);
         for (let i=0;i<mask.length;i++) mask[i] = Number(editor ? data[4*i]<128 : data[4*i]>=128);
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',mask));
-        return {size:[width,height],sha256:Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')};
+        const out = {size:[width,height],sha256:Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')};
+        if (editor) {
+            let s = '';
+            for (let i=0;i<mask.length;i+=8192)
+                s += String.fromCharCode(...mask.subarray(i,i+8192));
+            out.mask = btoa(s);
+        }
+        return out;
     },editor);
     const views = ['front','side'];
     for (const view of views) {

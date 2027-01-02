@@ -20,7 +20,7 @@
 2. GNM 預設為 `~/.cache/gnm/models/v4_0/gnm_body.npz`，PP-MattingV2 預設為 `~/.cache/gnm-body-fit/ppmattingv2-human-512.onnx`。可設定 `XDG_CACHE_HOME` 變更快取根目錄，`GNM_CACHE_DIR` 可單獨指定 GNM 的 `models` 目錄。
 3. 缺少的上游權重才從 Hugging Face 固定 revision 下載。`.venv/bin/python scripts/gnm_web.py --prepare` 可預先完成準備。
 
-`bodym_v3.npz`、`coverage_v1.npz` 和 `perspective_v1.npz` 隨專案提供，沒有自動下載或替換。模型載入後會快取在程序內。替換任何權重後請重新啟動服務。公開研究驗證的各階段應使用相同檔案。
+`bodym_v3.npz`、`coverage_v1.npz` 和 `perspective_v1.npz` 隨專案提供，沒有自動下載或替換。模型載入後會快取在程序內。替換任何權重後請重新啟動服務。公開研究驗證的各階段應使用相同檔案。瀏覽器端打包（`scripts/gnm_pages.py`）預設將 GNM `jac_v`、PP-MattingV2 與 MediaPipe Pose 轉為標準 FP16 儲存（保留 `--fp32` 可輸出原版），推論仍以 FP32 計算且前端同時相容新舊格式。
 
 ## 從兩張照片到網格
 

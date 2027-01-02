@@ -147,3 +147,26 @@ class WasmTest(unittest.TestCase):
                 path.write_bytes(bad)
                 with self.assertRaises(ValueError):
                     wasm.read_mesh(path, reference)
+
+    def test_fp16_model_format_and_header(self):
+        b = body()
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            v2_path = folder / "model_v2.bin"
+            v3_path = folder / "model_v3.bin"
+            wasm.write_model(v2_path, b)
+            wasm.write_model(v3_path, b, fp16=True)
+            self.assertEqual(v2_path.stat().st_size, 52_489_920)
+            self.assertEqual(v3_path.stat().st_size, 26_887_470)
+            with v3_path.open("rb") as src:
+                self.assertEqual(
+                    struct.unpack("<4s11I", src.read(48)),
+                    (b"GNM4", 3, 115, 37105, 64, 74000, 31750, 21, 14884, 23610, 7698, 8174),
+                )
+                src.seek(48 + b.base.size * 4)
+                jac_f16 = np.fromfile(src, "<f2", count=b.jac_v.size).reshape(b.jac_v.shape)
+                np.testing.assert_array_equal(
+                    jac_f16.view(np.uint16), b.jac_v.astype("<f2").view(np.uint16)
+                )
+                src.seek(-b.faces.size * 2, 2)
+                np.testing.assert_array_equal(np.fromfile(src, "<u2"), b.faces.ravel())

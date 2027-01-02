@@ -5,6 +5,8 @@ import json
 import shutil
 import struct
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -39,7 +41,7 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def write_model(path, b):
+def write_model(path, b, *, fp16=False):
     """Pack the projected basis once. No example parameters or fitted geometry."""
     if not np.array_equal(b.base, b.base.astype("<f4")):
         raise ValueError("GNM 模板頂點無法無損轉為 float32。")
@@ -48,12 +50,20 @@ def write_model(path, b):
     skin = int(b.skin.sum())
     if not b.skin[:skin].all():
         raise ValueError("GNM 皮膚頂點未連續排列，無法使用目前的模型格式。")
+    if fp16:
+        jac_v = np.ascontiguousarray(b.jac_v, dtype="<f2")
+        if not np.isfinite(jac_v).all():
+            raise ValueError("GNM 形變基底轉為 float16 後出現非有限值。")
+        version, jac_dtype = 3, "<f2"
+    else:
+        jac_v = b.jac_v
+        version, jac_dtype = 2, "<f4"
     with path.open("wb") as dst:
         dst.write(
             struct.pack(
                 "<4s11I",
                 b"GNM4",
-                2,
+                version,
                 b.n,
                 len(b.base),
                 len(b.joints),
@@ -65,7 +75,7 @@ def write_model(path, b):
         )
         for array, dtype in (
             (b.base, "<f4"),
-            (b.jac_v, "<f4"),
+            (jac_v, jac_dtype),
             (b.joints, "<f8"),
             (b.jac_j, "<f8"),
             ([b.jid[k] for k in JOINTS], "<u2"),
@@ -75,6 +85,107 @@ def write_model(path, b):
             (b.faces, "<u2"),
         ):
             np.ascontiguousarray(array, dtype=dtype).tofile(dst)
+
+
+def write_onnx_fp16(src, dst, *, source_name=None, source_sha256=None):
+    """Fold BatchNormalization via ORT_ENABLE_BASIC and store large float32 weights as float16."""
+    import onnx
+    import onnxruntime as ort
+    from onnx import TensorProto, helper, numpy_helper
+
+    src = Path(src)
+    dst = Path(dst)
+    with TemporaryDirectory(dir=dst.parent) as tmp:
+        folded = Path(tmp) / "folded.onnx"
+        opts = ort.SessionOptions()
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+        opts.intra_op_num_threads = 1
+        opts.optimized_model_filepath = str(folded)
+        ort.InferenceSession(str(src), sess_options=opts, providers=["CPUExecutionProvider"])
+
+        model = onnx.load(str(folded))
+        graph = model.graph
+        used = (
+            {item.name for item in graph.input}
+            | {item.name for item in graph.output}
+            | {init.name for init in graph.initializer}
+            | {name for node in graph.node for name in (*node.input, *node.output)}
+        )
+
+        new_inits = []
+        cast_nodes = []
+        converted = set()
+        f16_max = float(np.finfo(np.float16).max)
+        for init in graph.initializer:
+            arr = numpy_helper.to_array(init)
+            if (
+                arr.dtype == np.float32
+                and arr.size >= 64
+                and np.isfinite(arr).all()
+                and float(np.max(np.abs(arr))) <= f16_max
+            ):
+                f16 = arr.astype(np.float16)
+                if np.isfinite(f16).all():
+                    qname = f"{init.name}_f16"
+                    suffix = 1
+                    while qname in used:
+                        qname = f"{init.name}_f16_{suffix}"
+                        suffix += 1
+                    used.add(qname)
+                    new_inits.append(numpy_helper.from_array(f16, name=qname))
+                    cast_nodes.append(
+                        helper.make_node("Cast", [qname], [init.name], to=TensorProto.FLOAT)
+                    )
+                    converted.add(init.name)
+                    continue
+            new_inits.append(init)
+
+        del graph.initializer[:]
+        graph.initializer.extend(new_inits)
+        old_nodes = list(graph.node)
+        del graph.node[:]
+        graph.node.extend(cast_nodes)
+        graph.node.extend(old_nodes)
+        if converted:
+            kept_inputs = [inp for inp in graph.input if inp.name not in converted]
+            del graph.input[:]
+            graph.input.extend(kept_inputs)
+
+        source_clause = ""
+        if source_name and source_sha256:
+            source_clause = f" Upstream: {source_name} (SHA-256: {source_sha256})."
+        elif source_name:
+            source_clause = f" Upstream: {source_name}."
+        elif source_sha256:
+            source_clause = f" Upstream SHA-256: {source_sha256}."
+        notice = (
+            "Modified by VerliererK/gnm-body-fit (scripts/gnm_wasm_assets.py:write_onnx_fp16)."
+            f"{source_clause} Changes: applied ONNX Runtime ORT_ENABLE_BASIC graph optimization "
+            "(folding BatchNormalization and converting Constant nodes to initializers) and "
+            "converted float32 initializers with >= 64 elements within finite IEEE-754 float16 "
+            "range to float16 with Cast(to=FLOAT) nodes for FP32 inference."
+        )
+        model.doc_string = f"{model.doc_string}\n\n{notice}" if model.doc_string else notice
+        updates = {
+            "modified_by": "VerliererK/gnm-body-fit",
+            "modification_notice": notice,
+        }
+        if source_name:
+            updates["upstream_source"] = source_name
+        if source_sha256:
+            updates["upstream_sha256"] = source_sha256
+        meta = {prop.key: prop.value for prop in model.metadata_props}
+        meta.update(updates)
+        del model.metadata_props[:]
+        for key, value in meta.items():
+            entry = model.metadata_props.add()
+            entry.key = key
+            entry.value = value
+
+        onnx.checker.check_model(model)
+        staged = Path(tmp) / dst.name
+        onnx.save(model, str(staged))
+        staged.replace(dst)
 
 
 def build(folder, *, simd):

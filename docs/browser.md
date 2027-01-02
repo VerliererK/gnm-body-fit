@@ -18,7 +18,7 @@ npm --prefix web run preview
 
 開啟 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)。相機、Web Crypto 和 service worker 需要 HTTPS 或 loopback。預覽伺服器支援影片的 HTTP Range 請求，方便測試跳到指定站姿。
 
-[gnm_pages.py](../scripts/gnm_pages.py) 產出公開模型、WASM 和範例至 `outputs/samples/pages/`。[gnm_web_assets.py](../scripts/gnm_web_assets.py) 將引擎與授權檔放入 `web/public/engine/`，並建立 BodyM 預覽和圖示。更新模型或推論程式後，請依序重跑這兩步。Vite 會把 `web/public/` 的內容複製到網站，請勿放入私人資料。
+[gnm_pages.py](../scripts/gnm_pages.py) 預設將 GNM `jac_v`、PP-MattingV2 與 MediaPipe Pose 封裝為標準 FP16 資產（加上 `--fp32` 可切回原始 FP32 資產），與 WASM 和範例一併寫入 `outputs/samples/pages/`。[gnm_web_assets.py](../scripts/gnm_web_assets.py) 將引擎與授權檔放入 `web/public/engine/`，並建立 BodyM 預覽和圖示。更新模型或推論程式後，請依序重跑這兩步。Vite 會把 `web/public/` 的內容複製到網站，請勿放入私人資料。
 
 ## 自動測試
 
@@ -86,8 +86,8 @@ node tests/pages_fallbacks.mjs
 node tests/pages_offline.mjs outputs/samples/pages
 ```
 
-- `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，逐像素比對清理後的剪影，再檢查有無體重的 19 項尺寸及 8 組長度標註的每個 3D 量測點。HSRD-100 圖片不會打包到網站。
-- `--virtual-camera` 以公開 BodyM 剪影和 COMFI 彩色影格生成 8 fps 的 Y4M 串流，在 loopback 網站透過 Chromium 虛擬攝影機與原生 `getUserMedia` 連拍，全程不使用實體鏡頭。一次只暫存一部影片，需約 290 MB 可用空間。BodyM 測直式、遠距 2 倍中央取景、橫式和定時拍，比對原始像素與取景範圍。COMFI 以定時拍擷取兩張彩色影像，將相同快門影格送進 Python 與瀏覽器版 PP-MattingV2，逐像素核對去背結果。每組都檢查鏡頭釋放與下載的 JSON。本機 Chromium 159 的八張二值影像與兩張彩色照的剪影均相符，19 項尺寸對 Python 最大差在 0.0000466 cm 內。JSON 的 cm 值保留四位小數。實際手機的鏡頭、感測器、音量與動作仍需另行驗收。
+- `gnm_browser_check.py` 在建置完成後用 Node.js 與 Python 比對兩組公開 BodyM 正側面及人工截短後的 52 組輪廓。加上 `--photos` 會暫時啟動 loopback，用 Chromium 讀取公開 BodyM 剪影、COMFI 照片及 HSRD-100 彩色投影，再檢查有無體重的 19 項尺寸（三圍 `<= 0.1 cm`、其餘 `<= 0.2 cm`）及 8 組長度標註的 3D 量測點：`--fp32` 建置核對剪影逐像素一致與 3D 標註點誤差 `<= 0.003 mm`；預設 FP16 建置對 BodyM 二值剪影與 COMFI／HSRD 去背剪影均核對 IoU `>= 0.9995`（並輸出差異像素數），3D 標註點改以歐氏距離 `<= 1 mm` 判定。HSRD-100 圖片不會打包到網站。
+- `--virtual-camera` 以公開 BodyM 剪影和 COMFI 彩色影格生成 8 fps 的 Y4M 串流，在 loopback 網站透過 Chromium 虛擬攝影機與原生 `getUserMedia` 連拍，全程不使用實體鏡頭。一次只暫存一部影片，需約 290 MB 可用空間。BodyM 測直式、遠距 2 倍中央取景、橫式和定時拍，一律逐像素比對原始遮罩與取景範圍。COMFI 以定時拍擷取兩張彩色影像，將相同快門影格送進 Python 與瀏覽器版 PP-MattingV2：`--fp32` 建置逐像素核對去背結果並要求 19 項最大差 `<= 0.00006 cm`；預設 FP16 建置由編輯器讀回二值遮罩核對摘要與寬高後，對同快門影格的 Python 結果檢查 IoU `>= 0.9995`，19 項尺寸維持三圍 `<= 0.1 cm`、其餘 `<= 0.2 cm`。每組都檢查鏡頭釋放與下載的 JSON。JSON 的 cm 值保留四位小數。實際手機的鏡頭、感測器、音量與動作仍需另行驗收。
 - `pages_smoke.mjs` 比對公開 BodyM、COMFI 範例的結果，測試語言切換、交換與重複照片、皮尺、正側面輪廓疊圖、四種下載、資料清除、請求範圍和離線重載後的實拍擬合。
 - `pages_dimensions.mjs` 用 BodyM 和 COMFI 範例測試 WebGL 及 Canvas 2D。從 WebGL 讀回投影參數，核對虛線、端點與模型是否對齊。兩種繪圖方式都會檢查身高線和肩寬線是否在模型外，並測試旋轉、最大縮放、直橫式切換、雙語、皮尺切換和清除後重新建模。
 - `pages_mask.mjs` 檢查二值筆畫與復原紀錄大小。`pages_editor.mjs` 用公開剪影驗證雙指縮放、單筆修改、取消、鍵盤復原與重做、重新擬合、還原結果與匯出的修改標記。

@@ -44,6 +44,8 @@ const TORSO: usize = 14_884;
 const NECK: usize = 23_610;
 const LEG: usize = 7_698;
 const ARM: usize = 8_174;
+const JAC_V_COUNT: usize = V * 3 * P;
+const MODEL_F16_SIZE: usize = size_of::<Model>() - JAC_V_COUNT * 2;
 type Edge = [u16; 2];
 type Point = [f64; 3];
 
@@ -66,23 +68,65 @@ struct Model {
     faces: [u16; F * 3],
 }
 
+fn expected_header(version: u32) -> [u32; 12] {
+    [
+        u32::from_le_bytes(*b"GNM4"),
+        version,
+        P as u32,
+        V as u32,
+        J as u32,
+        F as u32,
+        SKIN as u32,
+        21,
+        TORSO as u32,
+        NECK as u32,
+        LEG as u32,
+        ARM as u32,
+    ]
+}
+
+fn f16_to_f32(bits: u16) -> f32 {
+    let sign = u32::from(bits >> 15) << 31;
+    let exp = u32::from((bits >> 10) & 0x1f);
+    let frac = u32::from(bits & 0x03ff);
+    let f32_bits = if exp == 0 {
+        if frac == 0 {
+            sign
+        } else {
+            let shift = frac.leading_zeros() - 21;
+            let norm_frac = (frac << shift) & 0x03ff;
+            let norm_exp = 127 - 14 - shift;
+            sign | (norm_exp << 23) | (norm_frac << 13)
+        }
+    } else if exp == 0x1f {
+        sign | (0xff << 23) | (frac << 13)
+    } else {
+        sign | ((exp + 112) << 23) | (frac << 13)
+    };
+    f32::from_bits(f32_bits)
+}
+
+fn unpack_f16_bytes(
+    buf: &mut [u8],
+    prefix: usize,
+    jac_count: usize,
+    tail_src: usize,
+    tail_dst: usize,
+) {
+    let tail_len = buf.len() - tail_dst;
+    debug_assert!(tail_src + tail_len <= tail_dst);
+    buf.copy_within(tail_src..tail_src + tail_len, tail_dst);
+    for i in (0..jac_count).rev() {
+        let src = prefix + 2 * i;
+        let bits = u16::from_le_bytes([buf[src], buf[src + 1]]);
+        let dst = prefix + 4 * i;
+        buf[dst..dst + 4].copy_from_slice(&f16_to_f32(bits).to_le_bytes());
+    }
+}
+
 impl Model {
     fn valid(&self) -> bool {
-        self.header
-            == [
-                u32::from_le_bytes(*b"GNM4"),
-                2,
-                P as u32,
-                V as u32,
-                J as u32,
-                F as u32,
-                SKIN as u32,
-                self.crotch.len() as u32,
-                TORSO as u32,
-                NECK as u32,
-                LEG as u32,
-                ARM as u32,
-            ]
+        self.header == expected_header(2)
             && self.joint_ids.iter().all(|&i| usize::from(i) < J)
             && self.crotch.iter().all(|&i| usize::from(i) < SKIN)
             && self
@@ -103,6 +147,22 @@ impl Model {
                 .iter()
                 .chain(self.jac_j.as_flattened())
                 .all(|v| v.is_finite())
+    }
+
+    fn unpack_f16(&mut self) -> bool {
+        if self.header != expected_header(3) {
+            return false;
+        }
+        let prefix = core::mem::offset_of!(Model, jac_v);
+        let tail_dst = core::mem::offset_of!(Model, joints);
+        let tail_src = prefix + JAC_V_COUNT * 2;
+        // SAFETY: Model is #[repr(C)] and consists solely of numeric arrays with
+        // no uninitialized padding bytes or validity invariants beyond bit patterns.
+        let buf =
+            unsafe { std::slice::from_raw_parts_mut((self as *mut Model).cast::<u8>(), size_of::<Model>()) };
+        unpack_f16_bytes(buf, prefix, JAC_V_COUNT, tail_src, tail_dst);
+        self.header[1] = 2;
+        self.valid()
     }
 }
 
@@ -197,6 +257,11 @@ pub extern "C" fn model_size() -> usize {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn model_f16_size() -> usize {
+    MODEL_F16_SIZE
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn model_ptr() -> *mut u8 {
     MODEL.with(|m| m.as_ptr().cast())
 }
@@ -204,6 +269,11 @@ pub extern "C" fn model_ptr() -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn validate_model() -> bool {
     MODEL.with_borrow(Model::valid)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn load_model_f16() -> bool {
+    MODEL.with_borrow_mut(Model::unpack_f16)
 }
 
 #[unsafe(no_mangle)]
@@ -319,5 +389,75 @@ mod tests {
         for value in [f64::NAN, f64::INFINITY, f64::MAX] {
             assert!(project(&[value], &[0.; 3], &[[1.]; 3], &[], &[], &mut [0.; 3]).is_none());
         }
+    }
+
+    #[test]
+    fn f16_to_f32_matches_all_ieee754_patterns() {
+        for bits in 0..=u16::MAX {
+            let actual = f16_to_f32(bits);
+            let sign = if bits & 0x8000 != 0 { -1.0_f64 } else { 1.0_f64 };
+            let exp = (bits >> 10) & 0x1f;
+            let frac = bits & 0x03ff;
+            if exp == 0 && frac == 0 {
+                assert_eq!(actual.to_bits(), u32::from(bits & 0x8000) << 16);
+            } else if exp == 0 {
+                let expected = (sign * f64::from(frac) * 2.0_f64.powi(-24)) as f32;
+                assert_eq!(actual.to_bits(), expected.to_bits(), "subnormal {bits:#06x}");
+            } else if exp == 0x1f && frac == 0 {
+                assert!(actual.is_infinite() && actual.is_sign_negative() == (bits & 0x8000 != 0));
+            } else if exp == 0x1f {
+                assert!(actual.is_nan(), "nan {bits:#06x}");
+            } else {
+                let expected = (sign
+                    * (1.0_f64 + f64::from(frac) / 1024.0_f64)
+                    * 2.0_f64.powi(i32::from(exp) - 15)) as f32;
+                assert_eq!(actual.to_bits(), expected.to_bits(), "normal {bits:#06x}");
+            }
+        }
+    }
+
+    #[test]
+    fn unpack_f16_bytes_expands_in_place_and_preserves_tail() {
+        let prefix = [1u8, 2, 3, 4];
+        let samples: [u16; 6] = [
+            0x0000, // +0.0
+            0x8000, // -0.0
+            0x0001, // smallest positive subnormal
+            0x3c00, // 1.0
+            0xc200, // -3.0
+            0x7c00, // +inf
+        ];
+        let tail = [9u8, 8, 7, 6, 5];
+        let mut buf = vec![0xaa_u8; prefix.len() + samples.len() * 4 + tail.len()];
+        buf[..prefix.len()].copy_from_slice(&prefix);
+        for (i, &bits) in samples.iter().enumerate() {
+            let at = prefix.len() + i * 2;
+            buf[at..at + 2].copy_from_slice(&bits.to_le_bytes());
+        }
+        let tail_src = prefix.len() + samples.len() * 2;
+        let tail_dst = prefix.len() + samples.len() * 4;
+        buf[tail_src..tail_src + tail.len()].copy_from_slice(&tail);
+
+        unpack_f16_bytes(&mut buf, prefix.len(), samples.len(), tail_src, tail_dst);
+
+        assert_eq!(&buf[..prefix.len()], &prefix);
+        assert_eq!(&buf[tail_dst..], &tail);
+        for (i, &bits) in samples.iter().enumerate() {
+            let at = prefix.len() + i * 4;
+            let got = f32::from_le_bytes(buf[at..at + 4].try_into().unwrap());
+            assert_eq!(got.to_bits(), f16_to_f32(bits).to_bits());
+        }
+    }
+
+    #[test]
+    fn model_f16_size_matches_expected_layout() {
+        assert_eq!(model_size(), 52_489_920);
+        assert_eq!(model_f16_size(), 26_887_470);
+        assert_eq!(
+            core::mem::offset_of!(Model, joints) - core::mem::offset_of!(Model, jac_v),
+            JAC_V_COUNT * 4
+        );
+        assert_eq!(expected_header(2)[1], 2);
+        assert_eq!(expected_header(3)[1], 3);
     }
 }
