@@ -74,7 +74,13 @@ export const COPY = {
     en: 'Exports only the faceless 3D mesh and selected readings—never real photos.',
   },
   hideNumbers: { 'zh-TW': '隱藏具體數字（只秀 3D 比例）', en: 'Hide numbers (3D proportions only)' },
+  shareCardBtn: { 'zh-TW': '分享圖卡', en: 'Share card' },
   downloadCard: { 'zh-TW': '下載分享圖卡 (PNG)', en: 'Download share card (PNG)' },
+  downloadCardShort: { 'zh-TW': '下載 PNG', en: 'Download PNG' },
+  shareUnavailable: {
+    'zh-TW': '此裝置暫不支援原生分享，請改用下載。',
+    en: 'Native sharing is unavailable here. Use download instead.',
+  },
   exportFilesTitle: { 'zh-TW': '下載模型與尺寸檔案', en: 'Download model & data' },
   sensitiveNote: {
     'zh-TW': '匯出檔包含個人身形數值，請妥善保管。非商業研究用途（BodyM CC BY-NC 4.0）。',
@@ -90,6 +96,26 @@ export const COPY = {
   offlineDownload: { 'zh-TW': '下載全部離線資產', en: 'Download offline assets' },
   offlinePause: { 'zh-TW': '暫停下載', en: 'Pause' },
   offlineResume: { 'zh-TW': '繼續下載', en: 'Resume' },
+} as const;
+
+/** Unified voice prompts & on-screen captions shared between rehearsal and live capture. */
+export const VOICE_GUIDANCE = {
+  face_front: {
+    'zh-TW': '請面向鏡頭站好，雙手稍微張開。',
+    en: 'Face the camera, arms slightly out.',
+  },
+  turn_side: {
+    'zh-TW': '轉九十度，雙腳前後對齊，手臂放鬆，平視前方。',
+    en: 'Turn ninety degrees. Align your feet, relax your arms, look ahead.',
+  },
+  side_pose: {
+    'zh-TW': '雙腳前後對齊，手臂放鬆，平視前方。',
+    en: 'Align your feet, relax your arms, look ahead.',
+  },
+  all_done: {
+    'zh-TW': '兩張都拍好了，可以過來看照片囉。',
+    en: 'Both photos are done. You can review them now.',
+  },
 } as const;
 
 export type CopyKey = keyof typeof COPY;

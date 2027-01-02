@@ -38,6 +38,8 @@ export interface CaptureScreenProps {
   theme: ThemeMode;
   lang: Lang;
   initialSample?: 'bodym' | 'comfi' | null;
+  initialMetrics?: { heightStr: string; weightStr: string };
+  onManualMetricsChange?: (patch: Partial<{ heightStr: string; weightStr: string }>) => void;
   onToggleTheme: () => void;
   onBack: () => void;
   onSolved: (model: BodyModelData) => void;
@@ -102,13 +104,15 @@ export function CaptureScreen({
   theme,
   lang,
   initialSample = null,
+  initialMetrics,
+  onManualMetricsChange,
   onToggleTheme,
   onBack,
   onSolved,
 }: CaptureScreenProps) {
   const [step, setStep] = useState<WizardStep>('basics');
-  const [heightStr, setHeightStr] = useState('');
-  const [weightStr, setWeightStr] = useState('');
+  const [heightStr, setHeightStr] = useState(initialMetrics?.heightStr ?? '');
+  const [weightStr, setWeightStr] = useState(initialMetrics?.weightStr ?? '');
   const [views, setViews] = useState<{ front?: ViewPhotoEntry; side?: ViewPhotoEntry }>({});
   const [sampleKey, setSampleKey] = useState<'bodym' | 'comfi' | null>(null);
   const [pairFlags, setPairFlags] = useState<string[]>([]);
@@ -504,48 +508,57 @@ export function CaptureScreen({
 
       {/* Minimal Header with 3-Segment Step Progress */}
       <header
-        className="shrink-0 h-14 px-4 sm:px-6 flex items-center justify-between border-b"
-        style={{ borderColor: 'var(--border-hairline)', background: 'var(--surface)' }}
+        className="shrink-0 px-4 sm:px-6 border-b"
+        style={{
+          borderColor: 'var(--border-hairline)',
+          background: 'var(--surface)',
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+        }}
       >
-        <button
-          type="button"
-          onClick={handleHeaderBack}
-          className="h-9 px-3 rounded-full text-xs font-medium flex items-center gap-1.5 hover:opacity-75 cursor-pointer"
-          style={{ color: 'var(--ink-primary)' }}
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{text('back', lang)}</span>
-        </button>
+        <div className="h-14 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={handleHeaderBack}
+            className="h-9 px-3 rounded-full text-xs font-medium flex items-center gap-1.5 hover:opacity-75 cursor-pointer"
+            style={{ color: 'var(--ink-primary)' }}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{text('back', lang)}</span>
+          </button>
 
-        {/* Quiet 3-segment progress indicator */}
-        <div className="flex items-center gap-1.5" aria-label={`Step ${stepIndex} of 3`}>
-          {[1, 2, 3].map((n) => (
-            <span
-              key={n}
-              className="h-1.5 rounded-full transition-all duration-200"
-              style={{
-                width: stepIndex === n ? '28px' : '12px',
-                background: n <= stepIndex ? 'var(--accent-tape)' : 'var(--border-strong)',
-                opacity: n <= stepIndex ? 1 : 0.45,
-              }}
-            />
-          ))}
+          {/* Quiet 3-segment progress indicator */}
+          <div className="flex items-center gap-1.5" aria-label={`Step ${stepIndex} of 3`}>
+            {[1, 2, 3].map((n) => (
+              <span
+                key={n}
+                className="h-1.5 rounded-full transition-all duration-200"
+                style={{
+                  width: stepIndex === n ? '28px' : '12px',
+                  background: n <= stepIndex ? 'var(--accent-tape)' : 'var(--border-strong)',
+                  opacity: n <= stepIndex ? 1 : 0.45,
+                }}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="w-9 h-9 rounded-full flex items-center justify-center hover:opacity-75 cursor-pointer"
+            style={{ color: 'var(--ink-secondary)' }}
+            aria-label="Toggle theme"
+          >
+            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="w-9 h-9 rounded-full flex items-center justify-center hover:opacity-75 cursor-pointer"
-          style={{ color: 'var(--ink-secondary)' }}
-          aria-label="Toggle theme"
-        >
-          {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-        </button>
       </header>
 
       {/* Focused Single-Screen Step Canvas */}
       <main className="flex-1 min-h-0 list-scroll flex flex-col">
-        <div className="flex-1 flex flex-col justify-center max-w-lg w-full mx-auto px-5 py-6 space-y-5">
+        <div
+          className="flex-1 flex flex-col justify-center max-w-lg w-full mx-auto px-5 py-6 space-y-5"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
+        >
           {!supported && (
             <div
               className="rounded-xl p-3 text-xs border"
@@ -649,8 +662,10 @@ export function CaptureScreen({
                       placeholder="170"
                       value={heightStr}
                       onChange={(e) => {
-                        setHeightStr(e.target.value);
+                        const next = e.target.value;
+                        setHeightStr(next);
                         setSampleKey(null);
+                        onManualMetricsChange?.({ heightStr: next });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && heightValid && weightValid) setStep('method');
@@ -690,8 +705,10 @@ export function CaptureScreen({
                       placeholder="65"
                       value={weightStr}
                       onChange={(e) => {
-                        setWeightStr(e.target.value);
+                        const next = e.target.value;
+                        setWeightStr(next);
                         setSampleKey(null);
+                        onManualMetricsChange?.({ weightStr: next });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && heightValid && weightValid) setStep('method');
@@ -837,13 +854,15 @@ export function CaptureScreen({
                 </p>
               </div>
 
-              <VoiceRehearsalStage
-                demoModel={demoModel}
-                theme={theme}
-                lang={lang}
-                voiceEnabled={voiceEnabled}
-                onToggleVoice={() => setVoiceEnabled((v) => !v)}
-              />
+              {cameraMode === null && (
+                <VoiceRehearsalStage
+                  demoModel={demoModel}
+                  theme={theme}
+                  lang={lang}
+                  voiceEnabled={voiceEnabled}
+                  onToggleVoice={() => setVoiceEnabled((v) => !v)}
+                />
+              )}
 
               <div className="space-y-2.5">
                 {canUseCamera ? (
@@ -851,6 +870,9 @@ export function CaptureScreen({
                     type="button"
                     onClick={() => {
                       cuePlayer.stopSpeech();
+                      if (voiceEnabled) {
+                        cuePlayer.unlock(lang, ['face_front', 'turn_side', 'countdown', 'all_done']);
+                      }
                       setCameraMode('pair');
                     }}
                     className="w-full h-12 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"

@@ -114,6 +114,7 @@ export type AudioCueKey =
   | 'hold_steady'
   | 'countdown'
   | 'turn_side'
+  | 'side_pose'
   | 'all_done'
   | 'arms_out'
   | 'step_back'

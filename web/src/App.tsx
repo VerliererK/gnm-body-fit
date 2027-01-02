@@ -27,12 +27,20 @@ function initialLang(): Lang {
   return navigator.language.toLowerCase().startsWith('zh') ? 'zh-TW' : 'en';
 }
 
+export interface ManualMetricsDraft {
+  heightStr: string;
+  weightStr: string;
+}
+
+const EMPTY_MANUAL_DRAFT: ManualMetricsDraft = { heightStr: '', weightStr: '' };
+
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(initialTheme);
   const [lang, setLang] = useState<Lang>(initialLang);
   const [unit, setUnit] = useState<Unit>('cm');
   const [screen, setScreen] = useState<ScreenId>('landing');
   const [captureInitialSample, setCaptureInitialSample] = useState<'bodym' | 'comfi' | null>(null);
+  const [manualDraft, setManualDraft] = useState<ManualMetricsDraft>(EMPTY_MANUAL_DRAFT);
 
   const [demoModel, setDemoModel] = useState<BodyModelData | null>(null);
   const [demoLoading, setDemoLoading] = useState(true);
@@ -42,9 +50,12 @@ export function App() {
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
 
-  // Sync theme token attribute
+  // Sync theme token attribute & status bar theme-color
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    const color = theme === 'dark' ? '#131416' : '#F2EFE9';
+    const meta = document.getElementById('gnm-theme-color');
+    if (meta) meta.setAttribute('content', color);
     try {
       localStorage.setItem('gnm-theme', theme);
     } catch {
@@ -95,6 +106,7 @@ export function App() {
     cuePlayer.stopSpeech();
     setActiveModel(null);
     setCaptureInitialSample(null);
+    setManualDraft(EMPTY_MANUAL_DRAFT);
     setScreen('landing');
   };
 
@@ -133,6 +145,10 @@ export function App() {
           theme={theme}
           lang={lang}
           initialSample={captureInitialSample}
+          initialMetrics={manualDraft}
+          onManualMetricsChange={(patch) =>
+            setManualDraft((prev) => ({ ...prev, ...patch }))
+          }
           onToggleTheme={toggleTheme}
           onBack={() => {
             setCaptureInitialSample(null);

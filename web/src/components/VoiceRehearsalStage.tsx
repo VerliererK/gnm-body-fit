@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { VOICE_GUIDANCE } from '../data/i18n';
 import type { Lang } from '../data/measurements';
 import { cuePlayer } from '../engine/audio';
-import type { BodyModelData, ThemeMode } from '../engine/types';
+import type { AudioCueKey, BodyModelData, ThemeMode } from '../engine/types';
 import { Body3DEngine } from '../engine/viewer3d';
 
 // Optional MUSE-generated silent rehearsal clip: drop `rehearsal.mp4` (or `.webm`)
@@ -27,30 +28,48 @@ export interface VoiceRehearsalStageProps {
 type RehearsalPhase = 'front' | 'turn' | 'side' | 'done';
 
 const TOTAL_SEC = 12.0;
+// Synced with rehearsal.mp4 frames: subject stands motionless facing front until ~3.8s,
+// begins turning at ~3.9s, and settles into full 90° side profile at 6.0s.
+export const REHEARSAL_TIMING = {
+  totalSec: TOTAL_SEC,
+  frontCountdownStartSec: 0.5,
+  frontShutterSec: 3.5,
+  turnCueSec: 3.7,
+  turnMotionStartSec: 3.9,
+  turnEndSec: 6.0,
+  sideCountdownStartSec: 8.4,
+  sideShutterSec: 11.4,
+  doneCueSec: 11.58,
+} as const;
+
+const REHEARSAL_CUES: readonly AudioCueKey[] = ['face_front', 'turn_side', 'all_done'];
 
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 function getPhase(sec: number): RehearsalPhase {
-  if (sec < 4.2) return 'front';
-  if (sec < 6.4) return 'turn';
-  if (sec < 11.4) return 'side';
+  if (sec < REHEARSAL_TIMING.turnCueSec) return 'front';
+  if (sec < REHEARSAL_TIMING.turnEndSec) return 'turn';
+  if (sec < REHEARSAL_TIMING.sideShutterSec) return 'side';
   return 'done';
 }
 
 function getRotationRad(sec: number): number {
-  if (sec < 4.0) {
-    // Subtle natural breathing sway on front view
+  if (sec < REHEARSAL_TIMING.turnMotionStartSec) {
+    // Subtle natural breathing sway on front view; remains front-facing through front shutter
     return Math.sin(sec * 1.1) * 0.04;
   }
-  if (sec < 6.2) {
-    const t = easeInOutCubic((sec - 4.0) / 2.2);
-    // Rotate +90° so the mannequin smoothly turns to face RIGHT, matching the MUSE clip & → gaze cue
+  if (sec < REHEARSAL_TIMING.turnEndSec) {
+    const t = easeInOutCubic(
+      (sec - REHEARSAL_TIMING.turnMotionStartSec) /
+        (REHEARSAL_TIMING.turnEndSec - REHEARSAL_TIMING.turnMotionStartSec),
+    );
+    // Rotate +90° so the mannequin smoothly turns to face RIGHT, matching rehearsal.mp4
     return t * (Math.PI / 2);
   }
   // Hold crisp 90-degree right-facing side profile
-  return Math.PI / 2 + Math.sin((sec - 6.2) * 0.9) * 0.025;
+  return Math.PI / 2 + Math.sin((sec - REHEARSAL_TIMING.turnEndSec) * 0.9) * 0.025;
 }
 
 export function VoiceRehearsalStage({
@@ -64,7 +83,9 @@ export function VoiceRehearsalStage({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const engineRef = useRef<Body3DEngine | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
   const [running, setRunning] = useState(false);
+  const [playSession, setPlaySession] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [shutterFlash, setShutterFlash] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -72,7 +93,7 @@ export function VoiceRehearsalStage({
 
   const activeVideoUrl = !videoFailed ? (videoUrl ?? BUNDLED_REHEARSAL_VIDEO) : null;
 
-  const lastCueRef = useRef('');
+  const firedRef = useRef<Set<string>>(new Set());
   const voiceRef = useRef(voiceEnabled);
   voiceRef.current = voiceEnabled;
 
@@ -97,42 +118,56 @@ export function VoiceRehearsalStage({
     engineRef.current?.setTheme(theme);
   }, [theme]);
 
-  // Keep 3D mannequin rotation or silent MUSE video synced with elapsed timeline
+  // Keep 3D mannequin rotation or paused silent video synced with scrubbed elapsed timeline
   useEffect(() => {
     if (activeVideoUrl) {
       const video = videoRef.current;
-      if (video && video.readyState >= 1) {
+      if (video && video.readyState >= 1 && !running) {
         const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : TOTAL_SEC;
         const targetTime = Math.min(dur - 0.05, Math.max(0.05, (elapsed / TOTAL_SEC) * dur));
-        if (!running || Math.abs(video.currentTime - targetTime) > 0.35) {
-          video.currentTime = targetTime;
-        }
+        video.currentTime = targetTime;
       }
       return;
     }
     engineRef.current?.setCameraImmediate(getRotationRad(elapsed), 0.06, 0.96, 0.5);
   }, [elapsed, activeVideoUrl, running]);
 
-  // Play / pause silent video in lockstep with timeline state
+  // Play / pause silent video in lockstep with timeline state & replay sessions
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !activeVideoUrl) return;
     if (running) {
+      try {
+        video.currentTime = 0;
+      } catch {
+        // ignore if not seekable yet
+      }
       void video.play().catch(() => {});
     } else {
       video.pause();
     }
-  }, [running, activeVideoUrl]);
+  }, [running, playSession, activeVideoUrl]);
 
   useEffect(() => {
     return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
       cuePlayer.stopSpeech();
     };
   }, []);
 
   const flashShutter = () => {
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
     setShutterFlash(true);
-    window.setTimeout(() => setShutterFlash(false), 260);
+    // Instant peak at 3.50s -> 70ms hold -> 110ms fade-out completes by 3.68s (before 3.70s turn cue)
+    flashTimerRef.current = window.setTimeout(() => {
+      flashTimerRef.current = null;
+      setShutterFlash(false);
+    }, 70);
   };
 
   useEffect(() => {
@@ -140,62 +175,99 @@ export function VoiceRehearsalStage({
       setSpeaking(false);
       return;
     }
-    const start = performance.now() - elapsed * 1000;
+    let start = performance.now();
     let raf = 0;
+    let lastVideoTime = -1;
 
     const triggerOnce = (key: string, fn: () => void) => {
-      if (lastCueRef.current === key) return;
-      lastCueRef.current = key;
+      if (firedRef.current.has(key)) return;
+      firedRef.current.add(key);
       fn();
     };
 
     const tick = (now: number) => {
-      const sec = Math.min(TOTAL_SEC, (now - start) / 1000);
+      let sec = Math.min(TOTAL_SEC, Math.max(0, (now - start) / 1000));
+      const video = videoRef.current;
+      if (activeVideoUrl && video && !video.paused && video.readyState >= 2) {
+        const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : TOTAL_SEC;
+        const vt = video.currentTime;
+        // Lock timeline directly to advancing video frames so shutter flash never lags behind video
+        if (vt > 0.01 && (vt !== lastVideoTime || vt >= dur - 0.05)) {
+          lastVideoTime = vt;
+          sec = Math.min(TOTAL_SEC, (vt / dur) * TOTAL_SEC);
+          start = now - sec * 1000;
+        }
+      }
+
       setElapsed(sec);
 
-      // Update live speaking pulse indicator matching clip durations
+      // Update live speaking pulse indicator matching active voice windows
       const isVoiceActive =
         voiceRef.current &&
-        ((sec >= 0.05 && sec <= 3.5) || (sec >= 4.3 && sec <= 9.8) || (sec >= 11.4 && sec <= 12.0));
+        ((sec >= 0.02 && sec <= 2.9) ||
+          (sec >= REHEARSAL_TIMING.turnCueSec && sec <= 8.1) ||
+          (sec >= REHEARSAL_TIMING.doneCueSec && sec <= TOTAL_SEC));
       setSpeaking(isVoiceActive);
 
-      if (sec < 0.35) {
+      if (sec >= 0) {
         triggerOnce('start', () => {
           if (voiceRef.current) {
-            cuePlayer.playChime('tick');
             void cuePlayer.speak('face_front', lang, true);
           }
         });
-      } else if (sec >= 2.2 && sec < 3.2) {
-        triggerOnce('c2', () => {
+      }
+      if (sec >= REHEARSAL_TIMING.frontCountdownStartSec) {
+        triggerOnce('f3', () => {
           if (voiceRef.current) cuePlayer.playChime('tick');
         });
-      } else if (sec >= 3.2 && sec < 4.2) {
-        triggerOnce('c1', () => {
+      }
+      if (sec >= REHEARSAL_TIMING.frontCountdownStartSec + 1.0) {
+        triggerOnce('f2', () => {
           if (voiceRef.current) cuePlayer.playChime('tick');
         });
-      } else if (sec >= 4.2 && sec < 5.2) {
-        triggerOnce('turn', () => {
+      }
+      if (sec >= REHEARSAL_TIMING.frontCountdownStartSec + 2.0) {
+        triggerOnce('f1', () => {
+          if (voiceRef.current) cuePlayer.playChime('tick');
+        });
+      }
+      if (sec >= REHEARSAL_TIMING.frontShutterSec) {
+        triggerOnce('front_shutter', () => {
           flashShutter();
+          if (voiceRef.current) cuePlayer.playChime('shutter');
+        });
+      }
+      if (sec >= REHEARSAL_TIMING.turnCueSec) {
+        triggerOnce('turn', () => {
           if (voiceRef.current) {
-            cuePlayer.playChime('shutter');
-            window.setTimeout(() => {
-              cuePlayer.playChime('turn');
-              void cuePlayer.speak('turn_side', lang, true);
-            }, 140);
+            cuePlayer.playChime('turn');
+            void cuePlayer.speak('turn_side', lang, true);
           }
         });
-      } else if (sec >= 9.4 && sec < 10.4) {
+      }
+      if (sec >= REHEARSAL_TIMING.sideCountdownStartSec) {
+        triggerOnce('s3', () => {
+          if (voiceRef.current) cuePlayer.playChime('tick');
+        });
+      }
+      if (sec >= REHEARSAL_TIMING.sideCountdownStartSec + 1.0) {
         triggerOnce('s2', () => {
           if (voiceRef.current) cuePlayer.playChime('tick');
         });
-      } else if (sec >= 10.4 && sec < 11.4) {
+      }
+      if (sec >= REHEARSAL_TIMING.sideCountdownStartSec + 2.0) {
         triggerOnce('s1', () => {
           if (voiceRef.current) cuePlayer.playChime('tick');
         });
-      } else if (sec >= 11.4) {
-        triggerOnce('done', () => {
+      }
+      if (sec >= REHEARSAL_TIMING.sideShutterSec) {
+        triggerOnce('side_shutter', () => {
           flashShutter();
+          if (voiceRef.current) cuePlayer.playChime('shutter');
+        });
+      }
+      if (sec >= REHEARSAL_TIMING.doneCueSec) {
+        triggerOnce('done', () => {
           if (voiceRef.current) {
             cuePlayer.playChime('done');
             void cuePlayer.speak('all_done', lang, true);
@@ -210,16 +282,20 @@ export function VoiceRehearsalStage({
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, lang]);
+  }, [running, playSession, lang, activeVideoUrl]);
 
   const phase = getPhase(elapsed);
   const turnDeg = Math.round(Math.min(90, Math.max(0, (Math.abs(getRotationRad(elapsed)) * 180) / Math.PI)));
 
   const countdownNum =
-    running && elapsed >= 1.2 && elapsed < 4.2
-      ? Math.ceil(4.2 - elapsed)
-      : running && elapsed >= 8.4 && elapsed < 11.4
-        ? Math.ceil(11.4 - elapsed)
+    running &&
+    elapsed >= REHEARSAL_TIMING.frontCountdownStartSec &&
+    elapsed < REHEARSAL_TIMING.frontShutterSec
+      ? Math.ceil(REHEARSAL_TIMING.frontShutterSec - elapsed)
+      : running &&
+          elapsed >= REHEARSAL_TIMING.sideCountdownStartSec &&
+          elapsed < REHEARSAL_TIMING.sideShutterSec
+        ? Math.ceil(REHEARSAL_TIMING.sideShutterSec - elapsed)
         : null;
 
   const phaseBadge: Record<RehearsalPhase, { 'zh-TW': string; en: string }> = {
@@ -229,42 +305,51 @@ export function VoiceRehearsalStage({
     done: { 'zh-TW': '演練完成', en: 'Rehearsal complete' },
   };
 
-  const subtitle: Record<RehearsalPhase, { 'zh-TW': string; en: string }> = {
-    front: {
-      'zh-TW': '「請面向鏡頭站好，雙手稍微張開。」',
-      en: '“Face the camera with your arms slightly out.”',
-    },
-    turn: {
-      'zh-TW': '「正面拍好了，請原地轉九十度，手臂自然放鬆。」',
-      en: '“Front shot done. Turn ninety degrees in place, relax your arms.”',
-    },
-    side: {
-      'zh-TW': '「雙腳前後對齊，手臂放鬆，眼睛平視前方。」',
-      en: '“Align your feet, relax your arms, and look straight ahead.”',
-    },
-    done: {
-      'zh-TW': '「兩張都拍好了，可以過來看照片囉。」',
-      en: '“Both photos are done. You can review them now.”',
-    },
+  const quote = (s: string) => (lang === 'zh-TW' ? `「${s}」` : `“${s}”`);
+  const subtitle: Record<RehearsalPhase, string> = {
+    front: quote(VOICE_GUIDANCE.face_front[lang]),
+    turn: quote(VOICE_GUIDANCE.turn_side[lang]),
+    side: quote(VOICE_GUIDANCE.side_pose[lang]),
+    done: quote(VOICE_GUIDANCE.all_done[lang]),
   };
 
   const handlePlay = () => {
+    if (voiceRef.current) {
+      cuePlayer.unlock(lang, REHEARSAL_CUES);
+    }
     cuePlayer.stopSpeech();
-    lastCueRef.current = '';
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = null;
+    }
+    setShutterFlash(false);
+    firedRef.current.clear();
+    if (videoRef.current) {
+      try {
+        videoRef.current.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
     setElapsed(0);
     setRunning(true);
+    setPlaySession((n) => n + 1);
   };
 
-  const jumpToPhase = (targetSec: number, cue: 'face_front' | 'turn_side' | 'all_done') => {
+  const jumpToPhase = (targetSec: number, cue: 'face_front' | 'turn_side' | 'side_pose') => {
     setRunning(false);
     cuePlayer.stopSpeech();
-    lastCueRef.current = '';
+    firedRef.current.clear();
+    setShutterFlash(false);
     setElapsed(targetSec);
     if (voiceEnabled) {
-      cuePlayer.playChime(cue === 'turn_side' ? 'turn' : cue === 'all_done' ? 'done' : 'tick');
+      cuePlayer.unlock(lang, [cue]);
+      cuePlayer.playChime(cue === 'turn_side' ? 'turn' : 'tick');
       void cuePlayer.speak(cue, lang, true);
     }
   };
+
+  const showReplayLabel = running || elapsed >= TOTAL_SEC - 0.05;
 
   return (
     <div
@@ -346,7 +431,7 @@ export function VoiceRehearsalStage({
             preload="auto"
             onLoadedMetadata={(e) => {
               const v = e.currentTarget;
-              if (v.currentTime < 0.05) v.currentTime = 0.05;
+              if (!running && v.currentTime < 0.05) v.currentTime = 0.05;
             }}
             onError={() => setVideoFailed(true)}
             className="relative z-10 w-full h-full object-cover object-center pointer-events-none"
@@ -464,42 +549,46 @@ export function VoiceRehearsalStage({
           )}
         </div>
 
-        {/* Shutter Flash Effect */}
+        {/* Shutter Flash Effect: instant peak on capture, short fade-out before turn begins */}
         <div
-          className="pointer-events-none absolute inset-0 z-30 transition-opacity duration-200"
+          data-testid="rehearsal-shutter-flash"
+          data-active={shutterFlash ? 'true' : 'false'}
+          className="pointer-events-none absolute inset-0 z-30"
           style={{
-            background: theme === 'dark' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.75)',
+            background: theme === 'dark' ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.85)',
             opacity: shutterFlash ? 1 : 0,
+            transition: shutterFlash ? 'none' : 'opacity 110ms ease-out',
           }}
         />
+      </div>
 
-        {/* Bottom Live Voice Subtitle + Animated Waveform */}
-        <div className="absolute bottom-2.5 left-3 right-3 z-20 flex justify-center pointer-events-none">
-          <div className="glass-surface rounded-full px-3.5 py-1.5 flex items-center gap-2.5 max-w-full shadow-sm">
-            {/* 5-bar subtle voice equalizer */}
-            <div className="flex items-center gap-[2px] h-3.5 shrink-0" aria-hidden="true">
-              {[0.45, 0.9, 0.65, 1.0, 0.55].map((scale, i) => (
-                <span
-                  key={i}
-                  className="w-[2.5px] rounded-full transition-all duration-150"
-                  style={{
-                    height: speaking ? `${Math.round(scale * 13)}px` : '4px',
-                    background: speaking ? 'var(--accent-tape)' : 'var(--ink-tertiary)',
-                    opacity: speaking ? 0.95 : 0.45,
-                    animation: speaking ? `pulse ${0.55 + i * 0.11}s ease-in-out infinite alternate` : 'none',
-                  }}
-                />
-              ))}
-            </div>
-            <span className="text-xs font-medium truncate" style={{ color: 'var(--ink-primary)' }}>
-              {running || elapsed > 0
-                ? subtitle[phase][lang]
-                : lang === 'zh-TW'
-                  ? '按下方播放轉身示範與台灣腔自然語音'
-                  : 'Play the turn demo with natural offline voice'}
-            </span>
-          </div>
+      {/* Dedicated Live Voice Subtitle Strip below stage (never overlaps feet or truncates at 390pt) */}
+      <div
+        className="px-3.5 py-2 border-t flex items-center gap-2.5 min-h-[44px]"
+        style={{ background: 'var(--bg-stage)', borderColor: 'var(--border-hairline)' }}
+      >
+        {/* 5-bar subtle voice equalizer */}
+        <div className="flex items-center gap-[2px] h-3.5 shrink-0" aria-hidden="true">
+          {[0.45, 0.9, 0.65, 1.0, 0.55].map((scale, i) => (
+            <span
+              key={i}
+              className="w-[2.5px] rounded-full transition-all duration-150"
+              style={{
+                height: speaking ? `${Math.round(scale * 13)}px` : '4px',
+                background: speaking ? 'var(--accent-tape)' : 'var(--ink-tertiary)',
+                opacity: speaking ? 0.95 : 0.45,
+                animation: speaking ? `pulse ${0.55 + i * 0.11}s ease-in-out infinite alternate` : 'none',
+              }}
+            />
+          ))}
         </div>
+        <span className="text-xs font-medium leading-snug" style={{ color: 'var(--ink-primary)' }}>
+          {running || elapsed > 0
+            ? subtitle[phase]
+            : lang === 'zh-TW'
+              ? '按下方播放轉身示範與台灣腔自然語音'
+              : 'Play the turn demo with natural offline voice'}
+        </span>
       </div>
 
       {/* Interactive 3-Phase Progress Track + Clean Controls */}
@@ -516,15 +605,15 @@ export function VoiceRehearsalStage({
               },
               {
                 key: 'turn',
-                sec: 5.0,
+                sec: 4.8,
                 cue: 'turn_side',
                 label: lang === 'zh-TW' ? '2. 原地轉 90°' : '2. Turn 90°',
               },
               {
                 key: 'side',
-                sec: 8.5,
-                cue: 'all_done',
-                label: lang === 'zh-TW' ? '3. 側面・手放鬆' : '3. Side · Arms down',
+                sec: 8.0,
+                cue: 'side_pose',
+                label: lang === 'zh-TW' ? '3. 側面・雙腳對齊' : '3. Side · Feet aligned',
               },
             ] as const
           ).map((item) => {
@@ -566,13 +655,13 @@ export function VoiceRehearsalStage({
               color: 'var(--ink-primary)',
             }}
           >
-            {running ? (
+            {showReplayLabel ? (
               <RotateCcw className="w-3.5 h-3.5" style={{ color: 'var(--accent-tape)' }} />
             ) : (
               <Play className="w-3.5 h-3.5" style={{ color: 'var(--accent-tape)' }} />
             )}
             <span>
-              {running
+              {showReplayLabel
                 ? lang === 'zh-TW'
                   ? '重播 12 秒示範'
                   : 'Replay 12s demo'
@@ -586,6 +675,7 @@ export function VoiceRehearsalStage({
             type="button"
             onClick={() => {
               if (voiceEnabled) cuePlayer.stopSpeech();
+              else cuePlayer.unlock(lang, REHEARSAL_CUES);
               onToggleVoice();
             }}
             className="h-9 px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"

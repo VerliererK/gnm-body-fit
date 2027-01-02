@@ -194,8 +194,79 @@ export function buildCsvReport(model: BodyModelData, lang: Lang): string {
   return '\ufeff' + [header, ...rows].join('\r\n') + '\r\n';
 }
 
+export type ExportFormat = 'glb' | 'obj' | 'csv' | 'json';
+
+export interface ExportArtifact {
+  filename: string;
+  data: BlobPart;
+  mimeType: string;
+}
+
+export const EXPORT_FORMAT_META: Record<ExportFormat, { filename: string; mimeType: string }> = {
+  glb: { filename: 'gnm-body-fit.glb', mimeType: 'model/gltf-binary' },
+  obj: { filename: 'gnm-body-fit.obj', mimeType: 'model/obj' },
+  csv: { filename: 'measurements.csv', mimeType: 'text/csv;charset=utf-8' },
+  json: { filename: 'measurements.json', mimeType: 'application/json;charset=utf-8' },
+};
+
+export function buildExportArtifact(
+  format: ExportFormat,
+  model: BodyModelData,
+  lang: Lang,
+): ExportArtifact {
+  const meta = EXPORT_FORMAT_META[format];
+  if (format === 'glb') {
+    return { ...meta, data: model.glbBuffer };
+  }
+  if (format === 'obj') {
+    return { ...meta, data: buildObj(model) };
+  }
+  if (format === 'csv') {
+    return { ...meta, data: buildCsvReport(model, lang) };
+  }
+  return { ...meta, data: JSON.stringify(buildJsonReport(model), null, 2) + '\n' };
+}
+
+export function createExportFile(format: ExportFormat, model: BodyModelData, lang: Lang): File {
+  const artifact = buildExportArtifact(format, model, lang);
+  return new File([artifact.data], artifact.filename, { type: artifact.mimeType });
+}
+
+export function canNativeShareFile(file: File): boolean {
+  try {
+    return (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] })
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function canNativeShareFormat(format: ExportFormat): boolean {
+  if (typeof File === 'undefined') return false;
+  const meta = EXPORT_FORMAT_META[format];
+  return canNativeShareFile(new File([' '], meta.filename, { type: meta.mimeType }));
+}
+
+export async function shareFileNative(
+  file: File,
+  title?: string,
+): Promise<'shared' | 'cancelled' | 'unsupported' | 'failed'> {
+  if (!canNativeShareFile(file)) return 'unsupported';
+  try {
+    await navigator.share({ files: [file], ...(title ? { title } : {}) });
+    return 'shared';
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') return 'cancelled';
+    return 'failed';
+  }
+}
+
 export function triggerDownload(filename: string, data: BlobPart, mimeType: string): void {
-  const blob = new Blob([data], { type: mimeType });
+  const blob = data instanceof Blob ? data : new Blob([data], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -206,20 +277,9 @@ export function triggerDownload(filename: string, data: BlobPart, mimeType: stri
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function exportModelFormat(format: 'glb' | 'obj' | 'csv' | 'json', model: BodyModelData, lang: Lang): void {
-  if (format === 'glb') {
-    triggerDownload('gnm-body-fit.glb', model.glbBuffer, 'model/gltf-binary');
-  } else if (format === 'obj') {
-    triggerDownload('gnm-body-fit.obj', buildObj(model), 'text/plain;charset=utf-8');
-  } else if (format === 'csv') {
-    triggerDownload('measurements.csv', buildCsvReport(model, lang), 'text/csv;charset=utf-8');
-  } else {
-    triggerDownload(
-      'measurements.json',
-      JSON.stringify(buildJsonReport(model), null, 2) + '\n',
-      'application/json;charset=utf-8',
-    );
-  }
+export function exportModelFormat(format: ExportFormat, model: BodyModelData, lang: Lang): void {
+  const artifact = buildExportArtifact(format, model, lang);
+  triggerDownload(artifact.filename, artifact.data, artifact.mimeType);
 }
 
 export function base64ToArrayBuffer(encoded: string): ArrayBuffer {

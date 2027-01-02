@@ -178,37 +178,42 @@ export function MaskEditorModal({ open, view, entry, lang, onClose, onApply }: M
       aria-modal="true"
     >
       {/* Header */}
-      <div className="shrink-0 h-14 px-4 flex items-center justify-between border-b border-white/10">
-        <span className="text-xs font-semibold">
-          {view === 'front'
-            ? lang === 'zh-TW'
-              ? '修正正面剪影（綠色為保留區）'
-              : 'Refine front silhouette (green = kept)'
-            : lang === 'zh-TW'
-              ? '修正側面剪影（綠色為保留區）'
-              : 'Refine side silhouette (green = kept)'}
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const pixels = historyRef.current?.pixels();
-              if (pixels) onApply(pixels, !identicalMasks(pixels, entry.original));
-              onClose();
-            }}
-            className="h-8 px-3.5 rounded-full text-xs font-semibold cursor-pointer"
-            style={{ background: '#E5A035', color: '#141311' }}
-          >
-            {lang === 'zh-TW' ? '套用剪影' : 'Apply mask'}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
+      <div
+        className="shrink-0 px-4 border-b border-white/10"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
+        <div className="h-14 flex items-center justify-between">
+          <span className="text-xs font-semibold">
+            {view === 'front'
+              ? lang === 'zh-TW'
+                ? '修正正面剪影（綠色為保留區）'
+                : 'Refine front silhouette (green = kept)'
+              : lang === 'zh-TW'
+                ? '修正側面剪影（綠色為保留區）'
+                : 'Refine side silhouette (green = kept)'}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const pixels = historyRef.current?.pixels();
+                if (pixels) onApply(pixels, !identicalMasks(pixels, entry.original));
+                onClose();
+              }}
+              className="h-8 px-3.5 rounded-full text-xs font-semibold cursor-pointer"
+              style={{ background: '#E5A035', color: '#141311' }}
+            >
+              {lang === 'zh-TW' ? '套用剪影' : 'Apply mask'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -228,7 +233,10 @@ export function MaskEditorModal({ open, view, entry, lang, onClose, onApply }: M
       </div>
 
       {/* Clean Bottom Tool Strip */}
-      <div className="shrink-0 px-3 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div
+        className="shrink-0 px-3 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
+      >
         <div className="flex items-center gap-1">
           {(
             [
