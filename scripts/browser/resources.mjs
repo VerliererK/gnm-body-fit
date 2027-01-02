@@ -9,8 +9,11 @@ export function issue(code) {
 }
 
 const root = new URL('./', import.meta.url);
-const key = 'gnm-body-fit:' + root.pathname + ':models';
-const locationFor = name => new URL(assets[name].url, root).href;
+// The PWA serves workers under engine/. Keep the original per-site cache
+// name and request keys so upgrades and rollbacks can reuse verified bytes.
+const cacheRoot = root.pathname.endsWith('/engine/') ? new URL('../', root) : root;
+const key = 'gnm-body-fit:' + cacheRoot.pathname + ':models';
+const locationFor = name => new URL(assets[name].url, cacheRoot).href;
 const cancelled = signal => {
     if (signal?.aborted) throw issue('cancelled');
 };
@@ -43,7 +46,7 @@ async function read(name, stored, { signal, progress, timeoutMs = 45000, install
     try {
         progress?.(name,0,bytes);
         reset();
-        const response = stored || await fetch(locationFor(name), {
+        const response = stored || await fetch(new URL(assets[name].url, root).href, {
             mode:'same-origin', credentials:'omit', referrerPolicy:'no-referrer',
             cache:'no-store', signal:control.signal,
         });
