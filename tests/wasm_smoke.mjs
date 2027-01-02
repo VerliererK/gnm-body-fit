@@ -120,4 +120,97 @@ await assert.rejects(loadBody(wasm, model, digest()), /layout/);
 model[0] ^= 1;
 model.writeUInt16LE(37105, model.length - 2);
 await assert.rejects(loadBody(wasm, model, digest()), /layout/);
-console.log('WASM masks, calibration, fit, tapes, projection, reuse and model validation passed.');
+// Reload original v2 model bytes for v3 conversion check.
+const v2 = await read('model.bin');
+const f32View = new Float32Array(1);
+const u32View = new Uint32Array(f32View.buffer);
+function f32ToF16(x) {
+    f32View[0] = x;
+    const bits = u32View[0];
+    const sign = (bits >>> 16) & 0x8000;
+    const exp = (bits >>> 23) & 0xff;
+    const mant = bits & 0x007fffff;
+    if (exp === 0xff) return sign | 0x7c00 | (mant ? 0x0200 | (mant >>> 13) : 0);
+    if (exp === 0) return sign;
+    const e = exp - 127 + 15;
+    if (e >= 31) return sign | 0x7c00;
+    if (e <= 0) {
+        if (e < -10) return sign;
+        const m = mant | 0x00800000;
+        const shift = 14 - e;
+        const half = 1 << (shift - 1);
+        const rem = m & ((1 << shift) - 1);
+        let rounded = m >>> shift;
+        if (rem > half || (rem === half && (rounded & 1))) rounded++;
+        return sign | rounded;
+    }
+    const rem = mant & 0x1fff;
+    let rounded = (e << 10) | (mant >>> 13);
+    if (rem > 0x1000 || (rem === 0x1000 && (rounded & 1))) rounded++;
+    return sign | rounded;
+}
+function toF16Model(src) {
+    const prefix = 48 + 37105 * 3 * 4;
+    const jacCount = 37105 * 3 * 115;
+    const tailOffset = prefix + jacCount * 4;
+    const tail = src.subarray(tailOffset);
+    const out = Buffer.allocUnsafe(prefix + jacCount * 2 + tail.length);
+    src.copy(out, 0, 0, prefix);
+    out.writeUInt32LE(3, 4);
+    for (let i = 0; i < jacCount; i++) {
+        out.writeUInt16LE(f32ToF16(src.readFloatLE(prefix + i * 4)), prefix + i * 2);
+    }
+    tail.copy(out, prefix + jacCount * 2);
+    return out;
+}
+const v3 = toF16Model(v2);
+assert.equal(v3.length, 26_887_470);
+const v3Digest = () => createHash('sha256').update(v3).digest('hex');
+const v3Sha = v3Digest();
+const engineF16 = await createEngine(wasm);
+await engineF16.loadCalibration(stream(calibration), coefficients_sha256);
+for (const view of ['front', 'side']) {
+    const { width, height, offset } = pair[view];
+    engineF16.setMask(view, width, height, masks.subarray(offset, offset + width * height));
+}
+await assert.rejects(engineF16.loadModel(stream(v3, 64), v3Sha), {code: 'integrity'});
+await assert.rejects(engineF16.loadModel(stream(v3), '0'.repeat(64)), {code: 'integrity'});
+const bodyF16 = await engineF16.loadModel(stream(v3), v3Sha);
+const resultF16 = bodyF16.fit(174, 56.7);
+for (const key of dimensions) {
+    const limit = ['chest', 'waist', 'hip'].includes(key) ? 0.001 : 0.002;
+    const diff = Math.abs(resultF16.values[key] - result.values[key]);
+    assert.ok(diff < limit, `${key} v3 diff ${diff} >= ${limit}`);
+}
+assert.deepEqual(bodyF16.generate(parameters.zero).vertices, template);
+const bodymV2 = body.generate(parameters.bodym).vertices.slice();
+const bodymV3 = bodyF16.generate(parameters.bodym).vertices;
+let maxVertexDiff = 0;
+for (let i = 0; i < bodymV2.length; i += 3) {
+    const d = Math.hypot(
+        bodymV3[i] - bodymV2[i],
+        bodymV3[i + 1] - bodymV2[i + 1],
+        bodymV3[i + 2] - bodymV2[i + 2],
+    );
+    if (d > maxVertexDiff) maxVertexDiff = d;
+}
+assert.ok(maxVertexDiff < 0.0001, `v3 bodym vertex diff ${maxVertexDiff} >= 0.0001 m`);
+
+await assert.rejects(loadBody(wasm, v3.subarray(1), v3Sha), /size/);
+await assert.rejects(loadBody(wasm, v3, '0'.repeat(64)), /digest/);
+v3[0] ^= 1;
+await assert.rejects(loadBody(wasm, v3, v3Digest()), /layout/);
+v3[0] ^= 1;
+v3.writeUInt32LE(2, 4);
+await assert.rejects(loadBody(wasm, v3, v3Digest()), /layout/);
+v3.writeUInt32LE(3, 4);
+const savedFace = v3.readUInt16LE(v3.length - 2);
+v3.writeUInt16LE(37105, v3.length - 2);
+await assert.rejects(loadBody(wasm, v3, v3Digest()), /layout/);
+v3.writeUInt16LE(savedFace, v3.length - 2);
+const prefix = 48 + 37105 * 3 * 4;
+const savedJac = v3.readUInt16LE(prefix);
+v3.writeUInt16LE(0x7c00, prefix); // f16 +Inf
+await assert.rejects(loadBody(wasm, v3, v3Digest()), /layout/);
+v3.writeUInt16LE(savedJac, prefix);
+console.log('WASM masks, calibration, fit, tapes, projection, reuse and v2/v3 validation passed.');

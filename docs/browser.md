@@ -18,7 +18,7 @@ npm --prefix web run preview
 
 開啟 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)。相機、Web Crypto 和 service worker 需要 HTTPS 或 loopback。預覽伺服器支援影片的 HTTP Range 請求，方便測試跳到指定站姿。
 
-[gnm_pages.py](../scripts/gnm_pages.py) 產出公開模型、WASM 和範例至 `outputs/samples/pages/`。[gnm_web_assets.py](../scripts/gnm_web_assets.py) 將引擎與授權檔放入 `web/public/engine/`，並建立 BodyM 預覽和圖示。更新模型或推論程式後，請依序重跑這兩步。Vite 會把 `web/public/` 的內容複製到網站，請勿放入私人資料。
+[gnm_pages.py](../scripts/gnm_pages.py) 預設將 GNM `jac_v`、PP-MattingV2 與 MediaPipe Pose 封裝為標準 FP16 資產（加上 `--fp32` 可切回原始 FP32 資產），與 WASM 和範例一併寫入 `outputs/samples/pages/`。[gnm_web_assets.py](../scripts/gnm_web_assets.py) 將引擎與授權檔放入 `web/public/engine/`，並建立 BodyM 預覽和圖示。更新模型或推論程式後，請依序重跑這兩步。Vite 會把 `web/public/` 的內容複製到網站，請勿放入私人資料。
 
 ## 自動測試
 

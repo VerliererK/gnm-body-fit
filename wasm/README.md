@@ -105,12 +105,12 @@ const rows = body.torsoProfile(bounds); // 0.5 cm 間距，維度為 cm，path_x
 
 求解過程中每次都計算所有頂點的 Y，保留求身高所需的完整最高點及最低點。一般擬合只計算軀幹、手臂、腿部與胯下所需頂點的 X 和 Z。體積推算體重時保留全表面。輸出網格與最後的量測、投影一律使用完整頂點。
 
-`model.bin` 使用 little-endian 與 C 順序。開頭是 `GNM4` 及 11 個 `u32`，依序為版本 2、參數數量 P、頂點數 V、關節數 J、三角形數 F、皮膚頂點數、胯下頂點數和 4 組邊的數量。後續陣列按 [Rust Model](src/lib.rs) 排列。
+`model.bin` 使用 little-endian 與 C 順序。開頭是 `GNM4` 及 11 個 `u32`，依序為版本（2 或 3）、參數數量 P、頂點數 V、關節數 J、三角形數 F、皮膚頂點數、胯下頂點數和 4 組邊的數量。版本 2（52,489,920 bytes）以 `f32` 儲存 `jac_v`；版本 3（26,887,470 bytes）以標準 IEEE-754 `f16` 儲存 `jac_v`，載入時在原地展開回 `f32`（不增加 WASM linear memory）。後續陣列按 [Rust Model](src/lib.rs) 排列。
 
 | 欄位 | 型別 | 形狀 |
 | --- | --- | --- |
 | `base` | f32，GNM 原始模板可無損表示 | V × 3 |
-| `jac_v` | f32 | V × 3 × P |
+| `jac_v` | f32（v2）或 f16（v3，載入時展開為 f32） | V × 3 × P |
 | `joints` | f64 | J × 3 |
 | `jac_j` | f64 | J × 3 × P |
 | `joint_ids`、`crotch`、`padding` | u16 | 12、21、3 |

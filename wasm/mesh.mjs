@@ -193,12 +193,19 @@ export async function createEngine(wasm) {
             return prediction(read(api, api.predict_targets(stature(heightCm), weightInput(weightKg), geometryOnly)));
         },
         async loadModel(model, expectedSha256) {
-            if (model.byteLength !== api.model_size()) throw Error('Invalid GNM model size');
+            const f16 = model.byteLength === api.model_f16_size();
+            if (!f16 && model.byteLength !== api.model_size()) throw Error('Invalid GNM model size');
             if (modelLoaded) throw Error('Model already loaded');
             modelLoaded = true;
             const offset = api.model_ptr();
             try {
-                await install(model, expectedSha256, offset, api.validate_model, 'GNM model');
+                await install(
+                    model,
+                    expectedSha256,
+                    offset,
+                    f16 ? api.load_model_f16 : api.validate_model,
+                    'GNM model',
+                );
             } catch (error) {
                 modelLoaded = false;
                 throw error;

@@ -177,3 +177,71 @@ class PagesTest(unittest.TestCase):
         self.assertEqual(
             json.loads((pages.SOURCE / "manifest.webmanifest").read_text())["scope"], "./"
         )
+
+    def test_write_onnx_fp16_folds_bn_and_is_deterministic(self):
+        import onnx
+        import onnxruntime as ort
+        from onnx import TensorProto, helper, numpy_helper
+
+        rng = np.random.default_rng(7)
+        conv_w = rng.normal(0, 0.2, (8, 3, 3, 3)).astype(np.float32)
+        bn_scale = rng.uniform(0.5, 1.5, 8).astype(np.float32)
+        bn_bias = rng.normal(0, 0.1, 8).astype(np.float32)
+        bn_mean = rng.normal(0, 0.1, 8).astype(np.float32)
+        bn_var = rng.uniform(0.5, 2.0, 8).astype(np.float32)
+        overflow_w = np.full((1, 8, 1, 1), 1.0e5, dtype=np.float32)
+        overflow_w = np.broadcast_to(overflow_w, (8, 8, 1, 1)).copy()
+
+        nodes = [
+            helper.make_node("Constant", [], ["w1"], value=numpy_helper.from_array(conv_w, "w1_t")),
+            helper.make_node("Conv", ["x", "w1"], ["c1"], pads=[1, 1, 1, 1]),
+            helper.make_node(
+                "BatchNormalization", ["c1", "bn_s", "bn_b", "bn_m", "bn_v"], ["bn1"]
+            ),
+            helper.make_node("Conv", ["bn1", "w_big"], ["y"]),
+        ]
+        inits = [
+            numpy_helper.from_array(bn_scale, "bn_s"),
+            numpy_helper.from_array(bn_bias, "bn_b"),
+            numpy_helper.from_array(bn_mean, "bn_m"),
+            numpy_helper.from_array(bn_var, "bn_v"),
+            numpy_helper.from_array(overflow_w, "w_big"),
+        ]
+        graph = helper.make_graph(
+            nodes,
+            "tiny_bn_overflow",
+            [helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 3, 8, 8])],
+            [helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 8, 8, 8])],
+            initializer=inits,
+        )
+        model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+        model.ir_version = 7
+        onnx.checker.check_model(model)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "orig.onnx"
+            out1 = root / "fp16_1.onnx"
+            out2 = root / "fp16_2.onnx"
+            onnx.save(model, str(src))
+            pages.write_onnx_fp16(src, out1)
+            pages.write_onnx_fp16(src, out2)
+
+            self.assertEqual(pages.sha256(out1), pages.sha256(out2))
+            self.assertLess(out1.stat().st_size, src.stat().st_size)
+
+            converted = onnx.load(str(out1))
+            onnx.checker.check_model(converted)
+            op_types = [node.op_type for node in converted.graph.node]
+            self.assertNotIn("BatchNormalization", op_types)
+            self.assertIn("Cast", op_types)
+            init_types = {init.name: init.data_type for init in converted.graph.initializer}
+            self.assertIn(TensorProto.FLOAT16, init_types.values())
+            self.assertEqual(init_types["w_big"], TensorProto.FLOAT)
+
+            x = rng.normal(0, 1, (1, 3, 8, 8)).astype(np.float32)
+            s0 = ort.InferenceSession(str(src), providers=["CPUExecutionProvider"])
+            s1 = ort.InferenceSession(str(out1), providers=["CPUExecutionProvider"])
+            y0 = s0.run(None, {"x": x})[0]
+            y1 = s1.run(None, {"x": x})[0]
+            self.assertLess(float(np.max(np.abs(y1 - y0)) / np.max(np.abs(y0))), 1e-3)
