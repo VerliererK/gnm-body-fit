@@ -47,7 +47,23 @@ function projectTape(
   return mean(d1) >= mean(d2) ? { near: seg1, far: seg2 } : { near: seg2, far: seg1 };
 }
 
-function buildSilhouetteCanvas(
+export function extractForegroundMaskFromRgba(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Uint8Array {
+  const mask = new Uint8Array(width * height);
+  for (let i = 0; i < mask.length; i++) {
+    const j = i * 4;
+    // Demo mask PNGs encode white silhouette on opaque black background; strip black backdrop.
+    if (data[j + 3]! > 128 && data[j]! + data[j + 1]! + data[j + 2]! > 384) {
+      mask[i] = 1;
+    }
+  }
+  return mask;
+}
+
+export function buildSilhouetteCanvas(
   width: number,
   height: number,
   mask: Uint8Array,
@@ -71,6 +87,30 @@ function buildSilhouetteCanvas(
   return layer;
 }
 
+interface ExtractedDemoMask {
+  width: number;
+  height: number;
+  mask: Uint8Array;
+}
+
+function extractDemoMaskFromImage(img: HTMLImageElement): ExtractedDemoMask | null {
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  if (!width || !height) return null;
+  try {
+    const tmp = document.createElement('canvas');
+    tmp.width = width;
+    tmp.height = height;
+    const ctx = tmp.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, width, height);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    return { width, height, mask: extractForegroundMaskFromRgba(data, width, height) };
+  } catch {
+    return null;
+  }
+}
+
 function drawStroke(
   ctx: CanvasRenderingContext2D,
   pts: [number, number][],
@@ -91,7 +131,7 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [showPhoto, setShowPhoto] = useState(false);
   const [zoomTorso, setZoomTorso] = useState(false);
-  const [demoImgs, setDemoImgs] = useState<[HTMLImageElement, HTMLImageElement] | null>(null);
+  const [demoMasks, setDemoMasks] = useState<[ExtractedDemoMask, ExtractedDemoMask] | null>(null);
 
   const hasPhotos = Boolean(
     model.sourceViews &&
@@ -101,10 +141,10 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
         model.sourceViews.side.source === 'alpha'),
   );
 
-  // Load demo mask PNGs when viewing the pre-baked demo
+  // Load demo mask PNGs and strip opaque black background so front & side align cleanly without mismatched boxes
   useEffect(() => {
     if (!model.demoMaskUrls || model.sourceViews) {
-      setDemoImgs(null);
+      setDemoMasks(null);
       return;
     }
     let alive = true;
@@ -116,8 +156,13 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
         img.src = src;
       });
     Promise.all([load(model.demoMaskUrls.front), load(model.demoMaskUrls.side)])
-      .then((pair) => {
-        if (alive) setDemoImgs(pair);
+      .then(([frontImg, sideImg]) => {
+        if (!alive) return;
+        const frontMask = extractDemoMaskFromImage(frontImg);
+        const sideMask = extractDemoMaskFromImage(sideImg);
+        if (frontMask && sideMask) {
+          setDemoMasks([frontMask, sideMask]);
+        }
       })
       .catch(() => {});
     return () => {
@@ -171,6 +216,19 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
     const tapeColor = dark ? '#E5A035' : '#C4452C';
     const haloColor = dark ? 'rgba(19,20,22,0.85)' : 'rgba(250,248,244,0.92)';
 
+    // Subtle ground/feet baseline in full-length view matching mesh.mjs normalized projection floor (y = 45 + 540 = 585)
+    if (!zoomTorso) {
+      const floorY = 585;
+      ctx.strokeStyle = dark ? 'rgba(70, 76, 88, 0.55)' : 'rgba(194, 185, 172, 0.75)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(20, floorY);
+      ctx.lineTo(width - 20, floorY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     views.forEach((view, i) => {
       const centre = (i + 0.5) * panel;
       ctx.save();
@@ -188,10 +246,10 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
             ? src.canvas
             : buildSilhouetteCanvas(src.canvas.width, src.canvas.height, src.profile.mask, dark);
         ctx.drawImage(img, ...view.image_rect);
-      } else if (demoImgs) {
-        ctx.globalAlpha = dark ? 0.42 : 0.25;
-        ctx.drawImage(demoImgs[i]!, ...view.image_rect);
-        ctx.globalAlpha = 1;
+      } else if (demoMasks) {
+        const dm = demoMasks[i]!;
+        const layer = buildSilhouetteCanvas(dm.width, dm.height, dm.mask, dark);
+        ctx.drawImage(layer, ...view.image_rect);
       }
 
       for (const edge of view.boundary) {
@@ -213,7 +271,7 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
     ctx.moveTo(panel, 18);
     ctx.lineTo(panel, height - 18);
     ctx.stroke();
-  }, [model, theme, effectiveKey, sliceRow, showPhoto, zoomTorso, demoImgs]);
+  }, [model, theme, effectiveKey, sliceRow, showPhoto, zoomTorso, demoMasks]);
 
   const readingCm =
     effectiveKey === 'slice' && sliceRow
@@ -229,19 +287,33 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
       : MEASUREMENT_BY_ID[effectiveKey]?.label[lang] ?? effectiveKey;
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-center p-3 pt-14 pb-12">
-      <div className="relative max-w-full max-h-full aspect-[720/640] rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--border-hairline)' }}>
-        <canvas ref={canvasRef} className="w-full h-full block" />
-        <div className="absolute top-2.5 left-3 text-xs font-medium px-2 py-0.5 rounded-full glass-surface" style={{ color: 'var(--ink-secondary)' }}>
-          {text('front', lang)}
-        </div>
-        <div className="absolute top-2.5 right-3 text-xs font-medium px-2 py-0.5 rounded-full glass-surface" style={{ color: 'var(--ink-secondary)' }}>
-          {text('side', lang)}
+    <div
+      className="relative w-full h-full flex flex-col items-center justify-center p-3 pb-10"
+      style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}
+    >
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+        <div
+          className="relative max-w-full max-h-full aspect-[720/640] rounded-2xl overflow-hidden border"
+          style={{ borderColor: 'var(--border-hairline)' }}
+        >
+          <canvas ref={canvasRef} className="w-full h-full block" />
+          <div
+            className="absolute top-2.5 left-3 text-xs font-medium px-2 py-0.5 rounded-full glass-surface"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
+            {text('front', lang)}
+          </div>
+          <div
+            className="absolute top-2.5 right-3 text-xs font-medium px-2 py-0.5 rounded-full glass-surface"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
+            {text('side', lang)}
+          </div>
         </div>
       </div>
 
       {/* Bottom compact controls for Overlay */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs">
+      <div className="shrink-0 mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs">
         <span className="glass-surface px-3 py-1 rounded-full tnum font-medium" style={{ color: 'var(--ink-primary)' }}>
           {label} {formatLength(readingCm, unit)} {unit} ·{' '}
           <span style={{ color: 'var(--ink-secondary)' }}>
@@ -251,7 +323,7 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
         <button
           type="button"
           onClick={() => setZoomTorso((z) => !z)}
-          className="glass-surface px-3 py-1 rounded-full font-medium transition hover:opacity-80"
+          className="glass-surface px-3 py-1 rounded-full font-medium transition hover:opacity-80 cursor-pointer"
           style={{ color: 'var(--ink-primary)' }}
         >
           {zoomTorso ? text('fullLength', lang) : text('zoomTorso', lang)}
@@ -260,7 +332,7 @@ export function OverlayCanvas({ model, theme, lang, unit, activeKey, sliceRow }:
           <button
             type="button"
             onClick={() => setShowPhoto((v) => !v)}
-            className="glass-surface px-3 py-1 rounded-full font-medium transition hover:opacity-80"
+            className="glass-surface px-3 py-1 rounded-full font-medium transition hover:opacity-80 cursor-pointer"
             style={{ color: showPhoto ? 'var(--accent-tape)' : 'var(--ink-primary)' }}
           >
             {showPhoto ? text('showMasks', lang) : text('showPhotos', lang)}

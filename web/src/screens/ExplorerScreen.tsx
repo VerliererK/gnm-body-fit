@@ -132,7 +132,10 @@ export function ExplorerScreen({
       {/* LEFT / TOP: Persistent 3D or Overlay Stage */}
       <section className="relative flex-1 min-w-0 min-h-0 stage-surface overflow-hidden">
         {/* Clean Minimal Floating Top Bar (4 focused items only) */}
-        <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div
+          className="absolute left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none"
+          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+        >
           <button
             type="button"
             onClick={onBack}
@@ -432,7 +435,13 @@ export function ExplorerScreen({
         </div>
 
         {/* Generous Scrollable Measurement List */}
-        <div className="flex-1 min-h-0 list-scroll divide-y" style={{ borderColor: 'var(--border-hairline)' }}>
+        <div
+          className="flex-1 min-h-0 list-scroll divide-y"
+          style={{
+            borderColor: 'var(--border-hairline)',
+            scrollPaddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+          }}
+        >
           {visibleItems.map((item) => {
             const active = activeKey === item.id;
             const cm = model.values_cm[item.id] ?? 0;
@@ -497,6 +506,14 @@ export function ExplorerScreen({
               </div>
             </div>
           )}
+
+          {/* Guaranteed safe-area scroll tail so the last row clears the iOS home indicator after bounce settles */}
+          <div
+            aria-hidden="true"
+            data-testid="measurement-list-safe-spacer"
+            className="shrink-0 !border-t-0"
+            style={{ height: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
+          />
         </div>
       </aside>
     </div>

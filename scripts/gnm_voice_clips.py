@@ -1,5 +1,6 @@
 """Generate natural offline Taiwanese Mandarin (zh-TW) and English (en-US) voice cues."""
 
+import argparse
 import asyncio
 from pathlib import Path
 
@@ -12,10 +13,20 @@ VOICES = {
     "en": ("en-US-AvaNeural", "+0%"),
 }
 
+# Per-cue rate overrides keep posture instructions crisp and well within countdown windows:
+# turn_side zh-TW +18% (~4.21s last voiced / 4.92s total) and en +15% (~4.28s last voiced / 4.56s total)
+# finish all voiced content before the 8s side countdown enters 3-2-1 at 5.0s (4.82s after 180ms handoff).
+PROMPT_RATES = {
+    "face_front": {"zh-TW": "+10%", "en": "+5%"},
+    "turn_side": {"zh-TW": "+18%", "en": "+15%"},
+    "side_pose": {"zh-TW": "+18%", "en": "+15%"},
+    "all_done": {"zh-TW": "+5%", "en": "+0%"},
+}
+
 PROMPTS = {
     "face_front": {
         "zh-TW": "請面向鏡頭站好，雙手稍微張開。",
-        "en": "Face the camera with your arms slightly out.",
+        "en": "Face the camera, arms slightly out.",
     },
     "hold_steady": {
         "zh-TW": "很好，請保持不動，準備倒數。",
@@ -26,8 +37,12 @@ PROMPTS = {
         "en": "Three, two, one.",
     },
     "turn_side": {
-        "zh-TW": "正面拍好了，請原地轉九十度，手臂自然放鬆，眼睛看前面。",
-        "en": "Front shot done. Turn ninety degrees in place, relax your arms, and look ahead.",
+        "zh-TW": "轉九十度，雙腳前後對齊，手臂放鬆，平視前方。",
+        "en": "Turn ninety degrees. Align your feet, relax your arms, look ahead.",
+    },
+    "side_pose": {
+        "zh-TW": "雙腳前後對齊，手臂放鬆，平視前方。",
+        "en": "Align your feet, relax your arms, look ahead.",
     },
     "all_done": {
         "zh-TW": "兩張都拍好了，可以過來看照片囉。",
@@ -48,13 +63,20 @@ PROMPTS = {
 }
 
 
-async def generate(out_dir: Path):
-    for lang, (voice, rate) in VOICES.items():
+async def generate(out_dir: Path, force: bool = False, keys: list[str] | None = None):
+    selected = keys if keys else list(PROMPTS.keys())
+    unknown = [k for k in selected if k not in PROMPTS]
+    if unknown:
+        raise ValueError(f"Unknown prompt keys: {', '.join(unknown)}")
+
+    for lang, (voice, default_rate) in VOICES.items():
         lang_dir = out_dir / lang
         lang_dir.mkdir(parents=True, exist_ok=True)
-        for key, texts in PROMPTS.items():
+        for key in selected:
+            texts = PROMPTS[key]
+            rate = PROMPT_RATES.get(key, {}).get(lang, default_rate)
             dest = lang_dir / f"{key}.mp3"
-            if dest.exists() and dest.stat().st_size > 1000:
+            if not force and dest.exists() and dest.stat().st_size > 1000:
                 continue
             comm = edge_tts.Communicate(texts[lang], voice=voice, rate=rate)
             await comm.save(str(dest))
@@ -64,7 +86,20 @@ async def generate(out_dir: Path):
 
 
 def main():
-    asyncio.run(generate(ROOT / "web" / "public" / "audio"))
+    parser = argparse.ArgumentParser(description="Generate offline zh-TW and en voice cues.")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing mp3 files.",
+    )
+    parser.add_argument(
+        "--keys",
+        nargs="+",
+        choices=list(PROMPTS.keys()),
+        help="Regenerate only the specified cue keys.",
+    )
+    args = parser.parse_args()
+    asyncio.run(generate(ROOT / "web" / "public" / "audio", force=args.force, keys=args.keys))
 
 
 if __name__ == "__main__":

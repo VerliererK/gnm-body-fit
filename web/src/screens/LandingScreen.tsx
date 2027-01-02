@@ -41,46 +41,51 @@ export function LandingScreen({
   return (
     <div className="h-full w-full flex flex-col stage-surface overflow-hidden">
       {/* Minimal Top Bar */}
-      <header className="shrink-0 h-14 px-4 sm:px-6 flex items-center justify-between z-20">
-        <div className="flex items-center gap-2.5">
-          <img src="./mark.svg" alt="" className="w-7 h-7 rounded-lg" />
-          <span className="text-sm font-semibold tracking-tight" style={{ color: 'var(--ink-primary)' }}>
-            {text('brand', lang)}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenOffline}
-            className="glass-surface h-9 px-3 rounded-full text-xs font-medium flex items-center gap-1.5 transition hover:opacity-80"
-            style={{ color: offlineReady ? 'var(--status-ok)' : 'var(--ink-secondary)' }}
-            aria-label={text('offline', lang)}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">
-              {offlineReady ? (lang === 'zh-TW' ? '離線就緒' : 'Offline ready') : text('offline', lang)}
+      <header
+        className="shrink-0 px-4 sm:px-6 z-20"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
+        <div className="h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <img src="./mark.svg" alt="" className="w-7 h-7 rounded-lg" />
+            <span className="text-sm font-semibold tracking-tight" style={{ color: 'var(--ink-primary)' }}>
+              {text('brand', lang)}
             </span>
-          </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={onToggleLang}
-            className="glass-surface h-9 px-3 rounded-full text-xs font-medium transition hover:opacity-80"
-            style={{ color: 'var(--ink-secondary)' }}
-          >
-            {lang === 'zh-TW' ? 'EN' : '繁中'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenOffline}
+              className="glass-surface h-9 px-3 rounded-full text-xs font-medium flex items-center gap-1.5 transition hover:opacity-80"
+              style={{ color: offlineReady ? 'var(--status-ok)' : 'var(--ink-secondary)' }}
+              aria-label={text('offline', lang)}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {offlineReady ? (lang === 'zh-TW' ? '離線就緒' : 'Offline ready') : text('offline', lang)}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="glass-surface h-9 w-9 rounded-full flex items-center justify-center transition hover:opacity-80"
-            style={{ color: 'var(--ink-secondary)' }}
-            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-          >
-            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-          </button>
+            <button
+              type="button"
+              onClick={onToggleLang}
+              className="glass-surface h-9 px-3 rounded-full text-xs font-medium transition hover:opacity-80"
+              style={{ color: 'var(--ink-secondary)' }}
+            >
+              {lang === 'zh-TW' ? 'EN' : '繁中'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="glass-surface h-9 w-9 rounded-full flex items-center justify-center transition hover:opacity-80"
+              style={{ color: 'var(--ink-secondary)' }}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            >
+              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -145,7 +150,10 @@ export function LandingScreen({
         </section>
 
         {/* Clean Editorial Copy & Actions */}
-        <section className="shrink-0 lg:w-[44%] flex flex-col justify-center px-6 pb-6 pt-3 lg:px-12 lg:py-10">
+        <section
+          className="shrink-0 lg:w-[44%] flex flex-col justify-center px-6 pt-3 lg:px-12 lg:py-10"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)' }}
+        >
           <div className="max-w-md mx-auto lg:mx-0 w-full space-y-4 lg:space-y-6">
             <div className="space-y-2.5">
               <h1
