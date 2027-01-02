@@ -213,4 +213,24 @@ const savedJac = v3.readUInt16LE(prefix);
 v3.writeUInt16LE(0x7c00, prefix); // f16 +Inf
 await assert.rejects(loadBody(wasm, v3, v3Digest()), /layout/);
 v3.writeUInt16LE(savedJac, prefix);
+
+// Simulate a legacy WASM build without v3 FP16 exports.
+const realInstantiate = WebAssembly.instantiate;
+WebAssembly.instantiate = async (...args) => {
+    const instantiated = await realInstantiate.apply(WebAssembly, args);
+    const { model_f16_size, load_model_f16, ...legacyExports } = instantiated.instance.exports;
+    assert.equal(typeof model_f16_size, 'function');
+    assert.equal(typeof load_model_f16, 'function');
+    return {
+        module: instantiated.module,
+        instance: { exports: legacyExports },
+    };
+};
+try {
+    const legacyBody = await loadBody(wasm, v2, model_sha256);
+    assert.deepEqual(legacyBody.generate(parameters.zero).vertices, template);
+    await assert.rejects(loadBody(wasm, v3, v3Sha), /Invalid GNM model size/);
+} finally {
+    WebAssembly.instantiate = realInstantiate;
+}
 console.log('WASM masks, calibration, fit, tapes, projection, reuse and v2/v3 validation passed.');

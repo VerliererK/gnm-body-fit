@@ -184,13 +184,13 @@ class PagesTest(unittest.TestCase):
         from onnx import TensorProto, helper, numpy_helper
 
         rng = np.random.default_rng(7)
-        conv_w = rng.normal(0, 0.2, (8, 3, 3, 3)).astype(np.float32)
-        bn_scale = rng.uniform(0.5, 1.5, 8).astype(np.float32)
-        bn_bias = rng.normal(0, 0.1, 8).astype(np.float32)
-        bn_mean = rng.normal(0, 0.1, 8).astype(np.float32)
-        bn_var = rng.uniform(0.5, 2.0, 8).astype(np.float32)
-        overflow_w = np.full((1, 8, 1, 1), 1.0e5, dtype=np.float32)
-        overflow_w = np.broadcast_to(overflow_w, (8, 8, 1, 1)).copy()
+        conv_w = rng.normal(0, 0.2, (64, 3, 3, 3)).astype(np.float32)
+        bn_scale = rng.uniform(0.5, 1.5, 64).astype(np.float32)
+        bn_bias = rng.normal(0, 0.1, 64).astype(np.float32)
+        bn_mean = rng.normal(0, 0.1, 64).astype(np.float32)
+        bn_var = rng.uniform(0.5, 2.0, 64).astype(np.float32)
+        overflow_w = np.full((1, 64, 1, 1), 1.0e5, dtype=np.float32)
+        overflow_w = np.broadcast_to(overflow_w, (8, 64, 1, 1)).copy()
 
         nodes = [
             helper.make_node("Constant", [], ["w1"], value=numpy_helper.from_array(conv_w, "w1_t")),
@@ -218,20 +218,29 @@ class PagesTest(unittest.TestCase):
         model.ir_version = 7
         onnx.checker.check_model(model)
 
+        source_name = "Test Model (test.onnx)"
+        source_sha = "a" * 64
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "orig.onnx"
             out1 = root / "fp16_1.onnx"
             out2 = root / "fp16_2.onnx"
             onnx.save(model, str(src))
-            pages.write_onnx_fp16(src, out1)
-            pages.write_onnx_fp16(src, out2)
+            pages.write_onnx_fp16(src, out1, source_name=source_name, source_sha256=source_sha)
+            pages.write_onnx_fp16(src, out2, source_name=source_name, source_sha256=source_sha)
 
             self.assertEqual(pages.sha256(out1), pages.sha256(out2))
             self.assertLess(out1.stat().st_size, src.stat().st_size)
 
             converted = onnx.load(str(out1))
             onnx.checker.check_model(converted)
+            self.assertIn("Modified by VerliererK/gnm-body-fit", converted.doc_string)
+            self.assertIn(source_sha, converted.doc_string)
+            props = {prop.key: prop.value for prop in converted.metadata_props}
+            self.assertEqual(props["modified_by"], "VerliererK/gnm-body-fit")
+            self.assertEqual(props["upstream_source"], source_name)
+            self.assertEqual(props["upstream_sha256"], source_sha)
+            self.assertIn("BatchNormalization", props["modification_notice"])
             op_types = [node.op_type for node in converted.graph.node]
             self.assertNotIn("BatchNormalization", op_types)
             self.assertIn("Cast", op_types)
@@ -245,3 +254,53 @@ class PagesTest(unittest.TestCase):
             y0 = s0.run(None, {"x": x})[0]
             y1 = s1.run(None, {"x": x})[0]
             self.assertLess(float(np.max(np.abs(y1 - y0)) / np.max(np.abs(y0))), 1e-3)
+
+    def test_write_notice_reflects_fp16_and_fp32_builds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notice_path = Path(tmp) / "NOTICE.md"
+            pages.write_notice(
+                notice_path, fp16=True, matte_sha="1" * 64, pose_sha="2" * 64
+            )
+            fp16_text = notice_path.read_text(encoding="utf-8")
+            self.assertIn("**FP16**", fp16_text)
+            self.assertIn("1" * 64, fp16_text)
+            self.assertIn("2" * 64, fp16_text)
+            self.assertIn(pages.MATTE.sha256, fp16_text)
+            self.assertIn(pages.POSE.sha256, fp16_text)
+
+            pages.write_notice(
+                notice_path,
+                fp16=False,
+                matte_sha=pages.MATTE.sha256,
+                pose_sha=pages.POSE.sha256,
+            )
+            fp32_text = notice_path.read_text(encoding="utf-8")
+            self.assertIn("**FP32**", fp32_text)
+            self.assertIn("未修改之上游原始", fp32_text)
+
+            with self.assertRaisesRegex(ValueError, "摘要與上游原始檔不符"):
+                pages.write_notice(
+                    notice_path, fp16=False, matte_sha="0" * 64, pose_sha=pages.POSE.sha256
+                )
+
+    def test_anchor_error_uses_euclidean_distance_for_fp16(self):
+        import gnm_browser_check as browser_check
+
+        origin = np.zeros((2, 3))
+        diagonal_over = np.array([[0.0, 0.0, 0.0], [0.0008, 0.0008, 0.0008]])
+        diagonal_ok = np.array([[0.0, 0.0, 0.0], [0.0005, 0.0005, 0.0005]])
+        with self.assertRaisesRegex(ValueError, "歐氏距離"):
+            browser_check.check_anchor_error(diagonal_over, origin, fp16=True)
+        self.assertAlmostEqual(
+            browser_check.check_anchor_error(diagonal_ok, origin, fp16=True),
+            np.sqrt(3) * 0.5,
+            places=6,
+        )
+        with self.assertRaises(AssertionError):
+            browser_check.check_anchor_error(diagonal_ok, origin, fp16=False)
+        self.assertLessEqual(
+            browser_check.check_anchor_error(
+                np.array([[0.0, 0.0, 0.0], [1e-6, 1e-6, 1e-6]]), origin, fp16=False
+            ),
+            0.003,
+        )

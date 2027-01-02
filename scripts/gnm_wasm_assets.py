@@ -87,7 +87,7 @@ def write_model(path, b, *, fp16=False):
             np.ascontiguousarray(array, dtype=dtype).tofile(dst)
 
 
-def write_onnx_fp16(src, dst):
+def write_onnx_fp16(src, dst, *, source_name=None, source_sha256=None):
     """Fold BatchNormalization via ORT_ENABLE_BASIC and store large float32 weights as float16."""
     import onnx
     import onnxruntime as ort
@@ -150,6 +150,37 @@ def write_onnx_fp16(src, dst):
             kept_inputs = [inp for inp in graph.input if inp.name not in converted]
             del graph.input[:]
             graph.input.extend(kept_inputs)
+
+        source_clause = ""
+        if source_name and source_sha256:
+            source_clause = f" Upstream: {source_name} (SHA-256: {source_sha256})."
+        elif source_name:
+            source_clause = f" Upstream: {source_name}."
+        elif source_sha256:
+            source_clause = f" Upstream SHA-256: {source_sha256}."
+        notice = (
+            "Modified by VerliererK/gnm-body-fit (scripts/gnm_wasm_assets.py:write_onnx_fp16)."
+            f"{source_clause} Changes: applied ONNX Runtime ORT_ENABLE_BASIC graph optimization "
+            "(folding BatchNormalization and converting Constant nodes to initializers) and "
+            "converted float32 initializers with >= 64 elements within finite IEEE-754 float16 "
+            "range to float16 with Cast(to=FLOAT) nodes for FP32 inference."
+        )
+        model.doc_string = f"{model.doc_string}\n\n{notice}" if model.doc_string else notice
+        updates = {
+            "modified_by": "VerliererK/gnm-body-fit",
+            "modification_notice": notice,
+        }
+        if source_name:
+            updates["upstream_source"] = source_name
+        if source_sha256:
+            updates["upstream_sha256"] = source_sha256
+        meta = {prop.key: prop.value for prop in model.metadata_props}
+        meta.update(updates)
+        del model.metadata_props[:]
+        for key, value in meta.items():
+            entry = model.metadata_props.add()
+            entry.key = key
+            entry.value = value
 
         onnx.checker.check_model(model)
         staged = Path(tmp) / dst.name

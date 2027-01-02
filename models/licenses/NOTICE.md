@@ -9,9 +9,9 @@
 
 ## 瀏覽器版發行內容
 
-相機的即時引導採用 Google MediaPipe Pose，由 [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/pose_estimation_mediapipe) 提供 ONNX 版本。建置時核對並原樣提供 `pose_estimation_mediapipe_2023mar.onnx` 和該目錄的 [Apache-2.0 授權](https://github.com/opencv/opencv_zoo/blob/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/pose_estimation_mediapipe/LICENSE)，網站上的授權檔名為 `MediaPipe-Pose-LICENSE.txt`。此模型僅供預覽提示，不參與尺寸估算。
+相機的即時引導採用 Google MediaPipe Pose，由 [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/pose_estimation_mediapipe) 提供 ONNX 版本 `pose_estimation_mediapipe_2023mar.onnx`（SHA-256：`9d89c599319a18fb7d2e28451a883476164543182bafca5f09eb2cf767ed2f3f`）和該目錄的 [Apache-2.0 授權](https://github.com/opencv/opencv_zoo/blob/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/pose_estimation_mediapipe/LICENSE)，網站上的授權檔名為 `MediaPipe-Pose-LICENSE.txt`。此模型僅供預覽提示，不參與尺寸估算。
 
-[GitHub Pages](https://verliererk.github.io/gnm-body-fit/) 的建置包另提供 GNM Body V4 經本專案轉換的 115 維固定姿勢基底、關節、拓撲與量測分區，PP-MattingV2 的原始 ONNX，以及轉為瀏覽器二進位格式的研究校正權重。授權文字與來源隨網站提供。BodyM 相關權重與範例限非商業研究。
+[GitHub Pages](https://verliererk.github.io/gnm-body-fit/) 的預設建置包（`scripts/gnm_pages.py`）將 GNM Body V4 轉換為 115 維固定姿勢 `GNM4` v3（`jac_v` 以 IEEE-754 FP16 儲存，載入時展開為 FP32）及關節、拓撲與量測分區，並由本專案對 PP-MattingV2 與 MediaPipe Pose 執行 ONNX Runtime `ORT_ENABLE_BASIC` 圖最佳化（折疊 `BatchNormalization` 並將 `Constant` 轉為 initializer）與大型 `float32` 權重之標準 FP16 轉換（加掛 `Cast(to=FLOAT)` 節點以維持 FP32 推論），兩份修改後 ONNX 的 `doc_string` 與 `metadata_props` 內均載明修改聲明（Apache-2.0 §4(b)）。若以 `--fp32` 建置，則改採 `GNM4` v2（FP32）並原樣提供兩份未修改的上游 ONNX。建置包另含轉為瀏覽器二進位格式的研究校正權重，授權文字與來源隨網站提供。BodyM 相關權重與範例限非商業研究。
 
 瀏覽器版使用 [Microsoft ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1)，MIT 授權。建置包從已核對摘要的 npm 發行檔取得 WASM 執行環境，並附上 [MIT 授權](https://github.com/microsoft/onnxruntime/blob/v1.31.1/LICENSE) 和 [第三方聲明](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt)，檔名分別為 `onnxruntime-LICENSE.txt` 和 `onnxruntime-ThirdPartyNotices.txt`。
 

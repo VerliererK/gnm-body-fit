@@ -123,6 +123,19 @@ def run_node(site, payload):
     return json.loads(result.stdout)
 
 
+def check_anchor_error(points, other, *, fp16):
+    """Validate 3D length guide anchors with Euclidean distance for FP16 or strict axes for FP32."""
+    if points.shape != other.shape or not np.isfinite(points).all() or not np.isfinite(other).all():
+        raise ValueError("長度標註點形狀不符或包含非有限座標。")
+    dist_mm = float(np.linalg.norm(points - other, axis=1).max()) * 1000
+    if fp16:
+        if not np.isfinite(dist_mm) or dist_mm > 1.0:
+            raise ValueError(f"FP16 長度標註點 3D 歐氏距離超出 1 mm：{dist_mm:.6g} mm。")
+    else:
+        np.testing.assert_allclose(points, other, atol=3e-6, rtol=0)
+    return dist_mm
+
+
 def photo_checks(site):
     fp16 = _is_fp16_build(site)
     cases = list(samples())
@@ -154,7 +167,6 @@ def photo_checks(site):
                 print(f"{key} {view}: {count} different pixels / {mask.size}")
                 if count:
                     raise ValueError(f"{key} {view} 剪影與 Python 不一致，請核對影像解碼與去背。")
-        anchor_tol = 1e-3 if fp16 else 3e-6
         for mode, kg in (("weighted", weight), ("height_only", None)):
             reference = reconstruct(*refs, height, kg).fit
             data = actual[key][mode]
@@ -166,8 +178,7 @@ def photo_checks(site):
             for name, line in data["lengths"].items():
                 points = np.asarray(line["points"])
                 other = np.asarray(expected[name]["points"])
-                np.testing.assert_allclose(points, other, atol=anchor_tol, rtol=0)
-                max_mm = max(max_mm, float(np.linalg.norm(points - other, axis=1).max()) * 1000)
+                max_mm = max(max_mm, check_anchor_error(points, other, fp16=fp16))
                 np.testing.assert_allclose(line["cm"], data["values"][name] * 100, rtol=1e-12)
             print(f"{key} {mode}: {len(expected)} length guides, max anchor error {max_mm:.6g} mm")
             major = max(errors[k] for k in PRIMARY)
@@ -267,18 +278,35 @@ def camera_checks(site):
                     m[height // 4 : height * 3 // 4, width // 4 : width * 3 // 4] for m in masks
                 ]
             exact_mask = not (fp16 and mode == "comfi")
+            ious = []
             for view, mask in zip(VIEWS, masks, strict=True):
                 actual = data[view]
-                if actual["size"] != list(reversed(mask.shape)) or (
-                    exact_mask and actual["sha256"] != hashlib.sha256(mask.tobytes()).hexdigest()
-                ):
-                    raise ValueError(f"{mode} {view} 與預期的取景範圍或像素不同。")
+                if actual["size"] != list(reversed(mask.shape)):
+                    raise ValueError(f"{mode} {view} 與預期的取景範圍不同。")
+                if exact_mask:
+                    if actual["sha256"] != hashlib.sha256(mask.tobytes()).hexdigest():
+                        raise ValueError(f"{mode} {view} 與預期的像素不同。")
+                else:
+                    buf = base64.b64decode(actual["mask"], validate=True)
+                    browser_mask = np.frombuffer(buf, "u1").reshape(mask.shape)
+                    if hashlib.sha256(browser_mask.tobytes()).hexdigest() != actual["sha256"]:
+                        raise ValueError(f"{mode} {view} 回傳遮罩與編輯器摘要不符。")
+                    inter = int(np.count_nonzero((browser_mask > 0) & mask))
+                    union = int(np.count_nonzero((browser_mask > 0) | mask))
+                    iou = inter / max(1, union)
+                    ious.append(iou)
+                    if iou < 0.9995:
+                        raise ValueError(f"{mode} {view} FP16 剪影 IoU 過低：{iou:.6f}。")
             reference = reconstruct(*(from_mask(mask) for mask in masks), height_cm, None)
             values = {key: v / 100 for key, v in data["measurements_cm"].items()}
             errors = measurement_errors(values, reference.fit.measurements)
             if not fp16 and max(errors.values()) > 0.00006:
                 raise ValueError(f"{mode} 匯出差異超出四位小數與數值誤差範圍。")
-            mask_note = "both masks identical" if exact_mask else "both mask sizes matched (FP16)"
+            mask_note = (
+                "both masks identical"
+                if exact_mask
+                else f"both masks verified (min IoU {min(ious):.6f})"
+            )
             print(
                 f"Virtual camera {mode} {width}x{height}: {mask_note}, "
                 f"max exported difference {max(errors.values()):.6g} cm (19 dimensions)",
