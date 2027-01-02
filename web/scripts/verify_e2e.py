@@ -558,7 +558,7 @@ def run_all():
         try:
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(
-                    executable_path="/usr/bin/google-chrome",
+                    executable_path=os.environ.get("CHROMIUM_EXECUTABLE", "/usr/bin/google-chrome"),
                     headless=True,
                     args=[
                         "--use-gl=angle",
@@ -579,9 +579,25 @@ def run_all():
                 page.wait_for_timeout(1500)
 
                 # ---- TEST 1: Full V1 offline download -> Isolated shell-only missing file (503) -> Recovery (200) ----
+                # The previous Pages app cached model parts at the site root.
+                # Seed one part there and verify that the PWA needs no second download.
+                legacy_part = page.evaluate("""async () => {
+                    const { assets } = await import('./engine/assets.mjs');
+                    const part = assets.calibration.url;
+                    const root = new URL('./', location.href);
+                    const cache = await caches.open('gnm-body-fit:' + root.pathname + ':models');
+                    const response = await fetch('./engine/' + part);
+                    if (!response.ok) throw new Error('Missing calibration asset');
+                    await cache.put(new URL(part, root), response);
+                    return part;
+                }""")
+                RangeHandler.reset_requests()
                 page.locator("button[aria-label='離線資產']").click()
                 page.get_by_role("button", name="下載全部離線資產").click()
                 page.wait_for_selector("text=所有公開模型已通過 SHA-256 驗證並快取於本機", timeout=120000)
+                assert not any(path.endswith('/' + legacy_part) for path, _ in RangeHandler.snapshot_requests()), (
+                    "The PWA downloaded a verified model part already cached by the original Pages app"
+                )
                 print("[PASS 1a] V1 full offline readiness achieved (shell + SHA-256 models)")
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(300)
